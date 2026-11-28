@@ -17,8 +17,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   it from the iPhone through Tailscale (`tailscale serve` gives HTTPS on the user's own tailnet and proxies to
   the local port), so nothing is reachable from the internet. Every request is first checked by `HostCheck`
   (DNS-rebinding defence): the whole `Host` must be exactly `127.0.0.1:8100`, `localhost:8100` or the
-  `--TailnetHost <mac>.<tailnet>.ts.net` name (no port, ignoring case), else `421 {"error":"bad_host"}` before the
-  method check and token gate; an invalid `TailnetHost` stops the server; the request log category
+  `--TailnetHost <mac>.<tailnet>.ts.net` name (no port, ignoring case), or with `--TailnetPort <port>` (1–65535,
+  only with `TailnetHost`) that name with exactly `:<port>` too, else `421 {"error":"bad_host"}` before the
+  method check and token gate; an invalid `TailnetHost` or `TailnetPort` stops the server; the request log category
   (`Microsoft.AspNetCore.Hosting.Diagnostics`) is at `Warning` so a `Host` is never logged. Every `/api/` request (read or write) needs
   `Authorization: Bearer <token>` (else `401 {"error":"unauthorized"}`); the static app shell stays public, and so does `GET|HEAD /health`, which
   returns only `{"version":"…"}` (`no-store`, still behind `HostCheck` and the method rule) for the updater. The
@@ -147,7 +148,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     off, `stable` and 30), written only by `POST /api/update/settings` as the four-key form plus a line break (body: one
     or more of `autoUpdate`, `channel` and `updateInterval` (an integer among the choices), a missing one keeps its
     value; a channel change starts one update check without waiting, an interval change none; a refused or invalid file gives `500 {"error":"settings_store"}` and is never overwritten). `update-result.json` is written only by `scripts/updater.sh`; the server reads it (no-follow,
-    `0600`, owned by the user, at most 4 KiB, exact schema) and never writes or deletes it.
+    `0600`, owned by the user, at most 4 KiB, exact schema) and never writes or deletes it. `last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)
+    (the updater's due-check stamp) and read only by RoomKit for `lastCheck` in `GET /api/update`; ControlRoom's own code never reads or writes it.
   - The only outbound calls are Web Push POSTs to subscription endpoints, allowed only as `https`, port 443, no
     userinfo, on `*.push.apple.com`, `fcm.googleapis.com` or `updates.push.services.mozilla.com`, and the update
     check: one fixed `GET https://api.github.com/repos/nothisisnotdaniel/controlroom/releases/latest` at start and
@@ -179,25 +181,35 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     reads that copy (must be `0600`, owned by the user, not a symlink, else `check_failed`). The private key is only
     in the `SIGNING_CERT_P12`/`SIGNING_CERT_PASSWORD` secrets and a per-run temp keychain. The pin covers only the
     Mach-O files (identity for macOS permissions), not the managed `*.dll` files: it is not tamper protection.
-- **Stack:** .NET 10 ASP.NET Core minimal API (`Microsoft.NET.Sdk.Web`, no extra packages) serving a plain
+- **Stack:** .NET 10 ASP.NET Core minimal API (`Microsoft.NET.Sdk.Web`, only the `RoomKit` package) serving a plain
   HTML/CSS/JS web app from its own `wwwroot` (no CDN, no build step, strict CSP), xUnit tests with
   `Microsoft.AspNetCore.Mvc.Testing` to host the app in memory. No new package without a reason in the spec.
-  Since #386 the shared core is the class library `src/RoomKit` (`Microsoft.NET.Sdk.Razor`, `FrameworkReference
-  Microsoft.AspNetCore.App`, no `PackageReference`, namespace `RoomKit`; see `docs/roomkit.md`): everything that is
-  not about this factory's job format. Its web files are static web assets at base path `/` (same URLs; a path in
-  both `wwwroot` folders fails the build; outside Development `RoomKitApp` loads them through the static web assets
-  manifest). `src/ControlRoom.Server` is the app on it: `ControlRoomApp` (`RoomKitOptions` with today's values,
+  Since #386 the shared core is the class library RoomKit (namespace `RoomKit`): everything that is not about this
+  factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
+  package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
+  `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
+  (`<PackageReference Include="RoomKit" Version="0.3.0" GeneratePathProperty="true" />`) in both
+  `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
+  files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
+  the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
+  once per machine: a classic PAT with only `read:packages`, stored as the env var
+  `NuGetPackageSourceCredentials_github` (`Username=<user>;Password=<token>`, recommended) or as a user-level NuGet
+  source named `github`, never in the repo (README "RoomKit"); in CI the dotnet steps get `GITHUB_TOKEN` that way.
+  Its web files are static web assets at base path `/` (same URLs; a path in both the app's `wwwroot` and the
+  package fails the build; outside Development `RoomKitApp` loads them through the static web assets manifest). `src/ControlRoom.Server` is the app on it: `ControlRoomApp` (`RoomKitOptions` with today's values,
   `StateJsonJobFormat`, its endpoints), and `RoomKitApp.Run(args, Options, Map, new FactoryModule(Jobs))` is the whole
   `Program.cs`. Since #153 RoomKit is a core (shell, security, push with pluggable `IPushSource`s, updates; no job
   format, factory root or git) plus the opt-in `FactoryModule` (factory root, backlog/job endpoints and web files,
   `BacklogWorktree`, the job/backlog push source, `CaptureNote`); a core-only app answers 404 for the module's routes
   and files. ControlRoom uses RoomKit's
-  public API only; RoomKit's `InternalsVisibleTo` names only the two test assemblies.
+  public API only (the package's `InternalsVisibleTo ControlRoom.Server.Tests` lets the tests reach internals).
   Run: `dotnet run --project src/ControlRoom.Server` (listens on `127.0.0.1:8100` only; the factory root is the
   parent of the folder holding `ControlRoom.slnx`, or `--FactoryRoot <path>`).
   `--PushSubject <mailto:…>` sets the VAPID `sub` (default `mailto:controlroom@localhost`).
   `--TailnetHost <mac>.<tailnet>.ts.net` is needed before the iPhone works through Tailscale.
-  Start at login: `scripts/launch-agent.sh install [--tailnet-host <name>]|status|uninstall` (LaunchAgent `local.controlroom.server`,
+  Start at login: `scripts/launch-agent.sh install [--tailnet-host <name> [--tailnet-port <port>]] [--factory-root <path>] [--push-subject <subject>]|status|uninstall`
+  (`--tailnet-port` adds `--TailnetPort`; `--factory-root`, an existing absolute folder, replaces the parent folder default;
+  `--push-subject mailto:<address>|https://<host>` adds `--PushSubject`, needed for iPhone notifications, since Apple refuses `@localhost`) (LaunchAgent `local.controlroom.server`,
   published server in `~/Library/Application Support/ControlRoom/server/`, log `~/Library/Logs/ControlRoom/server.log`).
   `scripts/launch-agent.sh install --release [vX.Y.Z] [--tailnet-host <name>]` installs a GitHub release instead (latest
   when no tag, or the newest `develop_tag` build when `settings.json` holds the develop channel; no .NET SDK needed; launchd runs `server/ControlRoom.Server` directly). It also installs the
@@ -210,21 +222,30 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `uninstall` remove it (with `updater.sh.previous` and `updater.plist.previous`).
   `dotnet run --project src/ControlRoom.Server -- version` prints `ControlRoom <version>` (`dev` without `-p:Version`);
   `GET /api/version` returns `{"version":"…"}`; `GET /api/update` returns `{current, available, latest, url,
-  command, autoUpdate, channel, updateInterval}` from the last update check (`dev` never checks) and `settings.json` (`null` when refused).
+  command, autoUpdate, channel, updateInterval, lastCheck}` from the last update check (`dev` never checks), `settings.json` (`null` when refused)
+  and, since RoomKit 0.3.0, `lastCheck`: RoomKit's `last-check` stamp as UTC `YYYY-MM-DDTHH:MM:SSZ` (`null` when missing or refused).
 - **Releases:** `.github/workflows/release.yml` runs for a merged PR from `develop` into `main` titled
   `release vX.Y.Z` (`.github/scripts/release-version.sh` checks the title and existing tags, and refuses
-  `-develop`) and for every push to `develop` that changes more than `backlog.md` and `backlog/**` (a prerelease
+  `-develop`) and for every push to `develop` (a prerelease
   `X.Y.(Z+1)-develop.<run number>` from `.github/scripts/develop-version.sh` on `GITHUB_SHA`, checked against
   `refs/heads/develop` and `HEAD`); the version and commit reach later steps as `RELEASE_VERSION` and
-  `RELEASE_TARGET`, never `VERSION`, so MSBuild can't read them as `$(Version)`. Six jobs: `version` (on
-  `macos-15`, arm64) re-checks the PR and works out the version; then the tests run in two parts per OS before the
+  `RELEASE_TARGET`, never `VERSION`, so MSBuild can't read them as `$(Version)`. No `paths-ignore`, so every pushed
+  commit gets a run (`job.py ci` finds it by commit). Seven jobs: `changes` (#471, `ubuntu-latest`, no `needs`, only
+  `contents: read`, checkout `fetch-depth: 0` and `persist-credentials: false`, one `run:` `python3
+  .github/scripts/ci_changes.py`, standard library only, tests in `.github/scripts/tests/test_ci_changes.py`, run by
+  `CiChangesScriptTests`) sets output `tests`: `false` only when every changed file is `backlog.md`, under `backlog/`
+  (repo root only) or an existing `CLAUDE.md` changed only inside its `## Lessons` section (up to the next `# `/`## `
+  line); push compares `before..GITHUB_SHA`, `pull_request` `base.sha...head.sha`; any doubt (zero or unknown base,
+  other event, bad payload or SHA, empty diff, git error) says `true`, and it exits 1 only when `GITHUB_OUTPUT` can't be
+  written. `version` (`needs: changes`, on `macos-15`, arm64; a push runs it only when `tests == 'true'`, a merged
+  release PR always, so a skipped push skips every later job, makes no prerelease and ends green) re-checks the PR
+  and works out the version; then the tests run in two parts per OS before the
   builds (#415: jobs `windows-tests` on `windows-latest` and `macos-tests` on `macos-15`, each `needs: version`,
   `strategy: { fail-fast: false, matrix: { part: [1, 2] } }`, `TEST_PART` only through `env:`, `dotnet test -c Release
   --filter "$TEST_FILTER"` with the filter from `.github/scripts/test-filter.sh .github/test-part-1.txt "$TEST_PART"`:
   part 1 every test whose fully qualified name contains a name listed in `.github/test-part-1.txt` (one name per line,
   only `[A-Za-z_][A-Za-z0-9_.]*`, blank and `#` lines ignored), part 2 the exact negation, so a new class runs in part 2;
-  the guard `TestPartsGuardTests`, linked into both test assemblies, checks that every test lands in exactly one part
-  and that no listed name of its assembly's namespace is stale; to rebalance, move names by the trx times); the Windows
+  the guard `TestPartsGuardTests` checks that every test lands in exactly one part and that no listed name is stale; to rebalance, move names by the trx times); the Windows
   and macOS builds run in parallel after `version` (jobs `windows`, `needs: [version, windows-tests]`, and `macos`,
   `needs: [version, macos-tests]`), each only after its own OS's test parts passed; the final `release` job
   (`ubuntu-latest`, `needs: [version, windows, macos]`) builds nothing. The `macos` job (`macos-15`) publishes `-r osx-arm64 --self-contained
@@ -235,24 +256,24 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `Remove signing keychain` (`remove`, only a `::warning::` on failure, then `delete-keychain`),
   `.github/signing/entitlements.plist` holds the three hardened-runtime entitlements; the secrets reach only `Sign`
   through its `env:`; missing file is a `::warning::` and an ad-hoc build), smoke-checks `ControlRoom.Server version`, packs `controlroom-X.Y.Z-osx-arm64.tar.gz` (one top
-  folder, with a byte copy of `scripts/updater.sh` (`0755`) as `<top>/updater.sh`), packs RoomKit, writes the
-  SHA-256 of both files as job outputs `tarball_sha256` and `roomkit_sha256` (step `Hash the macOS files`) and
-  uploads them as artifact `macos-release`; `windows` does the same for its ZIP (`zip_sha256`, `Hash the verified
+  folder, with a byte copy of `scripts/updater.sh` (`0755`) as `<top>/updater.sh`), writes its SHA-256 as job
+  output `tarball_sha256` (step `Hash the macOS files`) and uploads it as artifact `macos-release`; `windows` does the same for its ZIP (`zip_sha256`, `Hash the verified
   ZIP`, artifact `windows-release`). The `release` job downloads both artifacts into `dist/` (`Collect the build
   artifacts`) and, in `Check the downloaded files`, checks the downloaded files' hashes against the hashes the build
-  jobs reported (exactly the three expected files, each hash 64 lower-case hex characters, reaching the shell only
+  jobs reported (exactly the two expected files, each hash 64 lower-case hex characters, reaching the shell only
   through `env:`), then sums, attests and publishes them: it writes `SHA256SUMS`, attests build provenance and runs `gh release create vX.Y.Z` on the merge commit or pushed commit
   (`--title "ControlRoom X.Y.Z" --generate-notes`, plus `--prerelease` for a prerelease version). After a stable
   release, `Prune old prereleases` (`continue-on-error`) deletes every `-develop` prerelease and tag at or below
-  that version (`.github/scripts/old-prereleases.sh`). Top-level `permissions: {}`; `version`, `windows-tests`,
-  `macos-tests`, `windows` and `macos` have only `contents: read`, `release` only `contents: write`, `id-token: write`, `attestations: write`; the signing
+  that version (`.github/scripts/old-prereleases.sh`). Top-level `permissions: {}`; `changes` and `version` have only `contents:
+  read`; `windows-tests`, `macos-tests`, `windows` and `macos` (the jobs with a dotnet step: a step whose `run:` calls
+  `dotnet` or `windows-release.ps1`) have only `contents: read` and `packages: read`; `release` only `contents: write`,
+  `id-token: write`, `attestations: write`; no job has `packages: write`. Only the dotnet steps get
+  `env: NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}` (the same in
+  `controlroom-400-tests.yml`, whose one job has the same two permissions); the signing
   secrets reach only `Sign` in `macos`; every action pinned to a commit SHA; PR and ref fields only through `env:`.
   Check a tarball with `gh attestation verify <tarball> --repo nothisisnotdaniel/controlroom`. The repo slug is fixed
-  in `launch-agent.sh`; renaming the repo breaks `--release`. After the tarball `Pack` step, `Pack RoomKit` runs
-  `dotnet pack src/RoomKit -c Release -p:Version="$RELEASE_VERSION" -o dist` (in `macos`); `RoomKit.X.Y.Z.nupkg` is in
-  `SHA256SUMS`, the attestation subjects and the `gh release create` files (stable and prerelease). Other apps restore
-  it from a local folder feed filled with `gh release download` (`docs/roomkit.md`); no GitHub Packages, no
-  `packages: write`, no new secret.
+  in `launch-agent.sh`; renaming the repo breaks `--release`. A release holds only the tarball, the ZIP and
+  `SHA256SUMS`: RoomKit is released from its own repo, not with ControlRoom.
 - **Windows releases:** CI tests the same release commit on `windows-latest` and macOS, each OS in two parallel
   parts (`windows-tests`, `macos-tests`); the `windows` job runs after `windows-tests` and in parallel with `macos`. The Windows ZIP contains
   the self-contained single-file `controlroom.exe`, both PowerShell scripts and `wwwroot`. CI runs the extracted
@@ -270,7 +291,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   or checks that a write is refused, builds its own root and `ServerFactory`.
 - **Layout:**
   - `ControlRoom.slnx`, `Directory.Build.props` (nullable, implicit usings, code style in build), `.editorconfig`.
-  - Since #386 the units below are split: `src/RoomKit/` holds `RoomKitApp` (was `ServerApp`'s build: Kestrel,
+  - Since #386 the units below are split, and since #151 the RoomKit half is the `RoomKit` package (its own repo):
+    RoomKit holds `RoomKitApp` (was `ServerApp`'s build: Kestrel,
     headers, `HostCheck`, the method rule with the POST allow-list built from RoomKit's routes plus the app's
     `RoomRoutes.MapPost` routes (fixed `/api/` paths only), the token gate, static files, push and update services,
     the `version` and `token` commands; without the module a `HiddenFileProvider` hides the module's web files),
@@ -286,20 +308,28 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `ChangeFingerprint`, `PushCrypto`, `PrivateFolder`, `PushStore`, `PushSender`, `PushWatcher`, `PushEndpoint`,
     `PushTestLimiter`, `UnixOwner`, `AppVersion`, `VersionCommand`, `VersionEndpoint`, `UpdateCheck`, `UpdateEndpoint`,
     `UpdateSettingsStore`, `UpdateResult`, `HealthEndpoint`, `DoctorCheck`, `DoctorEndpoint` and `FactoryBacklog` (the factory's develop worktree, `FactorySource`, `JobRunning`), reading jobs only
-    through `IJobFormat`; its `wwwroot/` holds `app.css`, `sw.js`, `token.js`, `push.js`, `edit.js`, `counts.js`,
-    `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and `scripts/` the neutral `launch-agent.sh`
-    and `updater.sh`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
+    through `IJobFormat`; its web files (the package's `staticwebassets/`) are `app.css`, `sw.js`, `token.js`, `push.js`, `edit.js`, `counts.js`,
+    `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
+    `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
     `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
     `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, and in `wwwroot/` `index.html`,
-    `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js` and `room.js`.
+    `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v25`), `CacheName`, `Shell` (the
-    shell list, with `/room.js`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v29`), `CacheName`, `Shell` (the
+    shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
+  - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
+    the blocked (`needs-human`) count over every project (`appBadgeCount`: RoomKit's `countJobs`, the same count as
+    `#blocked-count`, capped at 999, `null` while unknown, then nothing is set) through RoomKit's `setRoomKitBadge`
+    (`push.js`), which clears it at 0; no app file calls the Badging API itself. iOS shows the badge only for the
+    Home Screen web app with notification permission. The badge changes only while the app is open and loads the job counts:
+    server pushes do not carry `badge` yet (RoomKit 0.2.0 has no server-side badge), so it can be stale while the app is
+    closed.
   - Scripts: every app value of `launch-agent.sh` and `updater.sh` is in the block between `# roomkit:app-begin`
-    and `# roomkit:app-end` (assignments only); outside it `scripts/*.sh` are byte-identical to
-    `src/RoomKit/scripts/*.sh` (`RoomKitScriptTests`).
+    and `# roomkit:app-end` (assignments only); outside it `scripts/*.sh` are byte-identical to the restored
+    package's `scripts/*.sh` (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
+    `AssemblyMetadata` `RoomKitPackage`; `RoomKitPackage.Folder()` fails, naming the folder, when it is missing).
   - `src/ControlRoom.Server/`: `Program.cs` (entry; `token` runs `TokenCommand`,
     `version` runs `VersionCommand`), `ServerApp` (builds the app:
     Kestrel, headers, the `HostCheck`, GET/HEAD only (POST only on `/api/backlog/change`, `/api/job/act`, `/api/update/settings` and the four `/api/push/*` POST routes), the `/api/` token gate, static files, endpoints, push services), `AccessToken` (token file
@@ -396,12 +426,12 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     when any is `feature` or has no category found (state title `#N …`, backlog item N through `BacklogSource`, its story's
     `Category:`), else `patch`, `null` without merged jobs; `suggested` `X.(Y+1).0` / `X.Y.(Z+1)` from the tag (`0.0.0`
     without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls),
-    `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the five sections Jobs, Backlogs, Capture, History, Health are a bottom tab bar (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
+    `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the sections are a bottom tab bar of four items, Jobs, Backlogs, Capture and a More button (#475) whose menu holds History and Health (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
     `nav.nav.tab-bar` after `p.live-notice`, each link an inline `svg.tab-icon` (`aria-hidden`, paths only) over a
-    `span.tab-label`; the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
-    every width, one row of five, the tasks badge on the icon's left and the approval badge on its right, each its own `--count-tasks-*`/`--count-approval-*` colour pair in light and dark; on Jobs the running badge (teal, `--count-running-*`) on the left and the blocked badge (red, `--count-blocked-*`) on the right, the four backgrounds distinct, each pair at least 4.5:1, `--tab-bar-height` plus the home indicator inset reserved as body bottom padding,
+    `span.tab-label`, the last item `button.tab-more#tab-more` (`aria-expanded`, `aria-controls="tab-more-menu"`, a three-dot icon, label `More`), and directly after `</nav>` the `div.tab-more-menu#tab-more-menu` (starts `hidden`, plain links `#history` History and `#doctor` Health, no `role="menu"`); the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
+    every width, one row of four, the tasks badge on the icon's left and the approval badge on its right, each its own `--count-tasks-*`/`--count-approval-*` colour pair in light and dark; on Jobs the running badge (teal, `--count-running-*`) on the left and the blocked badge (red, `--count-blocked-*`) on the right, the four backgrounds distinct, each pair at least 4.5:1, `--tab-bar-height` plus the home indicator inset reserved as body bottom padding,
     the edit notice above it), `token.js` (stored token under
-    `controlroom-token`, `authFetch` for every `/api/` call, the token view, which hides the header and the tab bar), `app.js` (the `factory` section (#147): `reasonText` gives the fixed `noWorktree`/`notDevelop` text, the picker lists it then too, no status or release line; routing (`showView` shows the tab bar on every view but the token view and sets `aria-current` on one tab, `job` on Jobs and `story` on Backlogs; `#search` routes to Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused; every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`, the first child of `#backlogs`), backlogs (each readable project's `div.plan` between the head and the groups: `Next:` item
+    `controlroom-token`, `authFetch` for every `/api/` call, the token view, which hides the header and the tab bar), `app.js` (the `factory` section (#147): `reasonText` gives the fixed `noWorktree`/`notDevelop` text, the picker lists it then too, no status or release line; routing (`showView` first closes the More menu (`closeMoreMenu`), shows the tab bar on every view but the token view and sets `aria-current` on one tab, `job` on Jobs and `story` on Backlogs, and for `MoreViews` (`history`, `doctor`) on `#tab-more` and the matching menu link instead; `setUpMoreMenu` (once at load): the button toggles the menu (`aria-expanded`), a menu link, a `pointerdown` outside the button and menu, and Escape (focus back on the button) close it; `#health` routes to Health, replaced by `#doctor` with `history.replaceState`; `#search` routes to Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused; every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`, the first child of `#backlogs`), backlogs (each readable project's `div.plan` between the head and the groups: `Next:` item
     with a `Spike` badge and `span.next-stop` `Auto stops before #N` when `next.belowStop`, `Nothing ready to run.` or the fixed stopped text, and a `Waiting (k)` group with `Waits for`
     links, a missing one as text plus `No such item`; the plan's signature (with `stopLine`) in `data-plan`, and a live refresh also
     replaces a section whose signature changed; a `Project` select (`div.backlog-picker`, `select#backlog-project`, readable
@@ -434,7 +464,10 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     line at the foot of Jobs and the update banner under its heading, each asked once per page load; under the version line the
     "Install updates automatically" switch, the `Update channel` select and the `Check for updates` interval select
     (`renderUpdateInterval`, the five fixed `Every …` options, only where the channel select shows; a change POSTs only
-    `updateInterval` and on any error puts the saved value back with the fixed `intervalFailed` text)), `live.js` (the one `setInterval`: asks `/api/changes` every 5 s while visible, no token view and nothing
+    `updateInterval` and on any error puts the saved value back with the fixed `intervalFailed` text; between that
+    label and its note one muted `p.update-last-check` (`textContent`) with `Last checked <local date and time>`
+    (`formatTime(date, false)`) from `lastCheck` when it is a RoomKit UTC time (`LastCheckPattern`), else `Not checked yet`,
+    as of the page load)), `live.js` (the one `setInterval`: asks `/api/changes` every 5 s while visible, no token view and nothing
     pending, and at once on becoming visible; refetches only the board, the changed backlog sections (kept while a form
     is open or focus is inside) and the open story (in place, never while Edit story or Add note is open); a failed check shows
     the fixed `Connection lost. Reconnecting…` notice under the header, or in the `board-status` line on the board;
@@ -444,10 +477,33 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     a changed `jobs` fingerprint refetches the history while it is shown; a changed `jobs`, `backlog` or `stories`
     fingerprint refetches the health view while it is shown; a changed `jobs` or `backlog` fingerprint refetches the
     status lines and the release blocks while Backlogs is shown), `act.js` (the "Your decision" section under the state section of a `needs-human` job page only: Approve (after a
-    confirm), Rework with a note box (`maxlength` 1000) and Send (off while blank); with a pending request the fixed
-    `Waiting for the next /factory session for <project>: <Approve|Rework> sent <local time>` text, the note as text and
-    Cancel request; fixed texts per error code in `ActErrors`; `jobDecisionBusy` (a send in flight, or the note box has
-    text or focus) keeps a live refresh from rebuilding it), `counts.js` (#135: the two badges on the Backlogs tab icon, the `[h]` count (`user`) and the `[?]` count
+    confirm), Rework with a note box (no `maxlength`) and Send (off while blank); `actNoteState` counts the note with
+    `for…of` over scalars, turns each `\p{White_Space}` run into one space and trims the ends, and Send posts exactly
+    that cleaned text (the server takes 1,000 scalars, 1,001 is `400 invalid`); over 1,000 the draft is kept, the
+    textarea gets `aria-invalid="true"`, Send is off, the live hint (`role="status"`) changes to
+    `Shorten your note to 1,000 characters or fewer.` only when the note crosses the limit, and `#act-note-over` (not a live region) shows
+    `N over`; back at 1,000 or fewer the hint, Send and the attribute return; during a send the note is `readOnly` and
+    the buttons are off, a failed send restores the editable draft with the fixed error text; with a pending request
+    the fixed `Waiting for the next /factory session for <project>: <Approve|Rework> sent <local time>` text, the note
+    as text and Cancel request (`Request cancelled.`; `409 not_pending` brings the form back with
+    `ActErrors.not_pending`); while a detail check holds the buttons (`aria-disabled`) `act-status` adds
+    `Checking the current request…`, after a failed check `Could not check the request. Retrying.` (error style); when the answer keeps
+    a request other than the Approve or Rework just sent it shows `Another request replaced yours.`; the states (form,
+    sending, pending, checking, check-failed) are in the `// Decision states:` comment; fixed texts in `ActTexts`, per
+    error code in `ActErrors`; `jobDecisionBusy` (a send in flight, or the note box has text or focus) keeps a live
+    refresh from rebuilding it; Cancel sends only `id`, `round` and `action`, so a Cancel from another tab made before
+    this page polls can still delete a replacement request (not covered). `board.js` keeps the open job page in step:
+    `pollBoard` calls `refreshOpenJob(data?.jobs)` before its unchanged-text early return, `refreshOpenJob` starts no
+    second detail GET for the board entry one is in flight for, and the detail GET has `signal: AbortSignal.timeout(JobDetailTimeout)`
+    (`JobDetailTimeout` 10000 ms). `app.js` hooks it into RoomKit 0.2.0 without
+    replacing a RoomKit global: `roomKitHooks.on("jobCounts", …)` passes the board's `jobs` to `refreshOpenJob`, and
+    `roomKitHooks.on("liveChecked", …)` returns
+    `recheckPendingCancel(jobsChanged || recovered || firstCheck, { includeForm: firstCheck })`. `room.css` (linked after `app.css`, in the shell) styles the More button like a `.tab-bar a` (no button chrome, `var(--link)` when current, focus outline, 44 px) and the menu (`position: fixed` above the bar and home indicator, `z-index` 4, theme colours only, `[hidden]` `display: none`; RoomKit's `app.css` styles only `.tab-bar a`), the invalid note
+    (`border-color: var(--error)`), the read-only note (muted) and the over-limit hint (keeps `act-hint` 0.85rem, error
+    colour). After any change to the decision code in `act.js` or `board.js`, run the hand fixture
+    `tests/ControlRoom.Server.Tests/Browser/rework-submission.html`: open the file in a browser and wait until
+    `#result` no longer shows `Running` (it must show `PASS`); it loads only `board.js` and `act.js` and calls the
+    hook functions as `app.js` registers them, with stand-ins for the RoomKit scripts), `counts.js` (#135: the two badges on the Backlogs tab icon, the `[h]` count (`user`) and the `[?]` count
     (`approval`) summed over readable projects of one `/api/backlogs` answer (`fetchBacklogs`), older answers dropped by a request
     counter; each hidden at 0 or unknown (failed load), else the number (`aria-hidden`) plus a `span.visually-hidden`
     `, N task(s)` / `, N unapproved`; fixed texts in `CountTexts`; fetched at page load, after a token is saved, after every
@@ -552,15 +608,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     on the `security list-keychains -d user` search list, keeping the others in order; `check <keychain> <sha1>`
     through `find-identity -p codesigning` without `-v`; never prints `security`'s output, no password argument; exit 1
     on a `security` failure, 2 on wrong usage); `.github/signing/entitlements.plist`.
-  - `tests/RoomKit.Tests/` (references only RoomKit): `SampleRoom` (a test-only app, port 8201, repo
-    `example/sampleroom`, a fake job format in `work/jobs/<id>/job.txt`, with `FactoryModule`) hosted by
-    `SampleServerFactory`, `CoreRoom` (core only, port 8202, no job format or `CaptureNote`; `QueuedPushSource`)
-    hosted by `CoreServerFactory` and tested in `CoreRoomTests` (own collection, no parallel runs, restores the
-    `SampleRoom` context), and
-    `RoomKitLibraryTests` (source scan, friends, `docs/roomkit.md` names every public type, `dotnet pack` contents);
-    `TempFactoryRoot`, `TempTokenFolder`, `PushFakes`, `PushTestData`, `RepoCopy` and `TestPartsGuardTests` are linked from
-    `ControlRoom.Server.Tests`. `RepoCopy` copies `src/`, `docs/` and the root files to a temp folder for
-    `dotnet publish`/`dotnet pack` tests; `tests/ControlRoom.Server.Tests/Develop/` holds develop's web file hashes
+  - `RepoCopy` copies `src/`, `nuget.config` and the root files to a temp folder for `dotnet publish` tests (restore
+    there uses the global packages folder the test run's own restore filled); `tests/ControlRoom.Server.Tests/Develop/` holds develop's web file hashes
     and the develop copies of the files that lost lines to `room.js` (`WebAssetSplitTests`).
   - `tests/ControlRoom.Server.Tests/`: one test class per unit or concern (`LaunchAgentScriptTests` runs the script with fake
     `launchctl`/`dotnet`/`curl`/`codesign` in a temp `HOME`, runs every `install --release` from its own copy of the
@@ -569,8 +618,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `launchctl` (its `print` of the updater label answers `runs = N` and is logged apart)/`curl`/`sleep`/`mv`/`codesign` and a fake `date` (`+%s`
     prints a fixed epoch from a test file, every other call goes to `/bin/date`); `ScriptFixtures.UpdaterPlist` is the expected updater plist for both; `ScriptFixtures` holds the fake `codesign` and a `PATH` folder without it;
     `ReleaseWorkflowTests` reads `release.yml` as text and runs `.github/scripts/signing-cert.sh`;
-    `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` (also linked
-    into `RoomKit.Tests`) runs it on the committed `.github/test-part-1.txt`;
+    `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
     `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
     and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
     `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`),
@@ -582,3 +630,6 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   stays at 0 warnings. The web app is mobile first (iPhone width), works in light and dark mode and uses
   fixed error texts, never exception messages.
 - **Git:** `develop` is the working branch: factory work branches off it as `factory/<job-id>` and is merged back with `--no-ff`. `main` holds releases only and is pushed to only for a new release.
+
+## Lessons
+- Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
