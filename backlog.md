@@ -135,3 +135,4 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [ ] [#173](backlog/173-spike-find-the-slowest-tests-on.md) Spike: find the slowest tests on CI
 - [ ] [#193](backlog/193-read-the-backlog-through-the-factory.md) Read the backlog through the factory's job.py (after: factory#115; RoomKit#18)
 - [ ] [#194](backlog/194-run-the-tests-on-pull-requests.md) Run the tests on pull requests
+- [ ] [#195](backlog/195-stop-pipes-in-release-yml-from.md) Stop pipes in release.yml from hiding a failed git tag or release listing
