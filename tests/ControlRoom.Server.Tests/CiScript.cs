@@ -3,14 +3,20 @@ using System.Runtime.Versioning;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Runs one <c>.github/scripts/*.sh</c> with <c>/bin/sh</c>, a clean environment, one argument and a
-/// fixed stdin; returns the exit code and stdout.</summary>
+/// <summary>Runs one <c>.github/scripts/*.sh</c> with <c>/bin/sh</c>, a clean environment, its arguments and a
+/// fixed stdin; returns the exit code and stdout (and stderr from <see cref="RunWithError"/>).</summary>
 [UnsupportedOSPlatform("windows")]
 internal static class CiScript
 {
     private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(60);
 
     public static (int Code, string Output) Run(string script, string argument, string input)
+    {
+        (int code, string output, _) = RunWithError(script, [argument], input);
+        return (code, output);
+    }
+
+    public static (int Code, string Output, string Error) RunWithError(string script, IReadOnlyList<string> arguments, string input)
     {
         ProcessStartInfo start = new("/bin/sh")
         {
@@ -20,7 +26,11 @@ internal static class CiScript
             UseShellExecute = false,
         };
         start.ArgumentList.Add(Path.Combine(RepoFolder(), ".github", "scripts", script));
-        start.ArgumentList.Add(argument);
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         start.Environment.Clear();
         start.Environment["PATH"] = "/usr/bin:/bin";
 
@@ -43,8 +53,7 @@ internal static class CiScript
         }
 
         process.WaitForExit();
-        _ = error.Result;
-        return (process.ExitCode, output.Result);
+        return (process.ExitCode, output.Result, error.Result);
     }
 
     private static string RepoFolder()

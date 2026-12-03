@@ -193,6 +193,13 @@ tail -f ~/Library/Logs/ControlRoom/server.log
 
 `uninstall` keeps the log and the access token.
 
+## Pull requests
+
+`.github/workflows/pull-request.yml` runs the same tests, both parts on Windows and macOS, on every pull request into
+`develop` or `main` (a pull request that changes only the backlog or lessons skips them). Its result is one check
+named `PR tests`: require that check in the branch protection of `develop` and `main` so a pull request merges only
+when it is green. Pull requests build no ZIP or tarball.
+
 ## RoomKit
 
 The parts of ControlRoom that are not about this factory's job format (sign-in, the `Host` check, loopback

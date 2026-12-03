@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
+using static ControlRoom.Server.Tests.WorkflowYaml;
+
 namespace ControlRoom.Server.Tests;
 
 /// <summary><c>.github/workflows/release.yml</c>, README and CLAUDE.md, read as text: the trigger, the version
@@ -201,6 +203,7 @@ public sealed partial class ReleaseWorkflowTests
     [Theory]
     [InlineData("release.yml")]
     [InlineData("controlroom-400-tests.yml")]
+    [InlineData("pull-request.yml")]
     public void DotnetSteps_AloneGetTheFeedCredentialAndTheirJobsReadPackages(string file)
     {
         string yaml = WorkflowFile(file);
@@ -212,7 +215,9 @@ public sealed partial class ReleaseWorkflowTests
                 ["windows"] = ["Build and smoke check the Windows ZIP"],
                 ["macos"] = ["Publish"],
             }
-            : new() { ["tests"] = ["Full Release tests", "Build and smoke check the Windows ZIP"] };
+            : file == "pull-request.yml"
+                ? new() { ["windows-tests"] = ["Windows tests"], ["macos-tests"] = ["Test"] }
+                : new() { ["tests"] = ["Full Release tests", "Build and smoke check the Windows ZIP"] };
 
         int dotnetSteps = 0;
         foreach (string job in JobNames(yaml))
@@ -1263,94 +1268,9 @@ public sealed partial class ReleaseWorkflowTests
             + "\n"),
     ];
 
-    /// <summary>The lines of job <paramref name="job"/>, from its <c>  job:</c> line up to the next job (comment and
-    /// blank lines included), each ending in a newline.</summary>
-    private static string JobBlock(string yaml, string job)
-    {
-        string[] lines = JobsLines(yaml);
-        int start = Array.IndexOf(lines, "  " + job + ":");
-        Assert.True(start >= 0, "missing job " + job);
-        IEnumerable<string> block = lines.Skip(start + 1).TakeWhile(line => !JobLine().IsMatch(line));
-        return "\n" + string.Join("\n", [lines[start], .. block]).TrimEnd('\n') + "\n";
-    }
-
-    private static string[] JobNames(string yaml)
-    {
-        return [.. JobsLines(yaml).Select(line => JobLine().Match(line))
-            .Where(match => match.Success).Select(match => match.Groups["name"].Value)];
-    }
-
-    /// <summary>The lines after the top-level <c>jobs:</c> line, up to the next top-level key (blank lines kept).</summary>
-    private static string[] JobsLines(string yaml)
-    {
-        string[] lines = yaml.Split('\n');
-        int start = Array.IndexOf(lines, "jobs:");
-        Assert.True(start >= 0, "missing top-level jobs:");
-        return [.. lines.Skip(start + 1).TakeWhile(line => line.Length == 0 || line.StartsWith(' '))];
-    }
-
-    /// <summary>The jobs in job <paramref name="job"/>'s <c>needs:</c> (one name or a <c>[a, b]</c> list).</summary>
-    private static string[] NeededJobs(string yaml, string job)
-    {
-        string[] lines = NeedsLines(JobBlock(yaml, job));
-        if (lines.Length == 0)
-        {
-            return [];
-        }
-
-        string value = Assert.Single(lines)["needs:".Length..].Trim().TrimStart('[').TrimEnd(']');
-        return [.. value.Split(',').Select(name => name.Trim())];
-    }
-
-    private static string[] NeedsLines(string job)
-    {
-        return [.. job.Split('\n').Where(line => line.StartsWith("    needs:", StringComparison.Ordinal)).Select(line => line.Trim())];
-    }
-
-    private static string[] StepNames(string text)
-    {
-        return [.. StepName().Matches(text).Select(match => match.Groups["name"].Value)];
-    }
-
     private static string Sha256(string text)
     {
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    }
-
-    private static void AssertInOrder(string text, string[] parts)
-    {
-        int last = -1;
-        foreach (string part in parts)
-        {
-            int index = text.IndexOf(part, last + 1, StringComparison.Ordinal);
-            Assert.True(index > last, "missing or out of order: " + part);
-            last = index;
-        }
-    }
-
-    /// <summary>The lines of step <paramref name="name"/> after its <c>- name:</c> line, up to the next step.</summary>
-    private static string Step(string yaml, string name)
-    {
-        string header = "\n      - name: " + name + "\n";
-        int start = yaml.IndexOf(header, StringComparison.Ordinal);
-        Assert.True(start >= 0, "missing step " + name);
-        start += header.Length;
-        int end = yaml.IndexOf("\n      - ", start, StringComparison.Ordinal);
-        string body = end < 0 ? yaml[start..] : yaml[start..(end + 1)];
-        // Drop the comment lines that introduce the next step.
-        return string.Join("\n", body.Split('\n').Where(line => !line.StartsWith("      #", StringComparison.Ordinal)));
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static string Workflow()
@@ -1358,121 +1278,9 @@ public sealed partial class ReleaseWorkflowTests
         return WorkflowFile("release.yml");
     }
 
-    private static string WorkflowFile(string name)
-    {
-        return File.ReadAllText(Path.Combine(RepoFolder(), ".github", "workflows", name))
-            .Replace("\r\n", "\n", StringComparison.Ordinal);
-    }
-
-    /// <summary>The trimmed grant lines of job <paramref name="job"/>'s one job-level <c>permissions:</c> block.</summary>
-    private static string[] JobGrants(string yaml, string job)
-    {
-        string[] lines = [.. yaml.Split('\n').Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
-            .SkipWhile(line => line != "  " + job + ":").Skip(1)
-            .TakeWhile(line => line.StartsWith("    ", StringComparison.Ordinal))];
-        Assert.Single(lines, line => line == "    permissions:");
-        return [.. lines.SkipWhile(line => line != "    permissions:").Skip(1)
-            .TakeWhile(line => line.StartsWith("      ", StringComparison.Ordinal)).Select(line => line.Trim())];
-    }
-
-    /// <summary>The top-level line <paramref name="start"/> and every indented line after it, up to the next
-    /// top-level key.</summary>
-    private static string TopLevelBlock(string yaml, string start)
-    {
-        int index = yaml.IndexOf("\n" + start + "\n", StringComparison.Ordinal);
-        Assert.True(index >= 0, "missing top-level " + start);
-        string rest = yaml[(index + 1)..];
-        List<string> lines = [rest.Split('\n')[0]];
-        lines.AddRange(rest.Split('\n').Skip(1).TakeWhile(line => line.StartsWith(' ')));
-        return string.Join("\n", lines) + "\n";
-    }
-
-    /// <summary>The text of every <c>run:</c> script: the inline value, or the indented lines of a block.</summary>
-    private static List<string> RunBlocks(string yaml)
-    {
-        string[] lines = yaml.Split('\n');
-        List<string> blocks = [];
-        for (int index = 0; index < lines.Length; index++)
-        {
-            Match match = RunLine().Match(lines[index]);
-            if (!match.Success)
-            {
-                continue;
-            }
-
-            string value = match.Groups["value"].Value;
-            if (value != "|")
-            {
-                blocks.Add(value);
-                continue;
-            }
-
-            int indent = match.Groups["indent"].Value.Length;
-            List<string> body = [];
-            while (index + 1 < lines.Length
-                   && (lines[index + 1].Trim().Length == 0 || lines[index + 1].Length - lines[index + 1].TrimStart().Length > indent))
-            {
-                index++;
-                body.Add(lines[index]);
-            }
-
-            blocks.Add(string.Join("\n", body));
-        }
-
-        return blocks;
-    }
-
-    /// <summary>Every key of every <c>env:</c> block (job or step): the more indented lines after <c>env:</c>,
-    /// comments left out.</summary>
-    private static List<string> EnvBlockKeys(string yaml)
-    {
-        string[] lines = yaml.Split('\n');
-        List<string> keys = [];
-        for (int index = 0; index < lines.Length; index++)
-        {
-            if (lines[index].Trim() != "env:")
-            {
-                continue;
-            }
-
-            int indent = lines[index].Length - lines[index].TrimStart().Length;
-            while (index + 1 < lines.Length
-                   && lines[index + 1].Trim().Length > 0
-                   && lines[index + 1].Length - lines[index + 1].TrimStart().Length > indent)
-            {
-                index++;
-                Match key = EnvKey().Match(lines[index]);
-                if (key.Success)
-                {
-                    keys.Add(key.Groups["name"].Value);
-                }
-            }
-        }
-
-        return keys;
-    }
-
     [GeneratedRegex(@"^\s*echo ""(?<name>[A-Za-z_][A-Za-z0-9_]*)=[^""]*"" >> ""\$GITHUB_OUTPUT""$")]
     private static partial Regex GithubOutputWrite();
 
-    [GeneratedRegex(@"^  (?<name>[a-z][a-z0-9_-]*):$")]
-    private static partial Regex JobLine();
-
-    [GeneratedRegex(@"^      - name: (?<name>.+)$", RegexOptions.Multiline)]
-    private static partial Regex StepName();
-
-    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_][A-Za-z0-9_]*):")]
-    private static partial Regex EnvKey();
-
     [GeneratedRegex(@"(?<![A-Za-z0-9_])(\$\{?VERSION\b|\$TARGET\b|env\.VERSION\b)")]
     private static partial Regex BareVersionOrTarget();
-
-    [GeneratedRegex(@"^[a-z]+:", RegexOptions.Multiline)]
-    private static partial Regex TopLevelKey();
-
-    [GeneratedRegex(@"^\s*(- )?uses: [a-z0-9-]+/[a-z0-9-]+@[0-9a-f]{40} # v[0-9]+(\.[0-9]+)*$")]
-    private static partial Regex PinnedUse();
-
-    [GeneratedRegex(@"^(?<indent>\s*)(- )?run: (?<value>.*)$")]
-    private static partial Regex RunLine();
 }
