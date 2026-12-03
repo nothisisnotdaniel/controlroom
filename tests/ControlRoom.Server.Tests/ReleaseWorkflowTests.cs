@@ -202,7 +202,6 @@ public sealed partial class ReleaseWorkflowTests
 
     [Theory]
     [InlineData("release.yml")]
-    [InlineData("controlroom-400-tests.yml")]
     [InlineData("pull-request.yml")]
     public void DotnetSteps_AloneGetTheFeedCredentialAndTheirJobsReadPackages(string file)
     {
@@ -260,17 +259,6 @@ public sealed partial class ReleaseWorkflowTests
             && !line.TrimStart().StartsWith('#')));
         Assert.Equal(dotnetSteps, Regex.Matches(yaml, Regex.Escape("${{ secrets.GITHUB_TOKEN }}")).Count);
         Assert.DoesNotContain("packages: write", yaml, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void VerificationWorkflow_HasOnlyTheJobLevelReadPermissions()
-    {
-        string yaml = WorkflowFile("controlroom-400-tests.yml");
-
-        Assert.Equal(["tests"], JobNames(yaml));
-        Assert.Equal(["contents: read", "packages: read"], JobGrants(yaml, "tests"));
-        Assert.Single(Regex.Matches(yaml, "permissions:"));
-        Assert.DoesNotContain("\npermissions:", yaml, StringComparison.Ordinal);
     }
 
     [Fact]

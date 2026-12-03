@@ -268,8 +268,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   read`; `windows-tests`, `macos-tests`, `windows` and `macos` (the jobs with a dotnet step: a step whose `run:` calls
   `dotnet` or `windows-release.ps1`) have only `contents: read` and `packages: read`; `release` only `contents: write`,
   `id-token: write`, `attestations: write`; no job has `packages: write`. Only the dotnet steps get
-  `env: NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}` (the same in
-  `controlroom-400-tests.yml`, whose one job has the same two permissions); the signing
+  `env: NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}`; the signing
   secrets reach only `Sign` in `macos`; every action pinned to a commit SHA; PR and ref fields only through `env:`.
   Check a tarball with `gh attestation verify <tarball> --repo nothisisnotdaniel/controlroom`. The repo slug is fixed
   in `launch-agent.sh`; renaming the repo breaks `--release`. A release holds only the tarball, the ZIP and
