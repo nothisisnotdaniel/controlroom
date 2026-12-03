@@ -51,7 +51,7 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [ ] [#171](backlog/171-one-project-filter-on-the-backlog.md) One project filter on the Backlog page, with factory
 - [ ] [#185](backlog/185-send-the-blocked-job-count-as.md) Send the blocked job count as the badge on every server push (after: RoomKit#12)
 - [ ] [#176](backlog/176-show-each-backlog-item-s-factory.md) Show each backlog item's factory estimate (after: factory#62)
-- [ ] [#156](backlog/156-drop-the-one-off-controlroom-400.md) Drop the one-off ControlRoom 400 test workflow
+- [x] [#156](backlog/156-drop-the-one-off-controlroom-400.md) Drop the one-off ControlRoom 400 test workflow → 525-drop-400-workflow.1310af88a98b47b39a32dddddbea3b8d
 - [x] [#186](backlog/186-set-up-the-github-packages-login.md) Set up the GitHub Packages login for RoomKit on this Mac
 - [ ] [#190](backlog/190-offer-drop-on-approved-backlog-items.md) Offer Drop on approved backlog items (after: RoomKit#15)
 - [stop] Auto stops here
