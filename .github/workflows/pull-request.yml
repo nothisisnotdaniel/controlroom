@@ -14,7 +14,10 @@
 # in their env:, so restore can read the RoomKit package (a fork PR may fail there: the check fails closed). No job
 # has a write permission, no checkout keeps credentials, PR fields and job results reach the shell only through
 # env:, and every action is pinned to the same commit SHA as in release.yml (the tag is in the trailing comment).
-# The result job has no permissions and checks out only its one script.
+# The result job has no permissions and checks out only its one script; that checkout works only while the repo is
+# public (if it goes private, the check fails closed until result gets contents: read).
+# The result job runs the PR's own copy of pr-tests-result.sh, and a PR can change this workflow too, so a green
+# PR tests is not proof against a hostile author: review changes under .github/ by hand.
 name: Pull request
 
 on:
