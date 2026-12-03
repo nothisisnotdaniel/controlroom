@@ -134,5 +134,5 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [x] [#172](backlog/172-split-the-release-tests-across-parallel.md) Split the release tests across parallel runners → 415-parallel-release-tests.2a7150e6f23a4394b4a23946f6f34dc1
 - [ ] [#173](backlog/173-spike-find-the-slowest-tests-on.md) Spike: find the slowest tests on CI
 - [ ] [#193](backlog/193-read-the-backlog-through-the-factory.md) Read the backlog through the factory's job.py (after: factory#115; RoomKit#18)
-- [ ] [#194](backlog/194-run-the-tests-on-pull-requests.md) Run the tests on pull requests
+- [x] [#194](backlog/194-run-the-tests-on-pull-requests.md) Run the tests on pull requests → 523-pr-tests.b498a1fa2c3443e1ac2c4d9c1a085881
 - [ ] [#195](backlog/195-stop-pipes-in-release-yml-from.md) Stop pipes in release.yml from hiding a failed git tag or release listing
