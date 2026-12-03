@@ -1,0 +1,149 @@
+# Runs ControlRoom's full tests on every pull request into develop or main, the same way release.yml runs them on
+# a push to develop, and reports one check with a fixed name, "PR tests", that branch protection can require.
+# - changes is the same job as in release.yml (.github/scripts/ci_changes.py): for a pull_request it compares
+#   base.sha...head.sha and sets its output tests: false only when the PR changes nothing but backlog.md, backlog/
+#   or lines inside the ## Lessons section of a CLAUDE.md; true for anything else or any doubt.
+# - windows-tests and macos-tests need only changes and run when tests is true: the tests in two parts per OS, all
+#   four parts in parallel (matrix part: [1, 2], fail-fast off), split by .github/test-part-1.txt and
+#   .github/scripts/test-filter.sh exactly as in release.yml. They test the PR's default merge ref.
+# - result (name "PR tests") always runs and passes its needs' results to .github/scripts/pr-tests-result.sh, which
+#   passes only when every part passed, or when no tests were due and both test jobs were skipped. A failed,
+#   cancelled or wrongly skipped part fails the check.
+# Security: the trigger is pull_request, never pull_request_target or workflow_run, so a fork PR gets a read-only
+# GITHUB_TOKEN and no secrets. Only the two dotnet test steps get that token, as NuGetPackageSourceCredentials_github
+# in their env:, so restore can read the RoomKit package (a fork PR may fail there: the check fails closed). No job
+# has a write permission, no checkout keeps credentials, PR fields and job results reach the shell only through
+# env:, and every action is pinned to the same commit SHA as in release.yml (the tag is in the trailing comment).
+# The result job has no permissions and checks out only its one script.
+name: Pull request
+
+on:
+  pull_request:
+    types:
+      - "opened"
+      - "synchronize"
+      - "reopened"
+      - "ready_for_review"
+    branches:
+      - "develop"
+      - "main"
+
+permissions: {}
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    # Decides whether the PR needs the tests; see the header. Fails open: any doubt says tests: true.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tests: ${{ steps.changes.outputs.tests }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check what changed
+        id: changes
+        run: python3 .github/scripts/ci_changes.py
+
+  windows-tests:
+    # The same two parts as release.yml's windows-tests, on the normal build (version "dev").
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      TEST_PART: ${{ matrix.part }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET on Windows
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Windows tests
+        shell: bash
+        env:
+          NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! TEST_FILTER="$(sh .github/scripts/test-filter.sh .github/test-part-1.txt "$TEST_PART")"; then
+            echo "No test filter for part $TEST_PART from .github/test-part-1.txt" >&2
+            exit 1
+          fi
+          dotnet test -c Release --filter "$TEST_FILTER"
+
+  macos-tests:
+    # The same two parts as release.yml's macos-tests, on the normal build (version "dev").
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: macos-15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      TEST_PART: ${{ matrix.part }}
+    steps:
+      - name: Check out the pull request on macOS
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+
+      # MSBuild reads every environment variable as a property, ignoring case; TEST_PART matches no MSBuild property.
+      - name: Test
+        env:
+          NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! TEST_FILTER="$(sh .github/scripts/test-filter.sh .github/test-part-1.txt "$TEST_PART")"; then
+            echo "No test filter for part $TEST_PART from .github/test-part-1.txt" >&2
+            exit 1
+          fi
+          dotnet test -c Release --filter "$TEST_FILTER"
+
+  result:
+    # The one check to require in branch protection. It always runs, so a failed, cancelled or skipped need still
+    # gives a result, and the script decides it (see the header).
+    name: PR tests
+    needs: [changes, windows-tests, macos-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      TESTS_OUTPUT: ${{ needs.changes.outputs.tests }}
+      WINDOWS_RESULT: ${{ needs.windows-tests.result }}
+      MACOS_RESULT: ${{ needs.macos-tests.result }}
+    steps:
+      - name: Check out the result script
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/pr-tests-result.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Decide the result
+        run: sh .github/scripts/pr-tests-result.sh "$CHANGES_RESULT" "$TESTS_OUTPUT" "$WINDOWS_RESULT" "$MACOS_RESULT"

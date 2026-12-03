@@ -274,6 +274,18 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   Check a tarball with `gh attestation verify <tarball> --repo nothisisnotdaniel/controlroom`. The repo slug is fixed
   in `launch-agent.sh`; renaming the repo breaks `--release`. A release holds only the tarball, the ZIP and
   `SHA256SUMS`: RoomKit is released from its own repo, not with ControlRoom.
+- **Pull requests:** `.github/workflows/pull-request.yml` (#194, `name: Pull request`) runs the full tests on every
+  pull request into `develop` or `main` (only `pull_request`, types `opened`, `synchronize`, `reopened`,
+  `ready_for_review`; never `pull_request_target` or `workflow_run`; top-level `permissions: {}`; `concurrency` per PR
+  number with `cancel-in-progress`). Its `changes`, `windows-tests` and `macos-tests` jobs copy release.yml's (same
+  runner, matrix, `fail-fast`, permissions, test step and credential line), but the test jobs need only `changes`,
+  run only when `tests == 'true'` and test the PR's default merge ref. The final job `result` has the fixed name
+  `PR tests`, the one check to require in branch protection: `if: always()`, `needs: [changes, windows-tests,
+  macos-tests]`, `permissions: {}`, a sparse checkout of only `.github/scripts/pr-tests-result.sh` (POSIX `sh`;
+  `<changes-result> <tests-output> <windows-result> <macos-result>`, the needs results only through `env:`), which
+  passes only for `success true success success` or `success false skipped skipped` and otherwise exits 1 with a
+  fixed stderr line. No ZIP or tarball builds on pull requests. A fork PR gets a read-only token and may fail the
+  RoomKit restore (the check fails closed).
 - **Windows releases:** CI tests the same release commit on `windows-latest` and macOS, each OS in two parallel
   parts (`windows-tests`, `macos-tests`); the `windows` job runs after `windows-tests` and in parallel with `macos`. The Windows ZIP contains
   the self-contained single-file `controlroom.exe`, both PowerShell scripts and `wwwroot`. CI runs the extracted
@@ -600,7 +612,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     metadata), `latest_tag`, `download`, `check_and_extract`, `fingerprint_file`, `verify_signature`, `xml_escape`,
     `updater_plist`, `number_greater`, `text_greater`, `semver_newer`, `channel_tag` and `develop_tag` are byte-identical
     to `launch-agent.sh` (a test compares them). The channel comes from `settings.json` (at most 64 bytes).
-  - `.github/workflows/release.yml` and `.github/scripts/release-version.sh` (title `release vX.Y.Z` to `X.Y.Z`;
+  - `.github/workflows/pull-request.yml` and `.github/scripts/pr-tests-result.sh` (the `PR tests` check);
+    `.github/workflows/release.yml` and `.github/scripts/release-version.sh` (title `release vX.Y.Z` to `X.Y.Z`;
     existing tags on stdin), `.github/scripts/develop-version.sh` (run number to the next `-develop.<run>`
     version; tags on stdin), `.github/scripts/old-prereleases.sh` (version to the `-develop` tags at or below
     it; tags on stdin) and `.github/scripts/signing-cert.sh` (prints the fingerprint from `signing-cert.sha1`,
@@ -618,6 +631,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `launchctl` (its `print` of the updater label answers `runs = N` and is logged apart)/`curl`/`sleep`/`mv`/`codesign` and a fake `date` (`+%s`
     prints a fixed epoch from a test file, every other call goes to `/bin/date`); `ScriptFixtures.UpdaterPlist` is the expected updater plist for both; `ScriptFixtures` holds the fake `codesign` and a `PATH` folder without it;
     `ReleaseWorkflowTests` reads `release.yml` as text and runs `.github/scripts/signing-cert.sh`;
+    `PullRequestWorkflowTests` reads `pull-request.yml` as text and compares its test jobs with release.yml's (both use
+    the shared YAML helpers in `WorkflowYaml`); `PrTestsResultScriptTests` runs `pr-tests-result.sh` (`CiScript.RunWithError`);
     `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
     `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
     and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
