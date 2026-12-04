@@ -55,7 +55,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     (never a request; default `python3`, `python` on Windows), with `ArgumentList`, no shell, the factory root as
     working directory and only one of two fixed argument lists: `-B <root>/factory/tools/job.py week --list --json`
     and `-B <root>/factory/tools/job.py week --json --week <YYYYWW>`, the week only after it matches the endpoint's
-    pattern (`IsAllowed` refuses anything else). `job.py` must be a regular file, not a link. `-B` and
+    pattern (`IsAllowed` refuses anything else). `job.py` must be a regular file, not a link (only the file itself is
+    checked, not `factory/` or `factory/tools/`, and Python opens it again by name). `-B` and
     `PYTHONDONTWRITEBYTECODE=1` keep it from writing `__pycache__`; stdout is capped at 2 MiB and must be strict UTF-8,
     a run is stopped after 30 s with its process tree killed, only one run happens at a time, and stderr is drained
     and dropped (never sent or logged). Every failure gives the fixed `502 {"error":"week_failed"}`; `job.py` itself
