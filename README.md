@@ -83,6 +83,10 @@ dotnet run --project src/ControlRoom.Server
 Then open http://127.0.0.1:8100. The factory root is the parent of the folder that holds `ControlRoom.slnx`.
 To use another one, add `-- --FactoryRoot <path>`.
 
+The This week page (in the More menu) runs the factory's `job.py week` and needs Python 3: `python3` on the Mac,
+`python` on Windows. To use another one, set `FACTORY_PYTHON` to its path (for example
+`-- --FACTORY_PYTHON /opt/homebrew/bin/python3`).
+
 ## Get the access token
 
 Every API call needs the access token. The app asks for it once and remembers it.

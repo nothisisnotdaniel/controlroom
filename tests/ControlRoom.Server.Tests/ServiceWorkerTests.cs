@@ -9,7 +9,7 @@ public sealed partial class ServiceWorkerTests
 {
     private static readonly string[] ShellPaths =
     [
-        "/", "/index.html", "/app.css", "/room.css", "/app.js", "/board.js", "/act.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/live.js", "/push.js", "/token.js", "/room.js", "/manifest.webmanifest", "/icons/apple-touch-icon.png",
+        "/", "/index.html", "/app.css", "/room.css", "/app.js", "/board.js", "/act.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/live.js", "/push.js", "/token.js", "/room.js", "/manifest.webmanifest", "/icons/apple-touch-icon.png",
         "/icons/icon-192.png", "/icons/icon-512.png",
     ];
 
@@ -84,7 +84,7 @@ public sealed partial class ServiceWorkerTests
         string js = await Fetch();
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/edit.js\",\n", room, StringComparison.Ordinal);
         Assert.Contains("  \"/counts.js\",\n", room, StringComparison.Ordinal);
         Assert.Contains("  \"/live.js\",\n", room, StringComparison.Ordinal);

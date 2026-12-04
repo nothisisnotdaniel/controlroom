@@ -28,7 +28,7 @@ public sealed partial class HistoryWebAppTests
         string[] scripts =
         [
             "/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js",
-            "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/live.js", "/app.js",
+            "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/live.js", "/app.js",
         ];
 
         int[] positions = scripts
@@ -36,7 +36,7 @@ public sealed partial class HistoryWebAppTests
             .ToArray();
         Assert.All(positions, position => Assert.True(position >= 0));
         Assert.Equal(positions.OrderBy(position => position), positions);
-        Assert.Equal(15, ScriptTag().Matches(html).Count);
+        Assert.Equal(16, ScriptTag().Matches(html).Count);
         Assert.Contains(
             "<script src=\"/capture.js\" defer></script>\n  <script src=\"/history.js\" defer></script>\n"
             + "  <script src=\"/doctor.js\" defer></script>", html, StringComparison.Ordinal);
@@ -49,9 +49,9 @@ public sealed partial class HistoryWebAppTests
         string js = await Fetch("/history.js");
 
         Assert.Contains(
-            "const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"job\", \"story\"];",
+            "const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"week\", \"job\", \"story\"];",
             app, StringComparison.Ordinal);
-        Assert.Contains(" history: \"History\", doctor: \"Health\" };", app, StringComparison.Ordinal);
+        Assert.Contains("  history: \"History\",\n  doctor: \"Health\",\n", app, StringComparison.Ordinal);
         Assert.Contains("  if (hash === HistoryRoute) {\n    return \"history\";\n  }", app, StringComparison.Ordinal);
         Assert.Contains("  if (next === \"history\") {\n    showHistory();\n    return;\n  }", app, StringComparison.Ordinal);
         Assert.Contains("const HistoryRoute = \"#history\";", js, StringComparison.Ordinal);
@@ -299,7 +299,7 @@ public sealed partial class HistoryWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/history", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/history", room, StringComparison.Ordinal);

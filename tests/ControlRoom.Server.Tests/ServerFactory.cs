@@ -68,6 +68,9 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
     /// <summary>Every log line the server writes.</summary>
     public LogCapture Logs { get; } = new();
 
+    /// <summary>The fake <c>job.py week</c> runner: no test starts Python.</summary>
+    public FakeWeekRunner Week { get; } = new();
+
     /// <summary>The server's clock.</summary>
     public FakeTime Time { get; } = new();
 
@@ -117,6 +120,7 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
             services.AddSingleton(new UpdateTransport(Update));
             services.AddSingleton(new RunningVersion(CurrentVersion));
             services.AddSingleton<ILoggerProvider>(Logs);
+            services.AddSingleton<IWeekRunner>(Week);
         });
     }
 

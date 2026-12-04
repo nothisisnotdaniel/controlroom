@@ -15,7 +15,7 @@ public sealed partial class StatusWebAppTests
 
         Assert.Contains(
             "  <script src=\"/doctor.js\" defer></script>\n  <script src=\"/status.js\" defer></script>\n"
-            + "  <script src=\"/releases.js\" defer></script>\n  <script src=\"/live.js\" defer></script>\n  <script src=\"/app.js\" defer></script>",
+            + "  <script src=\"/releases.js\" defer></script>\n  <script src=\"/week.js\" defer></script>\n  <script src=\"/live.js\" defer></script>\n  <script src=\"/app.js\" defer></script>",
             html, StringComparison.Ordinal);
     }
 
@@ -155,8 +155,8 @@ public sealed partial class StatusWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", room, StringComparison.Ordinal);
     }

@@ -24,7 +24,8 @@ internal static class ControlRoomApp
     /// <summary>The factory's job format.</summary>
     public static IJobFormat Jobs { get; } = new StateJsonJobFormat();
 
-    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job and job act.</summary>
+    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job, job act and
+    /// week.</summary>
     public static void Map(RoomRoutes routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -34,5 +35,17 @@ internal static class ControlRoomApp
         ChangesEndpoint.Map(routes.App);
         JobEndpoint.Map(routes.App);
         JobActEndpoint.Map(routes);
+        WeekEndpoint.Map(routes.App);
+    }
+
+    /// <summary>Adds Control Room's own services before the host is built: the <see cref="IWeekRunner"/> that runs
+    /// <c>job.py week</c> with the program from config key <see cref="WeekRunner.ConfigKey"/> (never a
+    /// request).</summary>
+    public static void AddServices(RoomServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.Services.AddSingleton<IWeekRunner>(provider => new WeekRunner(
+            provider.GetRequiredService<FactoryRoot>().Path,
+            provider.GetRequiredService<IConfiguration>()[WeekRunner.ConfigKey]));
     }
 }

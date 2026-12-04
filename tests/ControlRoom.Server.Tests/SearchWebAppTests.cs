@@ -28,14 +28,14 @@ public sealed partial class SearchWebAppTests
     {
         string html = await Fetch("/index.html");
         string[] scripts =
-            ["/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/live.js", "/app.js"];
+            ["/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/live.js", "/app.js"];
 
         int[] positions = scripts
             .Select(script => html.IndexOf("<script src=\"" + script + "\" defer></script>", StringComparison.Ordinal))
             .ToArray();
         Assert.All(positions, position => Assert.True(position >= 0));
         Assert.Equal(positions.OrderBy(position => position), positions);
-        Assert.Equal(15, ScriptTag().Matches(html).Count);
+        Assert.Equal(16, ScriptTag().Matches(html).Count);
     }
 
     [Fact]
@@ -45,10 +45,10 @@ public sealed partial class SearchWebAppTests
         string search = await Fetch("/search.js");
 
         Assert.Contains(
-            "const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"job\", \"story\"];", app,
+            "const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"week\", \"job\", \"story\"];", app,
             StringComparison.Ordinal);
         Assert.Contains(
-            "const ViewTitles = { backlogs: \"Backlogs\", board: \"Jobs\", capture: \"Capture\", history: \"History\", doctor: \"Health\" };",
+            "const ViewTitles = {\n  backlogs: \"Backlogs\",\n  board: \"Jobs\",\n  capture: \"Capture\",\n  history: \"History\",\n  doctor: \"Health\",\n  week: \"This week\",\n};",
             app, StringComparison.Ordinal);
         Assert.DoesNotContain("next === \"search\"", app, StringComparison.Ordinal);
         Assert.DoesNotContain("rememberSearchScroll", app + search, StringComparison.Ordinal);
@@ -274,8 +274,8 @@ public sealed partial class SearchWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", room, StringComparison.Ordinal);
         Assert.Contains("if (url.pathname.startsWith(\"/api/\") || url.pathname === \"/health\") {\n    return false;", js,

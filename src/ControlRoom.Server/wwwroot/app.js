@@ -1105,16 +1105,24 @@ async function refreshStory() {
   return true;
 }
 
-const Views = ["backlogs", "board", "capture", "history", "doctor", "job", "story"];
-const ViewTitles = { backlogs: "Backlogs", board: "Jobs", capture: "Capture", history: "History", doctor: "Health" };
+const Views = ["backlogs", "board", "capture", "history", "doctor", "week", "job", "story"];
+const ViewTitles = {
+  backlogs: "Backlogs",
+  board: "Jobs",
+  capture: "Capture",
+  history: "History",
+  doctor: "Health",
+  week: "This week",
+};
 const BacklogsRoute = "#backlogs";
 // The old Inbox and Tasks tabs (#135): their items are in the backlog now, so bookmarks open the Backlogs.
 const InboxRoute = "#inbox";
 const TasksRoute = "#tasks";
 // A page without its own tab marks the tab it belongs to: a job is on the Jobs board, a story in a backlog.
 const TabForView = { job: "board", story: "backlogs" };
-// History and Health are behind the More button (#475): while one is shown, the button and its menu link are marked.
-const MoreViews = new Set(["history", "doctor"]);
+// This week, History and Health are behind the More button (#475): while one is shown, the button and its menu link
+// are marked.
+const MoreViews = new Set(["week", "history", "doctor"]);
 // Another name for Health: it opens the Health view and becomes #doctor in place.
 const HealthRoute = "#health";
 let currentView = null;
@@ -1125,6 +1133,10 @@ function viewFor(hash) {
   }
   if (parseJobHash(hash) !== null) {
     return "job";
+  }
+  // #week opens the current week, #week/<YYYYWW> that week (week.js).
+  if (parseWeekHash(hash) !== null) {
+    return "week";
   }
   // The old Search tab: the search field is now at the top of the Backlogs, so bookmarks open the Backlogs.
   if (hash === SearchRoute) {
@@ -1219,7 +1231,7 @@ function showView(name) {
       link.removeAttribute("aria-current");
     }
   }
-  // History and Health: the More button and the matching menu link carry the mark, and no other link does.
+  // This week, History and Health: the More button and the matching menu link carry the mark, and no other link does.
   const more = MoreViews.has(current);
   const button = document.getElementById("tab-more");
   if (more) {
@@ -1299,6 +1311,10 @@ function route() {
   }
   if (next === "doctor") {
     showDoctor();
+    return;
+  }
+  if (next === "week") {
+    showWeek();
     return;
   }
   if (fromOldTab) {

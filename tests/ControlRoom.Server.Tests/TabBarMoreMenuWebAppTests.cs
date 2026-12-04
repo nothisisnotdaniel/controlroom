@@ -54,6 +54,7 @@ public sealed partial class TabBarWebAppTests
             string menu = html[from..(end + "</div>".Length)];
             Assert.Equal(
                 MenuOpen + "\n"
+                + "    <a href=\"#week\" data-view=\"week\">This week</a>\n"
                 + "    <a href=\"#history\" data-view=\"history\">History</a>\n"
                 + "    <a href=\"#doctor\" data-view=\"doctor\">Health</a>\n"
                 + "  </div>", menu);
@@ -128,7 +129,7 @@ public sealed partial class TabBarWebAppTests
         {
             string js = Normalize(await Fetch("/app.js"));
 
-            Assert.Contains("const MoreViews = new Set([\"history\", \"doctor\"]);\n", js, StringComparison.Ordinal);
+            Assert.Contains("const MoreViews = new Set([\"week\", \"history\", \"doctor\"]);\n", js, StringComparison.Ordinal);
             Assert.Contains("const TabForView = { job: \"board\", story: \"backlogs\" };", js, StringComparison.Ordinal);
             string show = FunctionBody(js, "function showView(name) {");
             const string Marking =
@@ -170,7 +171,7 @@ public sealed partial class TabBarWebAppTests
                 route, StringComparison.Ordinal);
             Assert.DoesNotContain("pushState", js, StringComparison.Ordinal);
             Assert.DoesNotContain("location.hash = DoctorRoute", js, StringComparison.Ordinal);
-            Assert.Contains("history: \"History\", doctor: \"Health\" };", js, StringComparison.Ordinal);
+            Assert.Contains("  history: \"History\",\n  doctor: \"Health\",\n", js, StringComparison.Ordinal);
             Assert.Contains("  if (next === \"doctor\") {\n    showDoctor();\n    return;\n  }", route, StringComparison.Ordinal);
             Assert.Contains("  if (next === \"history\") {\n    showHistory();\n    return;\n  }", route, StringComparison.Ordinal);
         }
