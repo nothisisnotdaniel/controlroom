@@ -160,7 +160,8 @@ public static class WeekApiTests
             Assert.Equal("202650", json.RootElement.GetProperty("week").GetString());
             Assert.Equal(
                 [false, false, true],
-                json.RootElement.GetProperty("weeks").EnumerateArray().Select(w => w.GetProperty("current").GetBoolean()));
+                json.RootElement.GetProperty("weeks").EnumerateArray()
+                    .Select(w => w.GetProperty("current").GetBoolean()));
         }
 
         [Fact]
@@ -382,6 +383,56 @@ public static class WeekApiTests
 
             await AssertFailed(factory, Route);
             Assert.DoesNotContain(factory.Logs.Lines, line => line.Contains("backlog.md", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task LinkedBacklog_Is502AndItsTargetIsNotShown()
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            string target = Path.Combine(root.Path, "elsewhere.md");
+            File.WriteAllText(target, Backlog.Replace("Open item", "Secret line", StringComparison.Ordinal));
+            string backlog = Path.Combine(root.Path, "Times", "backlog.md");
+            File.Delete(backlog);
+            File.CreateSymbolicLink(backlog, target);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            await AssertFailed(factory, Route);
+        }
+
+        [Fact]
+        public async Task FifoBacklog_Is502WithoutOpeningIt()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            using TempFactoryRoot root = TwoWeeks();
+            string backlog = Path.Combine(root.Path, "Times", "backlog.md");
+            File.Delete(backlog);
+            TempFactoryRoot.MakeFifo(backlog);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            await AssertFailed(factory, Route);
+        }
+
+        [Fact]
+        public async Task BacklogOverTheCap_Is502AndOneAtTheCapLoads()
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            string backlog = Path.Combine(root.Path, "Times", "backlog.md");
+            int padding = WeekResolver.BacklogFileMax - Encoding.UTF8.GetByteCount(Backlog);
+            File.WriteAllText(backlog, Backlog + new string('\n', padding));
+            Assert.Equal(WeekResolver.BacklogFileMax, new FileInfo(backlog).Length);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(factory, Route);
+            response.Dispose();
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Contains("\"Open item\"", body, StringComparison.Ordinal);
+
+            File.AppendAllText(backlog, "\n");
+            await AssertFailed(factory, Route);
         }
     }
 

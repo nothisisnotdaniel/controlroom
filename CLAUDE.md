@@ -57,8 +57,10 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
     referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from
     `<develop dir>/factory/` (config key `FACTORY_DEVELOP_DIR`, default `<parent>/<root name>-factory-develop`) when
-    that folder exists, else `<root>/factory/`; `<root>/factory/projects.json` (at most 64 KiB, not a link); and each
-    `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and linked folders skipped).
+    that folder exists, else `<root>/factory/`, each a regular file (not a link, no FIFO) of at most 4 MiB
+    (`BacklogFileMax`; anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
+    not a link); and each `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and
+    linked folders skipped). Every file is checked with `lstat` and read only through `SafeFileReader`.
     Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
     factory root for `factory`): `tag --list v* --sort=-version:refname`, then
     `rev-list --count --merges --first-parent refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a
@@ -66,8 +68,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
     unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
     logged. By choice, unlike job.py: a `projects.json` row with `"backlog": "github"` counts as no backlog (its refs
-    are `missing`), jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, and a
-    last tag outside that pattern gives `missing`.
+    are `missing`), jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
+    last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
     minute) the read-only `ls-remote origin refs/factory/claims/*`, then (only when a ref is new or changed)

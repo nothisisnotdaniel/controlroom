@@ -31,6 +31,10 @@ internal sealed partial class WeekResolver
     /// </summary>
     public const int ProjectsFileMax = 64 * 1024;
 
+    /// <summary>The largest <c>backlog.md</c> read; one over it, a link or a non-regular file fails the request.
+    /// </summary>
+    public const int BacklogFileMax = 4 * 1024 * 1024;
+
     /// <summary>The base branch every project's releases are counted on (job.py: BASE, via base_branch).</summary>
     public const string Base = "develop";
 
@@ -251,7 +255,8 @@ internal sealed partial class WeekResolver
         HashSet<string?> stages = [];
         foreach (JsonObject job in jobs ??= JobStates())
         {
-            if (!JsonNode.DeepEquals(job["project"], JsonValue.Create(project)) || job["stories"] is not JsonArray stories)
+            if (!JsonNode.DeepEquals(job["project"], JsonValue.Create(project))
+                || job["stories"] is not JsonArray stories)
             {
                 continue;
             }
@@ -418,7 +423,7 @@ internal sealed partial class WeekResolver
         if (!IsGithubBacklog(project))
         {
             string file = Path.Combine(ReadDir(project), "backlog.md");
-            listed = IsFile(file) ? Items(file) : null;
+            listed = LExists(file) ? Items(file) : null;
         }
 
         backlogs[project] = listed;
@@ -426,9 +431,20 @@ internal sealed partial class WeekResolver
     }
 
     /// job.py: items — the <c>ITEM</c> lines of a backlog.md, read as strict UTF-8 with universal newlines.
+    /// Unlike job.py it reads only a regular file, not a link, of at most <see cref="BacklogFileMax"/> bytes,
+    /// checked with <c>lstat</c> and read through <see cref="SafeFileReader"/>; anything else throws, as a
+    /// non-UTF-8 backlog does.
     public static List<(string Mark, string Text)> Items(string file)
     {
-        string text = StrictUtf8.GetString(File.ReadAllBytes(file))
+        byte[]? data = NoFollowStat.Of(file).Kind == PathKind.File
+            ? SafeFileReader.ReadBytes(file, BacklogFileMax)
+            : null;
+        if (data is null)
+        {
+            throw new InvalidDataException("backlog.md is a link, not a regular file or too large");
+        }
+
+        string text = StrictUtf8.GetString(data)
             .Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         List<(string Mark, string Text)> listed = [];
         foreach (string line in text.Split('\n'))

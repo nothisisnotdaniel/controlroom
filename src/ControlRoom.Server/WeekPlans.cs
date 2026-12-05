@@ -80,7 +80,8 @@ internal static partial class WeekPlans
         foreach (string name in names)
         {
             Match match = PlanName().Match(name);
-            if (match.Success && Day(match.Groups[1].Value) is DateOnly from && Day(match.Groups[2].Value) is DateOnly to)
+            if (match.Success && Day(match.Groups[1].Value) is DateOnly from
+                && Day(match.Groups[2].Value) is DateOnly to)
             {
                 plans.Add(new WeekPlanName(name, from, to));
             }
@@ -274,30 +275,21 @@ internal static partial class WeekPlans
     }
 
     /// job.py: small_bytes — the exact bytes of a regular file (not a link) of at most <paramref name="limit"/>
-    /// bytes, else <c>null</c>. The file sits directly in its folder, so without a link in its own name it resolves
-    /// inside it. An empty file gives <c>null</c> too: every caller then fails as job.py does on empty JSON, and a
-    /// FIFO or device (size 0) is never opened.
+    /// bytes, else <c>null</c>. Checked with <c>lstat</c> (so a FIFO or device is never opened) and read only
+    /// through <see cref="SafeFileReader"/> (no-follow, regular file, size cap on the open handle). The file sits
+    /// directly in its folder, so without a link in its own name it resolves inside it. An empty file gives
+    /// <c>null</c> too: every caller then fails as job.py does on empty JSON.
     public static byte[]? SmallBytes(string path, int limit)
     {
         try
         {
-            FileInfo info = new(path);
-            if (!IsPlainFile(info) || info.Length > limit || info.Length == 0)
+            if (NoFollowStat.Of(path).Kind != PathKind.File)
             {
                 return null;
             }
 
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            byte[] buffer = new byte[limit + 1];
-            int total = 0;
-            int read;
-            while (total < buffer.Length && (read = stream.Read(buffer, total, buffer.Length - total)) > 0)
-            {
-                total += read;
-            }
-
-            info.Refresh();
-            return total <= limit && IsPlainFile(info) ? buffer[..total] : null;
+            byte[]? data = SafeFileReader.ReadBytes(path, limit);
+            return data is null || data.Length == 0 ? null : data;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException)
@@ -346,13 +338,6 @@ internal static partial class WeekPlans
     public static bool IsPythonSpace(char character)
     {
         return char.IsWhiteSpace(character) || character is >= '\u001c' and <= '\u001f';
-    }
-
-    /// <summary>Whether the entry is a regular file and not a link (a dangling link counts as a link).</summary>
-    public static bool IsPlainFile(FileSystemInfo info)
-    {
-        return info.LinkTarget is null && info.Exists
-            && (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0;
     }
 
     /// <summary>Python's <c>type(x) is int and x == 1</c>: the JSON number written <c>1</c> (not <c>1.0</c>, not
