@@ -33,8 +33,8 @@ public sealed partial class DoctorWebAppTests
 
         Assert.Contains(
             "<script src=\"/history.js\" defer></script>\n  <script src=\"/doctor.js\" defer></script>\n"
-            + "  <script src=\"/status.js\" defer></script>\n  <script src=\"/releases.js\" defer></script>\n  <script src=\"/live.js\" defer></script>", html, StringComparison.Ordinal);
-        Assert.Equal(15, ScriptTag().Matches(html).Count);
+            + "  <script src=\"/status.js\" defer></script>\n  <script src=\"/releases.js\" defer></script>\n  <script src=\"/week.js\" defer></script>\n  <script src=\"/live.js\" defer></script>", html, StringComparison.Ordinal);
+        Assert.Equal(16, ScriptTag().Matches(html).Count);
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public sealed partial class DoctorWebAppTests
         string app = await Fetch("/app.js");
         string js = await Fetch("/doctor.js");
 
-        Assert.Contains("\"history\", \"doctor\", \"job\", \"story\"];", app, StringComparison.Ordinal);
-        Assert.Contains("history: \"History\", doctor: \"Health\" };", app, StringComparison.Ordinal);
+        Assert.Contains("\"history\", \"doctor\", \"week\", \"job\", \"story\"];", app, StringComparison.Ordinal);
+        Assert.Contains("  history: \"History\",\n  doctor: \"Health\",\n", app, StringComparison.Ordinal);
         Assert.Contains("  if (hash === DoctorRoute) {\n    return \"doctor\";\n  }", app, StringComparison.Ordinal);
         Assert.Contains("  if (next === \"doctor\") {\n    showDoctor();\n    return;\n  }", app, StringComparison.Ordinal);
         Assert.Contains("const DoctorRoute = \"#doctor\";", js, StringComparison.Ordinal);
@@ -210,8 +210,8 @@ public sealed partial class DoctorWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/doctor", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/doctor", room, StringComparison.Ordinal);
     }

@@ -51,6 +51,25 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     nothing develop lacks), `status`, `add` and `commit` in the worktree; it never pushes `backlog`. The project repo's own hooks run there as
     they do for a commit on develop (`worktree add`: post-checkout, `merge`: post-merge). The backlog reads
     (`BacklogSource`) run `branch --show-current` and that `rev-list` per project.
+  - This week (#192, `WeekPlans`, `WeekResolver`): `GET /api/week` starts no Python and no `job.py`; it works the
+    week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`). It reads, never writes:
+    the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
+    plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
+    referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from
+    `<develop dir>/factory/` (config key `FACTORY_DEVELOP_DIR`, default `<parent>/<root name>-factory-develop`) when
+    that folder exists, else `<root>/factory/`, each a regular file (not a link, no FIFO) of at most 4 MiB
+    (`BacklogFileMax`; anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
+    not a link); and each `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and
+    linked folders skipped). Every file is checked with `lstat` and read only through `SafeFileReader`.
+    Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
+    factory root for `factory`): `tag --list v* --sort=-version:refname`, then
+    `rev-list --count --merges --first-parent refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a
+    tag), the tag used only after it matches `^v[0-9A-Za-z._+-]{0,100}$`; no fetch, `gh` or network. The week in the
+    query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
+    unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
+    logged. By choice, unlike job.py: a `projects.json` row with `"backlog": "github"` counts as no backlog (its refs
+    are `missing`), jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
+    last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
     minute) the read-only `ls-remote origin refs/factory/claims/*`, then (only when a ref is new or changed)
@@ -323,11 +342,13 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
     `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
     `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
-    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, and in `wwwroot/` `index.html`,
-    `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`, `room.js` and `room.css`.
+    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekPlans`, `WeekResolver`, `WeekEndpoint`, and in
+    `wwwroot/`
+    `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
+    `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v29`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v30`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -436,8 +457,19 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `JobReader.IdPattern` id, not `backlog`, else `null`)}`; `bump` over every merged job of the log (up to 1000): `minor`
     when any is `feature` or has no category found (state title `#N …`, backlog item N through `BacklogSource`, its story's
     `Category:`), else `patch`, `null` without merged jobs; `suggested` `X.(Y+1).0` / `X.Y.(Z+1)` from the tag (`0.0.0`
-    without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls),
-    `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the sections are a bottom tab bar of four items, Jobs, Backlogs, Capture and a More button (#475) whose menu holds History and Health (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
+    without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls), `WeekEndpoint` (#192, `GET|HEAD /api/week`, `no-store`: the
+    plans list (`WeekPlans.ListPlans`, `current` from the injected `TimeProvider`'s local date), then the plan of the
+    `current:true` week or of `?week=<YYYYWW>` (the only query parameter, once, matching
+    `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before anything is read; a week not in the list `404
+    no_plan`), loaded and checked by `WeekPlans` and resolved by `WeekResolver` (job.py's rules, each member marked
+    `/// job.py: <name>`; `tests/.../WeekCases/` holds job.py's own output for the parity tests);
+    `{weeks:[{week,from,to,current}], week, plan}` with `week`/`plan` `null` when no listed week is current;
+    the plan holds only `week{from,to}`, `file`, `goals[{title,status,note}]`,
+    `tasks[{text,owner,ref?,after?,status,waitsFor[],item?{title,mark}}]` and
+    `releases[{project,version?,after?,lastTag,mergesSince,status}]`, every status from its fixed set and every ref
+    `<Project>#<n>`; a missing plans folder, doubled week, broken plan, unreadable backlog or any exception gives `502
+    week_failed`),
+    `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the sections are a bottom tab bar of four items, Jobs, Backlogs, Capture and a More button (#475) whose menu holds This week (#192), History and Health (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
     `nav.nav.tab-bar` after `p.live-notice`, each link an inline `svg.tab-icon` (`aria-hidden`, paths only) over a
     `span.tab-label`, the last item `button.tab-more#tab-more` (`aria-expanded`, `aria-controls="tab-more-menu"`, a three-dot icon, label `More`), and directly after `</nav>` the `div.tab-more-menu#tab-more-menu` (starts `hidden`, plain links `#history` History and `#doctor` Health, no `role="menu"`); the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
     every width, one row of four, the tasks badge on the icon's left and the approval badge on its right, each its own `--count-tasks-*`/`--count-approval-*` colour pair in light and dark; on Jobs the running badge (teal, `--count-running-*`) on the left and the blocked badge (red, `--count-blocked-*`) on the right, the four backgrounds distinct, each pair at least 4.5:1, `--tab-bar-height` plus the home indicator inset reserved as body bottom padding,
@@ -482,7 +514,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     pending, and at once on becoming visible; refetches only the board, the changed backlog sections (kept while a form
     is open or focus is inside) and the open story (in place, never while Edit story or Add note is open); a failed check shows
     the fixed `Connection lost. Reconnecting…` notice under the header, or in the `board-status` line on the board;
-    script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`, `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `live.js`, `app.js`; a changed `claims`
+    script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`, `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `week.js`, `live.js`, `app.js`; a changed `claims`
     fingerprint refetches that backlog section; a changed
     `backlog` fingerprint (or a recovered connection) refetches the Backlogs counts; a changed `jobs` fingerprint (or a recovered connection) sets `jobCountsStale` and refetches the Jobs tab counts on every view (`refreshStaleJobCounts`, retried after a failure; skipped when `pollBoard` succeeded in the same check); a changed `backlog` or `stories` fingerprint re-runs the current search;
     a changed `jobs` fingerprint refetches the history while it is shown; a changed `jobs`, `backlog` or `stories`
@@ -553,7 +585,17 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     text, a row with a `job` linking `#job/<id>`; `Release info unavailable` for `available:false`, only `Releases
     unavailable.` for a failed call; fetched on every Backlogs show and, while shown, after a changed `jobs` or `backlog`
     fingerprint, older answers dropped by a request counter; a refresh replaces only the blocks, never one with focus,
-    and keeps an open commit list open (`releaseOpen`); fixed texts in `ReleaseTexts`), `push.js` (Notifications section on the
+    and keeps an open commit list open (`releaseOpen`); fixed texts in `ReleaseTexts`), `week.js` (#192: the This week view `main#week`, `#week` for the current
+    week and `#week/<YYYYWW>` for another, both opened from the More menu's `This week` link; one `/api/week` call per
+    show or week change, never on a timer or a RoomKit hook, older answers dropped by a request counter; a bar with
+    `button.week-prev`, `select#week-pick` (every listed week, `<from> – <to>`, ` (current)` on the current one) and
+    `button.week-next`, the arrows disabled at the ends, a choice pushes `#week/<YYYYWW>`; the picker is never replaced
+    while it has focus; sections Goals (title, status chip, note), Tasks in groups You, Collaborator, Factory (not-done
+    tasks first, done ones last and muted; a `<Project>#<n>` ref links `#story/<Project>/<n>`, `waits for` links) and
+    Releases (project, `v<version>`, status chip, `N merges since <tag>` / `N merges, no release yet`), empty ones
+    left out; `No plan covers today.`, `No weekly plans yet.`, `No plan for that week.` (404) or `This week is
+    unavailable.`; fixed texts in `WeekTexts`; by hand after a change, `Browser/week-page.html` must show `PASS`),
+    `push.js` (Notifications section on the
     board: state texts, Turn on (permission only from the tap), done and update switches, Send test, Turn off),
     `sw.js` (service worker: caches only the fixed app shell, never `/api/`; network-first (`fetch` with `cache:
     "no-cache"`, only ok answers stored under the bare pathname, the cached copy only when the fetch rejects, else

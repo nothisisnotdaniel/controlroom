@@ -15,7 +15,7 @@ public sealed partial class ReleasesWebAppTests
 
         Assert.Contains(
             "  <script src=\"/status.js\" defer></script>\n  <script src=\"/releases.js\" defer></script>\n"
-            + "  <script src=\"/live.js\" defer></script>\n  <script src=\"/app.js\" defer></script>",
+            + "  <script src=\"/week.js\" defer></script>\n  <script src=\"/live.js\" defer></script>\n  <script src=\"/app.js\" defer></script>",
             html, StringComparison.Ordinal);
     }
 
@@ -186,8 +186,8 @@ public sealed partial class ReleasesWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/status.js\",\n  \"/releases.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/releases", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/releases", room, StringComparison.Ordinal);
     }

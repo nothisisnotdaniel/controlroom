@@ -12,7 +12,7 @@ public sealed class WebAssetSplitTests
     private static readonly string[] AppFiles =
     [
         "index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png",
-        "app.js", "board.js", "act.js", "status.js", "releases.js", "room.js", "room.css",
+        "app.js", "board.js", "act.js", "status.js", "releases.js", "week.js", "room.js", "room.css",
     ];
 
     private static readonly string[] KitFiles =
@@ -72,7 +72,7 @@ public sealed class WebAssetSplitTests
             ("\n// The app badge (#476): the number of blocked (needs-human) jobs over every project, the same count as the Jobs\n// tab's #blocked-count badge, capped at 999 (setRoomKitBadge's limit); null while the counts are unknown.\nfunction appBadgeCount(jobs) {\n  const counts = countJobs(jobs);\n  if (counts === null) {\n    return null;\n  }\n  return Math.min(counts.blocked, 999);\n}\n\n// RoomKit host hooks, registered at load time (after counts.js and live.js): every counts read of the board is checked\n// against the open job page (board.js), and each live check verifies an open decision (act.js) before the shown\n// views refresh; its promise holds that refresh until the check has started. A second counts hook sets the app badge to\n// the blocked count through RoomKit's setRoomKitBadge (push.js), which clears it at 0.\nroomKitHooks.on(\"jobCounts\", (jobs) => {\n  refreshOpenJob(jobs);\n});\nroomKitHooks.on(\"jobCounts\", (jobs) => {\n  const count = appBadgeCount(jobs);\n  if (count !== null) {\n    return setRoomKitBadge(count);\n  }\n  return undefined;\n});\nroomKitHooks.on(\"liveChecked\", ({ jobsChanged, recovered, firstCheck }) =>\n  recheckPendingCancel(jobsChanged || recovered || firstCheck, { includeForm: firstCheck }));\n\n// After Save: show the current view again and reload its data, the backlogs and the counts on the Backlogs and Jobs\n",
                 "\n// After Save: show the current view again and reload its data, the backlogs and the counts on the Backlogs and Jobs\n"),
             // #475: History and Health behind the More button, and the #health alias.
-            ("const TabForView = { job: \"board\", story: \"backlogs\" };\n// History and Health are behind the More button (#475): while one is shown, the button and its menu link are marked.\nconst MoreViews = new Set([\"history\", \"doctor\"]);\n// Another name for Health: it opens the Health view and becomes #doctor in place.\nconst HealthRoute = \"#health\";\n",
+            ("const TabForView = { job: \"board\", story: \"backlogs\" };\n// This week, History and Health are behind the More button (#475): while one is shown, the button and its menu link\n// are marked.\nconst MoreViews = new Set([\"week\", \"history\", \"doctor\"]);\n// Another name for Health: it opens the Health view and becomes #doctor in place.\nconst HealthRoute = \"#health\";\n",
                 "const TabForView = { job: \"board\", story: \"backlogs\" };\n"),
             ("  if (hash === HealthRoute) {\n    return \"doctor\";\n  }\n",
                 ""),
@@ -80,12 +80,19 @@ public sealed class WebAssetSplitTests
                 ""),
             ("function showView(name) {\n  // Every view change closes the More menu, so it never stays open over a new view or the token view.\n  closeMoreMenu();\n",
                 "function showView(name) {\n"),
-            ("  // History and Health: the More button and the matching menu link carry the mark, and no other link does.\n  const more = MoreViews.has(current);\n  const button = document.getElementById(\"tab-more\");\n  if (more) {\n    button.setAttribute(\"aria-current\", \"page\");\n  } else {\n    button.removeAttribute(\"aria-current\");\n  }\n  for (const link of document.querySelectorAll(\"#tab-more-menu a\")) {\n    if (more && link.dataset.view === current) {\n      link.setAttribute(\"aria-current\", \"page\");\n    } else {\n      link.removeAttribute(\"aria-current\");\n    }\n  }\n",
+            ("  // This week, History and Health: the More button and the matching menu link carry the mark, and no other link does.\n  const more = MoreViews.has(current);\n  const button = document.getElementById(\"tab-more\");\n  if (more) {\n    button.setAttribute(\"aria-current\", \"page\");\n  } else {\n    button.removeAttribute(\"aria-current\");\n  }\n  for (const link of document.querySelectorAll(\"#tab-more-menu a\")) {\n    if (more && link.dataset.view === current) {\n      link.setAttribute(\"aria-current\", \"page\");\n    } else {\n      link.removeAttribute(\"aria-current\");\n    }\n  }\n",
                 ""),
             ("  // #health becomes #doctor in place (no new history entry).\n  if (location.hash === HealthRoute) {\n    history.replaceState(null, \"\", DoctorRoute);\n  }\n",
                 ""),
             ("setUpMoreMenu();\nwindow.addEventListener(\"hashchange\", route);\n",
                 "window.addEventListener(\"hashchange\", route);\n"),
+            // #192: the This week view.
+            ("const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"week\", \"job\", \"story\"];\nconst ViewTitles = {\n  backlogs: \"Backlogs\",\n  board: \"Jobs\",\n  capture: \"Capture\",\n  history: \"History\",\n  doctor: \"Health\",\n  week: \"This week\",\n};\n",
+                "const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"job\", \"story\"];\nconst ViewTitles = { backlogs: \"Backlogs\", board: \"Jobs\", capture: \"Capture\", history: \"History\", doctor: \"Health\" };\n"),
+            ("  // #week opens the current week, #week/<YYYYWW> that week (week.js).\n  if (parseWeekHash(hash) !== null) {\n    return \"week\";\n  }\n",
+                ""),
+            ("  if (next === \"week\") {\n    showWeek();\n    return;\n  }\n",
+                ""),
         ],
         ["edit.js"] =
         [
@@ -245,8 +252,9 @@ public sealed class WebAssetSplitTests
         Assert.Equal(KitFiles.Order(StringComparer.Ordinal), kit);
         Assert.Empty(app.Intersect(kit, StringComparer.Ordinal));
         string[] develop = [.. DevelopHashes().Keys.Order(StringComparer.Ordinal)];
-        // room.js and room.css are app files that develop never had, so they have no develop hash.
-        Assert.Equal(develop, app.Concat(kit).Where(path => path is not ("room.js" or "room.css")).Order(StringComparer.Ordinal));
+        // room.js, room.css and week.js (#192) are app files that develop never had, so they have no develop hash.
+        Assert.Equal(develop, app.Concat(kit).Where(path => path is not ("room.js" or "room.css" or "week.js"))
+            .Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -358,10 +366,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v29\";";
+        block[0] = "const CacheVersion = \"v30\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v29\";");
+        // #192: the This week script.
+        block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
+        int roomStart = room.IndexOf("const CacheVersion = \"v30\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
@@ -402,6 +412,7 @@ public sealed class WebAssetSplitTests
             </button>
           </nav>
           <div class="tab-more-menu" id="tab-more-menu" hidden>
+            <a href="#week" data-view="week">This week</a>
             <a href="#history" data-view="history">History</a>
             <a href="#doctor" data-view="doctor">Health</a>
           </div>
@@ -435,6 +446,9 @@ public sealed class WebAssetSplitTests
         string page = string.Join('\n', index);
         Assert.Contains(MoreTabs, page, StringComparison.Ordinal);
         index = [.. page.Replace(MoreTabs, HistoryAndHealthTabs, StringComparison.Ordinal).Split('\n')];
+        // #192: the This week script and view.
+        Assert.True(index.Remove("  <script src=\"/week.js\" defer></script>"));
+        Assert.True(index.Remove("  <main id=\"week\" hidden></main>"));
         Assert.Equal(develop, index);
     }
 

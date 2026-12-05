@@ -14,7 +14,7 @@ public sealed partial class LiveWebAppTests : IClassFixture<EmptyRootServer>
         this.server = server;
     }
 
-    private static readonly string[] Scripts = ["/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/live.js", "/app.js"];
+    private static readonly string[] Scripts = ["/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js", "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/live.js", "/app.js"];
 
     [Fact]
     public async Task IndexHtml_LoadsLiveJsAfterEditJsAndBeforeAppJs()
@@ -204,9 +204,9 @@ public sealed partial class LiveWebAppTests : IClassFixture<EmptyRootServer>
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v30\";", room, StringComparison.Ordinal);
         Assert.DoesNotContain("const CacheVersion = \"v9\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/edit.js\",\n  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/edit.js\",\n  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/changes", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/changes", room, StringComparison.Ordinal);
         Assert.Contains("return Shell.includes(url.pathname);", js, StringComparison.Ordinal);
