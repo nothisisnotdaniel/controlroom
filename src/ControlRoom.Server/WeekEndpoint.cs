@@ -1,10 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ControlRoom.Server;
 
-/// <summary>One week that has a plan, from <c>job.py week --list --json</c> (its <c>file</c> is dropped).</summary>
+/// <summary>One week that has a plan, a row of job.py's plan list (its <c>file</c> is dropped).</summary>
 internal sealed record WeekEntry(string Week, string From, string To, bool Current);
 
 /// <summary>A plan's dates.</summary>
@@ -47,12 +48,13 @@ internal sealed record WeekPlan(
 /// <summary>The <c>GET /api/week</c> response.</summary>
 internal sealed record WeekResponse(IReadOnlyList<WeekEntry> Weeks, string? Week, WeekPlan? Plan);
 
-/// <summary><c>GET|HEAD /api/week</c>: the weekly plans job.py knows and one resolved plan, from the two fixed
-/// <c>job.py week</c> runs of <see cref="IWeekRunner"/>. Without a query it shows the current week (or
-/// <c>"week":null,"plan":null</c>); <c>?week=YYYYWW</c> must be well-formed (else <c>400 invalid</c> before any run)
-/// and listed (else <c>404 no_plan</c> without the plan run). Any failed run or unexpected output gives the fixed
-/// <c>502 {"error":"week_failed"}</c>; nothing of stderr, paths or exceptions is sent. Read-only, <c>no-store</c>.
-/// job.py holds every status rule; the answer is re-built from typed records, never passed through.</summary>
+/// <summary><c>GET|HEAD /api/week</c>: the weekly plans in the plans folder and one resolved plan, worked out in
+/// process by <see cref="WeekPlans"/> and <see cref="WeekResolver"/> with job.py's rules (nothing but read-only git
+/// runs). Without a query it shows the current week (or <c>"week":null,"plan":null</c>); <c>?week=YYYYWW</c> must be
+/// well-formed (else <c>400 invalid</c> before anything is read) and listed (else <c>404 no_plan</c>). A missing plans
+/// folder, a doubled week, a plan that breaks the rules, an unreadable backlog or any other failure gives the fixed
+/// <c>502 {"error":"week_failed"}</c>; no path, exception or git output is sent or logged. Read-only,
+/// <c>no-store</c>. The answer is re-built from typed records, never passed through.</summary>
 internal static partial class WeekEndpoint
 {
     public const string Route = "/api/week";
@@ -88,7 +90,7 @@ internal static partial class WeekEndpoint
     public static void Map(WebApplication app)
     {
         app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
-            FactoryRoot root, IWeekRunner runner, HttpContext context) =>
+            FactoryRoot root, IConfiguration config, TimeProvider time, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             if (!TryReadQuery(context.Request.Query, out string? asked))
@@ -96,32 +98,51 @@ internal static partial class WeekEndpoint
                 return Content(InvalidBody, StatusCodes.Status400BadRequest);
             }
 
-            IReadOnlyList<WeekEntry>? weeks = ReadList(
-                await Run(runner, WeekRunner.ListArguments(root.Path), context.RequestAborted));
-            if (weeks is null)
+            try
+            {
+                return await Answer(root.Path, config, time, asked);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 return Content(FailedBody, StatusCodes.Status502BadGateway);
             }
-
-            string? week = asked is null
-                ? weeks.FirstOrDefault(entry => entry.Current)?.Week
-                : weeks.FirstOrDefault(entry => string.Equals(entry.Week, asked, StringComparison.Ordinal))?.Week;
-            if (week is null)
-            {
-                return asked is null
-                    ? Results.Json(new WeekResponse(weeks, null, null))
-                    : Content(NoPlanBody, StatusCodes.Status404NotFound);
-            }
-
-            WeekPlan? plan = ReadPlan(
-                await Run(runner, WeekRunner.PlanArguments(root.Path, week), context.RequestAborted));
-            if (plan is null)
-            {
-                return Content(FailedBody, StatusCodes.Status502BadGateway);
-            }
-
-            return Results.Json(new WeekResponse(weeks, week, plan));
         });
+    }
+
+    /// <summary>The answer for a well-formed query: the list, then the asked or current week's resolved plan.
+    /// </summary>
+    private static async Task<IResult> Answer(string root, IConfiguration config, TimeProvider time, string? asked)
+    {
+        string folder = WeekPlans.PlansDir(root, config[WeekPlans.ConfigKey]);
+        DateOnly today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        IReadOnlyList<WeekEntry>? weeks = ReadList(WeekPlans.ListPlans(folder, today)?.ToJsonString());
+        if (weeks is null)
+        {
+            return Content(FailedBody, StatusCodes.Status502BadGateway);
+        }
+
+        string? week = asked is null
+            ? weeks.FirstOrDefault(entry => entry.Current)?.Week
+            : weeks.FirstOrDefault(entry => string.Equals(entry.Week, asked, StringComparison.Ordinal))?.Week;
+        if (week is null)
+        {
+            return asked is null
+                ? Results.Json(new WeekResponse(weeks, null, null))
+                : Content(NoPlanBody, StatusCodes.Status404NotFound);
+        }
+
+        string? path = WeekPlans.WeekPlan(folder, week);
+        JsonObject? loaded = path is null ? null : WeekPlans.LoadPlan(path);
+        if (path is null || loaded is null)
+        {
+            return Content(FailedBody, StatusCodes.Status502BadGateway);
+        }
+
+        WeekResolver resolver = new(root, config[FactoryBacklog.ConfigKey]);
+        WeekPlan? plan = ReadPlan((await resolver.ResolvePlan(loaded, path)).ToJsonString());
+        return plan is null
+            ? Content(FailedBody, StatusCodes.Status502BadGateway)
+            : Results.Json(new WeekResponse(weeks, week, plan));
     }
 
     /// <summary>Whether the value is <c>YYYYWW</c> with a week 01–53.</summary>
@@ -154,21 +175,6 @@ internal static partial class WeekEndpoint
 
         week = only.Value[0];
         return true;
-    }
-
-    /// <summary>The stdout of a run that exited 0, else <c>null</c>; a runner that throws counts as failed.</summary>
-    private static async Task<string?> Run(
-        IWeekRunner runner, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
-    {
-        try
-        {
-            WeekRun? run = await runner.RunAsync(arguments, cancellationToken);
-            return run is not null && run.ExitCode == 0 ? run.Output : null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 
     /// <summary>The list output as entries, or <c>null</c> when it is not a list of well-formed entries.</summary>

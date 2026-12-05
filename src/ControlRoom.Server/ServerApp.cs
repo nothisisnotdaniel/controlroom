@@ -15,7 +15,6 @@ internal static class ServerApp
     internal static WebApplication? Create(string[] args, TextWriter error, Action<ListenOptions>? onListen)
     {
         return RoomKitApp.Create(
-            args, error, ControlRoomApp.Options, ControlRoomApp.Map, onListen, new FactoryModule(ControlRoomApp.Jobs),
-            ControlRoomApp.AddServices);
+            args, error, ControlRoomApp.Options, ControlRoomApp.Map, onListen, new FactoryModule(ControlRoomApp.Jobs));
     }
 }

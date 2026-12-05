@@ -1,9 +1,9 @@
 "use strict";
 
-// This week (#192): the weekly plan from /api/week (job.py week --json): goals with their status, tasks grouped by
+// This week (#192): the weekly plan from /api/week (job.py's week JSON): goals with their status, tasks grouped by
 // owner with their live state and story links, and release lines, with a week picker over every week that has a
 // plan. Read-only. Fetched on every show of #week and on every week change, never on a timer and never from a
-// RoomKit hook (job.py's release lookup runs git in every listed project). Older answers are dropped through a request
+// RoomKit hook (the release lookup runs git in every listed project). Older answers are dropped through a request
 // counter; a refresh keeps the chosen week and never replaces the picker while it has focus. Loaded after releases.js
 // and before live.js and app.js; their functions (element, authFetch) are only called at run time. Every plan text is
 // set with textContent; class names come only from the fixed maps below.

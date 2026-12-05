@@ -37,15 +37,4 @@ internal static class ControlRoomApp
         JobActEndpoint.Map(routes);
         WeekEndpoint.Map(routes.App);
     }
-
-    /// <summary>Adds Control Room's own services before the host is built: the <see cref="IWeekRunner"/> that runs
-    /// <c>job.py week</c> with the program from config key <see cref="WeekRunner.ConfigKey"/> (never a
-    /// request).</summary>
-    public static void AddServices(RoomServices services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        services.Services.AddSingleton<IWeekRunner>(provider => new WeekRunner(
-            provider.GetRequiredService<FactoryRoot>().Path,
-            provider.GetRequiredService<IConfiguration>()[WeekRunner.ConfigKey]));
-    }
 }

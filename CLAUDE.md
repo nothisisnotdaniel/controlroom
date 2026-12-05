@@ -51,16 +51,23 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     nothing develop lacks), `status`, `add` and `commit` in the worktree; it never pushes `backlog`. The project repo's own hooks run there as
     they do for a commit on develop (`worktree add`: post-checkout, `merge`: post-merge). The backlog reads
     (`BacklogSource`) run `branch --show-current` and that `rev-list` per project.
-  - This week (#192, `WeekRunner`): `GET /api/week` runs Python, the program named by the config key `FACTORY_PYTHON`
-    (never a request; default `python3`, `python` on Windows), with `ArgumentList`, no shell, the factory root as
-    working directory and only one of two fixed argument lists: `-B <root>/factory/tools/job.py week --list --json`
-    and `-B <root>/factory/tools/job.py week --json --week <YYYYWW>`, the week only after it matches the endpoint's
-    pattern (`IsAllowed` refuses anything else). `job.py` must be a regular file, not a link (only the file itself is
-    checked, not `factory/` or `factory/tools/`, and Python opens it again by name). `-B` and
-    `PYTHONDONTWRITEBYTECODE=1` keep it from writing `__pycache__`; stdout is capped at 2 MiB and must be strict UTF-8,
-    a run is stopped after 30 s with its process tree killed, only one run happens at a time, and stderr is drained
-    and dropped (never sent or logged). Every failure gives the fixed `502 {"error":"week_failed"}`; `job.py` itself
-    only reads (its release lookup runs read-only git in each listed project).
+  - This week (#192, `WeekPlans`, `WeekResolver`): `GET /api/week` starts no Python and no `job.py`; it works the
+    week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`). It reads, never writes:
+    the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
+    plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
+    referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from
+    `<develop dir>/factory/` (config key `FACTORY_DEVELOP_DIR`, default `<parent>/<root name>-factory-develop`) when
+    that folder exists, else `<root>/factory/`; `<root>/factory/projects.json` (at most 64 KiB, not a link); and each
+    `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and linked folders skipped).
+    Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
+    factory root for `factory`): `tag --list v* --sort=-version:refname`, then
+    `rev-list --count --merges --first-parent refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a
+    tag), the tag used only after it matches `^v[0-9A-Za-z._+-]{0,100}$`; no fetch, `gh` or network. The week in the
+    query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
+    unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
+    logged. By choice, unlike job.py: a `projects.json` row with `"backlog": "github"` counts as no backlog (its refs
+    are `missing`), jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, and a
+    last tag outside that pattern gives `missing`.
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
     minute) the read-only `ls-remote origin refs/factory/claims/*`, then (only when a ref is new or changed)
@@ -333,7 +340,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
     `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
     `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
-    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekRunner`, `WeekEndpoint`, and in `wwwroot/`
+    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekPlans`, `WeekResolver`, `WeekEndpoint`, and in
+    `wwwroot/`
     `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
@@ -448,14 +456,17 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     when any is `feature` or has no category found (state title `#N …`, backlog item N through `BacklogSource`, its story's
     `Category:`), else `patch`, `null` without merged jobs; `suggested` `X.(Y+1).0` / `X.Y.(Z+1)` from the tag (`0.0.0`
     without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls), `WeekEndpoint` (#192, `GET|HEAD /api/week`, `no-store`: the
-    list run, then the plan run for the `current:true` week or for `?week=<YYYYWW>` (the only query parameter, once,
-    matching `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before any run; a week not in the list `404
-    no_plan`); `{weeks:[{week,from,to,current}], week, plan}` with `week`/`plan` `null` when no listed week is current;
+    plans list (`WeekPlans.ListPlans`, `current` from the injected `TimeProvider`'s local date), then the plan of the
+    `current:true` week or of `?week=<YYYYWW>` (the only query parameter, once, matching
+    `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before anything is read; a week not in the list `404
+    no_plan`), loaded and checked by `WeekPlans` and resolved by `WeekResolver` (job.py's rules, each member marked
+    `/// job.py: <name>`; `tests/.../WeekCases/` holds job.py's own output for the parity tests);
+    `{weeks:[{week,from,to,current}], week, plan}` with `week`/`plan` `null` when no listed week is current;
     the plan holds only `week{from,to}`, `file`, `goals[{title,status,note}]`,
     `tasks[{text,owner,ref?,after?,status,waitsFor[],item?{title,mark}}]` and
     `releases[{project,version?,after?,lastTag,mergesSince,status}]`, every status from its fixed set and every ref
-    `<Project>#<n>`; any failed run, non-zero exit, bad JSON or shape gives `502 week_failed`; through `IWeekRunner`,
-    registered by `ControlRoomApp.AddServices` so tests swap in `FakeWeekRunner`),
+    `<Project>#<n>`; a missing plans folder, doubled week, broken plan, unreadable backlog or any exception gives `502
+    week_failed`),
     `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the sections are a bottom tab bar of four items, Jobs, Backlogs, Capture and a More button (#475) whose menu holds This week (#192), History and Health (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
     `nav.nav.tab-bar` after `p.live-notice`, each link an inline `svg.tab-icon` (`aria-hidden`, paths only) over a
     `span.tab-label`, the last item `button.tab-more#tab-more` (`aria-expanded`, `aria-controls="tab-more-menu"`, a three-dot icon, label `More`), and directly after `</nav>` the `div.tab-more-menu#tab-more-menu` (starts `hidden`, plain links `#history` History and `#doctor` Health, no `role="menu"`); the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
