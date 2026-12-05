@@ -689,3 +689,4 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
+- When page CSS or markup uses a RoomKit variable or class, check it exists in the pinned RoomKit app.css and name it in build.md.
