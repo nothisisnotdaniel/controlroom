@@ -49,11 +49,10 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [ ] [#188](backlog/188-show-the-severity-of-security-backlog.md) Show the severity of security backlog items
 - [ ] [#189](backlog/189-back-from-a-story-in-another.md) Back from a story in another backlog returns to the backlog it came from
 - [ ] [#171](backlog/171-one-project-filter-on-the-backlog.md) One project filter on the Backlog page, with factory
-- [ ] [#185](backlog/185-send-the-blocked-job-count-as.md) Send the blocked job count as the badge on every server push (after: RoomKit#12)
-- [ ] [#176](backlog/176-show-each-backlog-item-s-factory.md) Show each backlog item's factory estimate (after: factory#62)
+- [ ] [#185](backlog/185-send-the-blocked-job-count-as.md) Bump RoomKit: blocked-job badge on every server push and Drop on approved items
+- [ ] [#176](backlog/176-show-each-backlog-item-s-factory.md) Show each backlog item's factory estimate
 - [x] [#156](backlog/156-drop-the-one-off-controlroom-400.md) Drop the one-off ControlRoom 400 test workflow → 525-drop-400-workflow.1310af88a98b47b39a32dddddbea3b8d
 - [x] [#186](backlog/186-set-up-the-github-packages-login.md) Set up the GitHub Packages login for RoomKit on this Mac
-- [ ] [#190](backlog/190-offer-drop-on-approved-backlog-items.md) Offer Drop on approved backlog items (after: RoomKit#15)
 - [stop] Auto stops here
 - [x] [#13](backlog/013-releases-overview.md) Releases overview → 375-releases-overview
 - [x] [#15](backlog/015-job-detail.md) Job detail (after: #2) → 248-job-detail-gaps
@@ -80,7 +79,7 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [x] [#47](backlog/047-automatic-updates.md) Automatic updates (after: #46) → 229-automatic-updates
 - [x] [#48](backlog/048-strict-semver-prerelease-identifiers-in-release.md) Strict SemVer prerelease identifiers in release tags → 270-strict-semver-prerelease
 - [ ] [#49](backlog/049-verify-release-signatures-in-the-updater.md) Verify release signatures in the updater without gh
-- [ ] [#26](backlog/026-usage-view-spike.md) Usage view spike
+- [ ] [#26](backlog/026-usage-view-spike.md) Usage view from the factory's plan-usage source
 - [x] [#51](backlog/051-develop-prerelease-builds-and-an-opt.md) Develop prerelease builds and an opt-in develop update channel → 234-develop-prereleases-channel
 - [x] [#61](backlog/061-check-that-the-job-page-refreshes.md) Check that the job page refreshes in place
 - [x] [#63](backlog/063-browser-check-of-the-live-update.md) Browser check of the live-update notice
@@ -125,10 +124,7 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [x] [#143](backlog/143-check-the-releases-block-on-the.md) Check the releases block on the iPhone
 - [x] [#146](backlog/146-shared-roomkit-core-for-controlroom-and.md) Shared RoomKit core for ControlRoom and PlayRoom → 386-roomkit-shared-core
 - [x] [#151](backlog/151-extract-roomkit-to-its-own-repository.md) Extract RoomKit to its own repository → 429-extract-roomkit-repo.638034fbad07490e809f1000d0106194
-- [ ] [#154](backlog/154-windows-update-hint-includes-the-execution.md) Windows update hint includes the execution-policy step
-- [ ] [#155](backlog/155-claude-md-covers-the-powershell-scripts.md) CLAUDE.md covers the PowerShell scripts' network calls
-- [ ] [#157](backlog/157-windows-updater-errors-say-what-to.md) Windows updater errors say what to do next
-- [ ] [#158](backlog/158-readable-status-output-from-launch-agent.md) Readable status output from launch-agent.ps1
+- [ ] [#154](backlog/154-windows-update-hint-includes-the-execution.md) Windows scripts polish: update hint, updater errors, launch-agent status and CLAUDE.md network calls
 - [x] [#164](backlog/164-make-app-updates-reach-the-app.md) Make app updates reach the app: bump the shell cache and load app files network-first → 411-app-updates-reach-app.065933528bd9428d84472746bdfff0d7
 - [ ] [#168](backlog/168-update-the-factory-s-claim-marks.md) Update the factory's claim marks live
 - [x] [#172](backlog/172-split-the-release-tests-across-parallel.md) Split the release tests across parallel runners → 415-parallel-release-tests.2a7150e6f23a4394b4a23946f6f34dc1
@@ -137,8 +133,5 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [x] [#194](backlog/194-run-the-tests-on-pull-requests.md) Run the tests on pull requests → 523-pr-tests.b498a1fa2c3443e1ac2c4d9c1a085881
 - [ ] [#195](backlog/195-stop-pipes-in-release-yml-from.md) Stop pipes in release.yml from hiding a failed git tag or release listing
 - [ ] [#196](backlog/196-require-owner-review-for-workflow-changes.md) Require owner review for workflow changes with CODEOWNERS
-- [?] [#197](backlog/197-tidy-the-week-file-checks.md) Tidy the week file checks
-- [?] [#198](backlog/198-empty-plan-case-in-the-weekcases.md) Empty plan case in the WeekCases data
 - [?] [#199](backlog/199-refuse-feed-changing-flags-in-restore.md) Refuse feed-changing flags in restore.sh
-- [?] [#200](backlog/200-drop-the-redundant-exit-in-restore.md) Drop the redundant exit in restore.sh
-- [?] [#201](backlog/201-say-in-readme-that-restore-sh.md) Say in README that restore.sh runs without build servers
+- [?] [#200](backlog/200-drop-the-redundant-exit-in-restore.md) restore.sh tidy-up: drop the redundant exit, say in README it runs without build servers
