@@ -139,3 +139,4 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [ ] [#196](backlog/196-require-owner-review-for-workflow-changes.md) Require owner review for workflow changes with CODEOWNERS
 - [?] [#197](backlog/197-tidy-the-week-file-checks.md) Tidy the week file checks
 - [?] [#198](backlog/198-empty-plan-case-in-the-weekcases.md) Empty plan case in the WeekCases data
+- [?] [#199](backlog/199-refuse-feed-changing-flags-in-restore.md) Refuse feed-changing flags in restore.sh
