@@ -140,3 +140,5 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [?] [#197](backlog/197-tidy-the-week-file-checks.md) Tidy the week file checks
 - [?] [#198](backlog/198-empty-plan-case-in-the-weekcases.md) Empty plan case in the WeekCases data
 - [?] [#199](backlog/199-refuse-feed-changing-flags-in-restore.md) Refuse feed-changing flags in restore.sh
+- [?] [#200](backlog/200-drop-the-redundant-exit-in-restore.md) Drop the redundant exit in restore.sh
+- [?] [#201](backlog/201-say-in-readme-that-restore-sh.md) Say in README that restore.sh runs without build servers
