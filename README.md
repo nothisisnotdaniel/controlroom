@@ -229,12 +229,26 @@ nuget.org. GitHub Packages needs a sign-in even to read, so set it up once on ea
      --username <your GitHub user> --password <token> --store-password-in-clear-text
    ```
 
+On a Mac, keep the token in the login Keychain instead and restore with `scripts/restore.sh`. Store it once
+(the command asks for the token):
+
+```sh
+security add-generic-password -s roomkit-nuget -a "$USER" -w
+```
+
+Then run `scripts/restore.sh` once, and again after each RoomKit bump. It reads the token from the Keychain item
+`roomkit-nuget` (account `$USER`) and sets it only for that one `dotnet restore`, so no shell or other program
+inherits it; it also works in shells that do not read your shell profile, such as the factory's agents. When macOS
+asks whether `security` may read the item, choose "Allow". Once RoomKit is in `~/.nuget/packages`, `dotnet build` and
+`dotnet test` need no token. The environment variable and the user-level source above stay as options for your own
+terminals and for Windows.
+
 Never commit the token or a `packageSourceCredentials` section. CI passes its own `GITHUB_TOKEN` (read-only for
 packages) to the steps that run `dotnet`.
 
 ControlRoom pins one exact RoomKit version. To bump the pin, change `Version` of the `RoomKit` `PackageReference` in
 both `src/ControlRoom.Server/ControlRoom.Server.csproj` and `tests/ControlRoom.Server.Tests/ControlRoom.Server.Tests.csproj`
-to the same new version, then run `dotnet test`.
+to the same new version, then run `scripts/restore.sh` (on a Mac) and `dotnet test`.
 
 ## Signing
 

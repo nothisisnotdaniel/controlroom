@@ -214,6 +214,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   once per machine: a classic PAT with only `read:packages`, stored as the env var
   `NuGetPackageSourceCredentials_github` (`Username=<user>;Password=<token>`, recommended) or as a user-level NuGet
   source named `github`, never in the repo (README "RoomKit"); in CI the dotnet steps get `GITHUB_TOKEN` that way.
+  Before the first `dotnet build` or `dotnet test` on a Mac, and after a RoomKit bump, run `scripts/restore.sh` once
+  (token in the Keychain item `roomkit-nuget`, account `$USER`).
   Its web files are static web assets at base path `/` (same URLs; a path in both the app's `wwwroot` and the
   package fails the build; outside Development `RoomKitApp` loads them through the static web assets manifest). `src/ControlRoom.Server` is the app on it: `ControlRoomApp` (`RoomKitOptions` with today's values,
   `StateJsonJobFormat`, its endpoints), and `RoomKitApp.Run(args, Options, Map, new FactoryModule(Jobs))` is the whole
@@ -359,8 +361,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     server pushes do not carry `badge` yet (RoomKit 0.2.0 has no server-side badge), so it can be stale while the app is
     closed.
   - Scripts: every app value of `launch-agent.sh` and `updater.sh` is in the block between `# roomkit:app-begin`
-    and `# roomkit:app-end` (assignments only); outside it `scripts/*.sh` are byte-identical to the restored
-    package's `scripts/*.sh` (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
+    and `# roomkit:app-end` (assignments only); outside it `scripts/launch-agent.sh` and `scripts/updater.sh` are
+    byte-identical to the restored package's copies (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
     `AssemblyMetadata` `RoomKitPackage`; `RoomKitPackage.Folder()` fails, naming the folder, when it is missing).
   - `src/ControlRoom.Server/`: `Program.cs` (entry; `token` runs `TokenCommand`,
     `version` runs `VersionCommand`), `ServerApp` (builds the app:
@@ -620,6 +622,13 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     else `latest_tag`. `remove_updater` also removes `updater.sh.previous` and `updater.plist.previous` (a symlink at
     either is refused by `install` and `uninstall`) and the updater's `last-check` stamp. The updater plist comes from the shared `updater_plist`. Not
     part of the server.
+  - `scripts/restore.sh`: POSIX `sh`, macOS only (ControlRoom's own, not from RoomKit): reads the GitHub Packages
+    token from the login Keychain (generic password, service `roomkit-nuget`, account `$USER` or `id -un`; a lookup
+    without `-w` first, which never prompts), refuses a token that is empty, longer than 255 or not `A-Z a-z 0-9 _`
+    (exit 2), and runs `dotnet restore --disable-build-servers -nodeReuse:false "$@"` in the repo root with
+    `NuGetPackageSourceCredentials_github` set only as that command's prefix (never exported; no MSBuild node or build
+    server outlives it; a value already in the environment is ignored with a warning and unset).
+    Exit 1 without `security`, without the item or when the Keychain does not hand out the token, else dotnet's.
   - `scripts/updater.sh`: POSIX `sh` updater run by launchd (`--factory-root <root> [--start-delay <1-600>]`; any
     other argument list ends `job_running`; the delay is one `sleep` before anything is read, skipped without `sleep`
     on `PATH`). Then the due check: a run is due when it is the first since the agent loaded (`launchctl print
@@ -675,7 +684,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `PullRequestWorkflowTests` reads `pull-request.yml` as text and compares its test jobs with release.yml's (both use
     the shared YAML helpers in `WorkflowYaml`); `PrTestsResultScriptTests` runs `pr-tests-result.sh` (`CiScript.RunWithError`);
     `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
-    `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
+    `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`;
+    `RestoreScriptTests` runs a temp copy of `scripts/restore.sh` with fake `security` and `dotnet` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
     and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
     `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`),
     `Time` fixed clock whose timers never fire (it records their due time and period; `Zone` sets its
@@ -690,3 +700,4 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
 - When page CSS or markup uses a RoomKit variable or class, check it exists in the pinned RoomKit app.css and name it in build.md.
+- When starting a child process, give it only the environment it needs; keep tokens out of children that don't use them, and say in build.md what they inherit.
