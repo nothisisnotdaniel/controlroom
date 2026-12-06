@@ -135,3 +135,4 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [ ] [#196](backlog/196-require-owner-review-for-workflow-changes.md) Require owner review for workflow changes with CODEOWNERS
 - [?] [#199](backlog/199-refuse-feed-changing-flags-in-restore.md) Refuse feed-changing flags in restore.sh
 - [?] [#200](backlog/200-drop-the-redundant-exit-in-restore.md) restore.sh tidy-up: drop the redundant exit, say in README it runs without build servers
+- [?] [#202](backlog/202-read-the-week-plan-through-roomkit.md) Read the week plan through RoomKit's WeekPlanReader
