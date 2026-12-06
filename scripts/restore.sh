@@ -14,6 +14,8 @@
 # NuGetPackageSourceCredentials_github only in the environment of `dotnet restore` (run in the repo root) and never
 # prints or logs the token, nor passes it to any other command. A value of that variable already in your
 # environment is ignored (with a warning) and is not passed on to `security`.
+# The restore runs with --disable-build-servers -nodeReuse:false, so no MSBuild node or build server that holds
+# the token in its environment stays alive after it.
 # Run it only in a checkout you trust (never in a pull request's worktree): `dotnet restore` sends the token to the
 # `github` source of the repo's nuget.config and passes on your arguments (such as --configfile or --source).
 # Exit codes: 1 no `security` on PATH, no Keychain item, or the Keychain did not hand out the token (prompt denied
@@ -64,5 +66,5 @@ if [ ${#token} -gt 255 ]; then
     exit 2
 fi
 
-NuGetPackageSourceCredentials_github="Username=nothisisnotdaniel;Password=$token" dotnet restore "$@"
+NuGetPackageSourceCredentials_github="Username=nothisisnotdaniel;Password=$token" dotnet restore --disable-build-servers -nodeReuse:false "$@"
 exit $?

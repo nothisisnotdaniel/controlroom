@@ -29,7 +29,7 @@ public sealed class RestoreScriptTests
         Result result = fake.Run("--locked-mode", "a b");
 
         Assert.Equal(0, result.Exit);
-        Assert.Equal(["restore", "--locked-mode", "a b"], fake.DotnetArgs());
+        Assert.Equal(["restore", "--disable-build-servers", "-nodeReuse:false", "--locked-mode", "a b"], fake.DotnetArgs());
         Assert.Equal([fake.Folder], fake.DotnetValues("pwd"));
         Assert.Equal([Credential], fake.DotnetValues("env"));
         Assert.Equal(
@@ -53,7 +53,7 @@ public sealed class RestoreScriptTests
         Result result = fake.Run();
 
         Assert.Equal(1, result.Exit);
-        Assert.Equal(["restore"], fake.DotnetArgs());
+        Assert.Equal(["restore", "--disable-build-servers", "-nodeReuse:false"], fake.DotnetArgs());
         Assert.DoesNotContain(Token, result.Stdout + result.Stderr, StringComparison.Ordinal);
     }
 

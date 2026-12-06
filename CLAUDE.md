@@ -625,8 +625,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   - `scripts/restore.sh`: POSIX `sh`, macOS only (ControlRoom's own, not from RoomKit): reads the GitHub Packages
     token from the login Keychain (generic password, service `roomkit-nuget`, account `$USER` or `id -un`; a lookup
     without `-w` first, which never prompts), refuses a token that is empty, longer than 255 or not `A-Z a-z 0-9 _`
-    (exit 2), and runs `dotnet restore "$@"` in the repo root with `NuGetPackageSourceCredentials_github` set only as
-    that command's prefix (never exported; a value already in the environment is ignored with a warning and unset).
+    (exit 2), and runs `dotnet restore --disable-build-servers -nodeReuse:false "$@"` in the repo root with
+    `NuGetPackageSourceCredentials_github` set only as that command's prefix (never exported; no MSBuild node or build
+    server outlives it; a value already in the environment is ignored with a warning and unset).
     Exit 1 without `security`, without the item or when the Keychain does not hand out the token, else dotnet's.
   - `scripts/updater.sh`: POSIX `sh` updater run by launchd (`--factory-root <root> [--start-delay <1-600>]`; any
     other argument list ends `job_running`; the delay is one `sleep` before anything is read, skipped without `sleep`
