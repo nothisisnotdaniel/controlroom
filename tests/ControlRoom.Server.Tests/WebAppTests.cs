@@ -724,6 +724,11 @@ public sealed partial class WebAppTests
             "  const message = data && typeof data.message === \"string\" ? data.message.trim().slice(0, MaxChangeMessage) : \"\";\n";
         Assert.Contains("const MaxChangeMessage = 300;", js, StringComparison.Ordinal);
         Assert.Contains(WithMessage, js, StringComparison.Ordinal);
+        // AC-11: the fixed text, a space and the message, shown only as text.
+        Assert.Contains("  return message.length > 0 ? text + \" \" + message : text;\n", js, StringComparison.Ordinal);
+        Assert.Contains("  message.textContent = text;\n",
+            js[js.IndexOf("function showEditNotice(text, isError) {", StringComparison.Ordinal)..],
+            StringComparison.Ordinal);
         string code = string.Join('\n', js.Replace(WithMessage, "", StringComparison.Ordinal).Split('\n')
             .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
         Assert.DoesNotContain(".message", code, StringComparison.Ordinal);

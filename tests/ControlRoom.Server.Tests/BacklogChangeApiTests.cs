@@ -346,6 +346,39 @@ public sealed partial class BacklogChangeApiTests
             repo.AssertOneCommit("backlog: drop line 7", ["backlog.md"]);
         }
 
+        /// <summary>AC-11: RoomKit 0.5.0 (#193) drops an approved <c>[ ]</c> line that no item waits on.</summary>
+        [Fact]
+        public async Task Drop_AnOpenLineNoItemWaitsOn_RemovesItAndItsStory()
+        {
+            using Repo repo = Repo.Create();
+
+            await repo.Change(new { action = "drop", line = 3 });
+
+            Assert.Equal(
+                AlphaBacklog.Replace("- [ ] [#2](backlog/002-open.md) Open two (after: #1) → 7-x\n", "",
+                    StringComparison.Ordinal),
+                File.ReadAllText(repo.BacklogPath));
+            Assert.False(File.Exists(Path.Combine(repo.Folder, "backlog", "002-open.md")));
+            repo.AssertOneCommit("backlog: drop #2", ["backlog.md", "backlog/002-open.md"]);
+        }
+
+        /// <summary>AC-11: an open line another item waits on (<c>(after: #2)</c>) is <c>409 waited_on</c> and nothing
+        /// changes.</summary>
+        [Fact]
+        public async Task Drop_AnOpenLineAnItemWaitsOn_Is409WaitedOnAndChangesNothing()
+        {
+            using Repo repo = Repo.Create(AlphaBacklog + "- [?] [#4](backlog/004-later.md) Later (after: #2)\n");
+            using HttpClient client = repo.Factory.CreateTokenClient();
+            IReadOnlyList<string> before = repo.State();
+
+            using HttpResponseMessage response = await client.PostAsync(
+                Route, Json(new { project = "Alpha", version = repo.Version(), action = "drop", line = 3 }));
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("{\"error\":\"waited_on\",\"waiting\":[4]}", await response.Content.ReadAsStringAsync());
+            Assert.Equal(before, repo.State());
+        }
+
         [Fact]
         public async Task Add_WritesTheStoryAndTheLineInOneCommit()
         {

@@ -197,6 +197,8 @@ public static class GithubBacklogApiTests
             {
                 { "{\"action\":\"top\",\"line\":3}", "backlog move --project Gh 3 --top" },
                 { "{\"action\":\"place\",\"line\":4,\"target\":3,\"where\":\"before\"}", "backlog move --project Gh 4 --before 3" },
+                { "{\"action\":\"place\",\"line\":2,\"target\":3,\"where\":\"after\"}", "backlog move --project Gh 2 --before 4" },
+                { "{\"action\":\"place\",\"line\":2,\"target\":4,\"where\":\"after\"}", "backlog move --project Gh 2 --bottom" },
                 { "{\"action\":\"stop_move\",\"line\":1,\"target\":3,\"where\":\"after\"}", "backlog stop --project Gh --after 3" },
                 { "{\"action\":\"stop_move\",\"line\":1,\"target\":4,\"where\":\"before\"}", "backlog stop --project Gh --before 4" },
                 { "{\"action\":\"stop_remove\",\"line\":1}", "unstop --project Gh" },
@@ -388,6 +390,26 @@ public static class GithubBacklogApiTests
             using HttpClient client = await fixture.Start();
 
             Assert.Equal(bump, await Bump(client));
+        }
+
+        /// <summary>AC-8: every fix-like category job.py knows (its <c>CATEGORIES</c> minus <c>feature</c>; job.py has
+        /// no category named <c>fix</c>) gives a patch bump.</summary>
+        [Theory]
+        [InlineData("bug")]
+        [InlineData("security")]
+        [InlineData("ux")]
+        [InlineData("ui")]
+        [InlineData("tidy-up")]
+        [InlineData("test")]
+        [InlineData("ci")]
+        [InlineData("docs")]
+        public async Task Releases_AFixItemGivesPatch(string category)
+        {
+            using GithubFixture fixture = new(root => Released(root, 2));
+            fixture.Items = [new(1, " ", "First open"), new(2, " ", "A fix", Category: category)];
+            using HttpClient client = await fixture.Start();
+
+            Assert.Equal("patch", await Bump(client));
         }
 
         [Fact]

@@ -59,7 +59,7 @@ are never touched:
 | Action | job.py |
 |--------|--------|
 | `top` | `backlog move --project P N --top` |
-| `place` | `backlog move --project P N --before M` (or `--bottom`); next to the stop line also `backlog stop --project P --after N` |
+| `place` | before item M: `backlog move --project P N --before M`; after item M: `--before` the item that follows M, or `--bottom` when M is the last; before the stop line that move, then `backlog stop --project P --after N` |
 | `stop_add` | `backlog stop --project P --after N` |
 | `stop_move` | `backlog stop --project P --before N` or `--after N` |
 | `stop_remove` | `unstop --project P` |
@@ -72,6 +72,15 @@ only after the factory release that adds it.
 Refused, with `409 {"error":"github_backlog"}`, no job.py run and no file written: `approve`, `drop`, `done`, `add`,
 `capture`, `title`, `story`, `note` and `category`. The web app shows RoomKit's fixed text "This backlog is on
 GitHub and can't be changed here yet. Nothing was changed."
+
+## File backlogs since RoomKit 0.5.0
+
+Two RoomKit 0.5.0 behaviours that ControlRoom takes as they are (no hook can change them):
+
+- `drop` also removes an approved `[ ]` line and its story file in one commit, and it is `409 waited_on` with nothing
+  changed while another item says `(after: #N)` on it.
+- An edit notice shows RoomKit's fixed text, a space and the server's refusal `message` (trimmed, at most 300
+  characters, set as text), for file backlogs too.
 
 ## Tests
 
