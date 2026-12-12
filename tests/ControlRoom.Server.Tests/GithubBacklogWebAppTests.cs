@@ -180,8 +180,11 @@ public sealed class GithubBacklogWebAppTests
         string load = Between(week, "async function loadWeek(week) {", "\n}\n");
         Assert.Contains("} else if (status === 502) {\n      reason = await weekErrorReason(response);\n    }", load,
             StringComparison.Ordinal);
-        Assert.Contains("showWeekStatus(weekFailedText(status, reason), status === 404 ? \"empty\" : \"error\");", load,
+        Assert.Contains("showWeekStatus(weekFailedText(status, reason), weekFailedClass(status, reason));", load,
             StringComparison.Ordinal);
+        string style = Between(week, "function weekFailedClass(status, reason) {", "\n}\n");
+        Assert.Contains("if (status === 404) {\n    return \"empty\";\n  }", style, StringComparison.Ordinal);
+        Assert.Contains("return reason === \"loading\" ? \"status\" : \"error\";", style, StringComparison.Ordinal);
         Assert.DoesNotContain(".message", week, StringComparison.Ordinal);
     }
 

@@ -154,7 +154,7 @@ public sealed partial class WeekWebAppTests
         }
 
         string load = Between(js, "async function loadWeek(week) {", "\n}\n");
-        Assert.Contains("showWeekStatus(weekFailedText(status, reason), status === 404 ? \"empty\" : \"error\");", load,
+        Assert.Contains("showWeekStatus(weekFailedText(status, reason), weekFailedClass(status, reason));", load,
             StringComparison.Ordinal);
         string failed = Between(js, "function weekFailedText(status, reason) {", "\n}\n");
         Assert.Contains("if (status === 404) {\n    return WeekTexts.noPlan;\n  }", failed, StringComparison.Ordinal);

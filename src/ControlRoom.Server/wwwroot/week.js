@@ -426,6 +426,14 @@ function weekFailedText(status, reason) {
   return WeekTexts.failed;
 }
 
+// The status style for that text: "empty" for no plan, "status" while a GitHub backlog loads, else "error".
+function weekFailedClass(status, reason) {
+  if (status === 404) {
+    return "empty";
+  }
+  return reason === "loading" ? "status" : "error";
+}
+
 // One /api/week call for the week (null: the current one); an older answer is dropped. Returns false when it failed.
 async function loadWeek(week) {
   weekRequest += 1;
@@ -458,7 +466,7 @@ async function loadWeek(week) {
     weekShown = week;
     applyWeekPicker(weekList, weekShown);
     content.replaceChildren();
-    showWeekStatus(weekFailedText(status, reason), status === 404 ? "empty" : "error");
+    showWeekStatus(weekFailedText(status, reason), weekFailedClass(status, reason));
     return false;
   }
   weekList = list;
