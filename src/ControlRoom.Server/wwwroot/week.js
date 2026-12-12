@@ -14,6 +14,8 @@ const WeekTexts = {
   noPlans: "No weekly plans yet.",
   noPlan: "No plan for that week.",
   failed: "This week is unavailable.",
+  githubLoading: "Loading the backlog…",
+  githubFailed: "Couldn't read this backlog from GitHub. It will try again shortly.",
   pickLabel: "Week",
   current: " (current)",
   dash: " – ",
@@ -399,6 +401,31 @@ function renderWeekPlan(plan) {
   return sections;
 }
 
+// The reason of a week_failed body (#627: "loading" or "github_failed" when only a GitHub backlog is not read), or
+// null when it has none or can't be read.
+async function weekErrorReason(response) {
+  try {
+    const body = await response.json();
+    return body && body.error === "week_failed" && typeof body.reason === "string" ? body.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+// The fixed text for a week that can't be shown; never server text.
+function weekFailedText(status, reason) {
+  if (status === 404) {
+    return WeekTexts.noPlan;
+  }
+  if (reason === "loading") {
+    return WeekTexts.githubLoading;
+  }
+  if (reason === "github_failed") {
+    return WeekTexts.githubFailed;
+  }
+  return WeekTexts.failed;
+}
+
 // One /api/week call for the week (null: the current one); an older answer is dropped. Returns false when it failed.
 async function loadWeek(week) {
   weekRequest += 1;
@@ -408,12 +435,15 @@ async function loadWeek(week) {
     showWeekStatus(WeekTexts.loading, "status");
   }
   let status = 0;
+  let reason = null;
   let data = null;
   try {
     const response = await authFetch(week === null ? WeekApi : WeekApi + "?week=" + week, { cache: "no-store" });
     status = response.status;
     if (response.ok) {
       data = await response.json();
+    } else if (status === 502) {
+      reason = await weekErrorReason(response);
     }
   } catch {
     data = null;
@@ -428,7 +458,7 @@ async function loadWeek(week) {
     weekShown = week;
     applyWeekPicker(weekList, weekShown);
     content.replaceChildren();
-    showWeekStatus(status === 404 ? WeekTexts.noPlan : WeekTexts.failed, status === 404 ? "empty" : "error");
+    showWeekStatus(weekFailedText(status, reason), status === 404 ? "empty" : "error");
     return false;
   }
   weekList = list;

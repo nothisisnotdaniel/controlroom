@@ -63,7 +63,7 @@ public static class GithubBacklogApiTests
             Assert.DoesNotContain("Stale task", text, StringComparison.Ordinal);
             Assert.Contains("\"category\":\"bug\"", text, StringComparison.Ordinal);
             Assert.Contains("\"category\":\"feature\"", text, StringComparison.Ordinal);
-            Assert.Equal(["backlog", "show", "--project", GithubFixture.Project], Assert.Single(fixture.JobPy.Calls));
+            Assert.Equal(GithubFixture.ShowArguments(GithubFixture.Project), Assert.Single(fixture.JobPy.Calls));
 
             JsonElement plain = await GithubFixture.Entry(client, GithubFixture.FileProject);
             Assert.Contains("Plain item", plain.GetRawText(), StringComparison.Ordinal);
@@ -181,7 +181,7 @@ public static class GithubBacklogApiTests
             await fixture.JobPy.WaitForCalls(2);
 
             Assert.All(fixture.JobPy.Calls, call =>
-                Assert.Equal(["backlog", "show", "--project", GithubFixture.Project], call));
+                Assert.Equal(GithubFixture.ShowArguments(GithubFixture.Project), call));
             Assert.DoesNotContain(fixture.JobPy.Calls, call => call.Contains("factory") || call.Contains("Plain"));
         }
     }
@@ -286,7 +286,7 @@ public static class GithubBacklogApiTests
                         return fixture.WriteAnswer;
                     }
 
-                    return new JobPyResult(0, fixture.ShowJson(), "", false);
+                    return new JobPyResult(0, fixture.ShowJson(arguments.Contains("--stories")), "", false);
                 };
 
                 using HttpResponseMessage response = await client.PostAsync(
@@ -423,7 +423,7 @@ public static class GithubBacklogApiTests
         }
 
         [Fact]
-        public async Task Story_OfAGithubProjectIsTheFixed404()
+        public async Task Story_OfAGithubItemWithoutAStoryIsTheFixed404()
         {
             using GithubFixture fixture = new();
             using HttpClient client = await fixture.Start();
@@ -456,6 +456,163 @@ public static class GithubBacklogApiTests
             JsonElement project = json.RootElement.GetProperty("projects").EnumerateArray()
                 .Single(entry => entry.GetProperty("name").GetString() == GithubFixture.Project);
             return project.GetProperty("bump").GetString();
+        }
+    }
+    /// <summary>#627 AC-2, AC-4–AC-6: <c>/api/story</c> serves a GitHub item's story from RoomKit's watcher memory
+    /// (<c>backlog show --stories</c>), never from the project's files; the fixed reasons while it is not read; a
+    /// story change alone changes the project's <c>stories</c> fingerprint.</summary>
+    public sealed class Stories
+    {
+        private const string Story = "# Heading\n\nSome *text*";
+
+        private const string Marker = "secret-marker-627";
+
+        private static GithubFixture Fixture()
+        {
+            GithubFixture fixture = new(root =>
+            {
+                string folder = Path.Combine(root.Path, GithubFixture.Project);
+                TempFactoryRoot.AddStory(folder, "004-proposal.md", "# Planted file story\n\nFile text\n");
+                File.AppendAllText(Path.Combine(folder, "backlog.md"),
+                    "- [?] [#4](backlog/004-proposal.md) Planted file item\n");
+            });
+            fixture.Items =
+            [
+                new(1, " ", "First open"),
+                new(4, "?", "Proposal", Story: Story),
+                new(6, " ", "No story", Story: null),
+            ];
+            return fixture;
+        }
+
+        /// <summary>Starts the host and waits until <c>/api/backlogs</c> shows the project as readable.</summary>
+        private static async Task<HttpClient> Ready(GithubFixture fixture)
+        {
+            HttpClient client = fixture.Server.CreateTokenClient();
+            fixture.Server.Time.Advance(TimeSpan.Zero);
+            await GithubFixture.WaitUntilAsync(async () =>
+                (await GithubFixture.Entry(client, GithubFixture.Project)).GetProperty("readable").GetBoolean());
+            return client;
+        }
+
+        private static async Task<(HttpStatusCode Status, JsonElement Body, string Text)> Story4(HttpClient client,
+            int number = 4)
+        {
+            using HttpResponseMessage response =
+                await client.GetAsync("/api/story?project=" + GithubFixture.Project + "&number=" + number);
+            string text = await response.Content.ReadAsStringAsync();
+            using JsonDocument json = JsonDocument.Parse(text);
+            return (response.StatusCode, json.RootElement.Clone(), text);
+        }
+
+        /// <summary>The text of a block's inlines, joined.</summary>
+        private static string Inlines(JsonElement block)
+        {
+            return string.Concat(block.GetProperty("inlines").EnumerateArray()
+                .Select(inline => inline.GetProperty("text").GetString()));
+        }
+
+        private static string StoriesPrint(string changes)
+        {
+            using JsonDocument json = JsonDocument.Parse(changes);
+            return json.RootElement.GetProperty("projects").GetProperty(GithubFixture.Project)
+                .GetProperty("stories").GetString()!;
+        }
+
+        [Fact]
+        public async Task AGithubStory_IsServedFromTheWatcher_NotTheFiles()
+        {
+            using GithubFixture fixture = Fixture();
+            using HttpClient client = await Ready(fixture);
+
+            (HttpStatusCode status, JsonElement body, string text) = await Story4(client);
+
+            Assert.True(status == HttpStatusCode.OK, text);
+            Assert.Equal("Proposal", body.GetProperty("title").GetString());
+            Assert.Equal(Story, body.GetProperty("markdown").GetString());
+            Assert.Matches("^[0-9a-f]{64}$", body.GetProperty("storyVersion").GetString()!);
+            JsonElement[] blocks = [.. body.GetProperty("blocks").EnumerateArray()];
+            Assert.Equal(["heading", "paragraph"], blocks.Select(block => block.GetProperty("kind").GetString()));
+            Assert.Equal("Heading", Inlines(blocks[0]));
+            Assert.Equal("Some text", Inlines(blocks[1]));
+            Assert.DoesNotContain("Planted", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("File text", text, StringComparison.Ordinal);
+            Assert.Equal(GithubFixture.ShowArguments(GithubFixture.Project), Assert.Single(fixture.JobPy.Calls));
+        }
+
+        [Fact]
+        public async Task RawHtmlInAGithubStory_StaysText()
+        {
+            using GithubFixture fixture = Fixture();
+            fixture.Items = [new(4, "?", "Proposal", Story: "Hi <img src=x onerror=alert(1)> there")];
+            using HttpClient client = await Ready(fixture);
+
+            (HttpStatusCode status, JsonElement body, string text) = await Story4(client);
+
+            Assert.True(status == HttpStatusCode.OK, text);
+            JsonElement block = Assert.Single(body.GetProperty("blocks").EnumerateArray());
+            Assert.Equal("paragraph", block.GetProperty("kind").GetString());
+            Assert.Equal("Hi <img src=x onerror=alert(1)> there", Inlines(block));
+        }
+
+        [Fact]
+        public async Task AGithubItemWithoutAStory_IsTheFixed404()
+        {
+            using GithubFixture fixture = Fixture();
+            using HttpClient client = await Ready(fixture);
+
+            (HttpStatusCode status, JsonElement body, _) = await Story4(client, 6);
+
+            Assert.Equal(HttpStatusCode.NotFound, status);
+            Assert.Equal("github_backlog", body.GetProperty("reason").GetString());
+        }
+
+        [Fact]
+        public async Task BeforeTheFirstRead_TheStoryIs503Loading()
+        {
+            using GithubFixture fixture = Fixture();
+            fixture.JobPy.Hold();
+            using HttpClient client = fixture.Server.CreateTokenClient();
+
+            (HttpStatusCode status, JsonElement body, string text) = await Story4(client);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+            Assert.Equal("loading", body.GetProperty("reason").GetString());
+            Assert.DoesNotContain("Planted", text, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task AfterAFailedRead_TheStoryIs503GithubFailed()
+        {
+            using GithubFixture fixture = Fixture();
+            fixture.ShowFails = new JobPyResult(1, "", Marker + "\n", false);
+            using HttpClient client = await fixture.Start();
+
+            (HttpStatusCode status, JsonElement body, string text) = await Story4(client);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+            Assert.Equal("github_failed", body.GetProperty("reason").GetString());
+            Assert.DoesNotContain("Planted", text, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task AStoryChange_ChangesTheStoriesPrintAndTheServedStory()
+        {
+            using GithubFixture fixture = Fixture();
+            using HttpClient client = await Ready(fixture);
+            string before = StoriesPrint(await client.GetStringAsync("/api/changes"));
+            string version = fixture.Reader.State(GithubFixture.Project).Version!;
+            fixture.Items = [fixture.Items[0], fixture.Items[1] with { Story = "# Heading\n\nNew text" }, fixture.Items[2]];
+
+            fixture.Server.Time.Advance(GithubFixture.CacheAge);
+            await fixture.JobPy.WaitForCalls(2);
+            await GithubFixture.WaitUntilAsync(async () =>
+                StoriesPrint(await client.GetStringAsync("/api/changes")) != before);
+
+            (HttpStatusCode status, JsonElement body, _) = await Story4(client);
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Equal("# Heading\n\nNew text", body.GetProperty("markdown").GetString());
+            Assert.Equal(version, fixture.Reader.State(GithubFixture.Project).Version);
         }
     }
 }

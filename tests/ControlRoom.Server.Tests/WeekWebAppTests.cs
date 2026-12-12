@@ -154,7 +154,11 @@ public sealed partial class WeekWebAppTests
         }
 
         string load = Between(js, "async function loadWeek(week) {", "\n}\n");
-        Assert.Contains("status === 404 ? WeekTexts.noPlan : WeekTexts.failed", load, StringComparison.Ordinal);
+        Assert.Contains("showWeekStatus(weekFailedText(status, reason), status === 404 ? \"empty\" : \"error\");", load,
+            StringComparison.Ordinal);
+        string failed = Between(js, "function weekFailedText(status, reason) {", "\n}\n");
+        Assert.Contains("if (status === 404) {\n    return WeekTexts.noPlan;\n  }", failed, StringComparison.Ordinal);
+        Assert.Contains("  return WeekTexts.failed;\n}", failed, StringComparison.Ordinal);
         Assert.Contains("list.length === 0 ? WeekTexts.noPlans : WeekTexts.noCurrent", load, StringComparison.Ordinal);
     }
 
@@ -265,7 +269,7 @@ public sealed partial class WeekWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v31\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v32\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
     }
 

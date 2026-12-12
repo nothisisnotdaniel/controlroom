@@ -521,9 +521,97 @@ public static class WeekApiTests
     }
 
     /// <summary>AC-7: This week resolves <c>Gh#n</c> from the GitHub backlog; a backlog that is loading or failed
-    /// makes the whole answer <c>502 week_failed</c>.</summary>
+    /// makes the whole answer <c>502 week_failed</c>, with its fixed reason when that is the only failure (#627).
+    /// </summary>
     public sealed class Github
     {
+        internal const string LoadingBody = "{\"error\":\"week_failed\",\"reason\":\"loading\"}";
+
+        internal const string GithubFailedBody = "{\"error\":\"week_failed\",\"reason\":\"github_failed\"}";
+
+        private const string Gh4Plan =
+            "{\"format\":1,\"week\":{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\"},\"goals\":[],"
+            + "\"tasks\":[{\"text\":\"Four\",\"owner\":\"you\",\"ref\":\"Gh#4\"},"
+            + "{\"text\":\"P\",\"owner\":\"factory\",\"ref\":\"Plain#1\"}],\"releases\":[]}";
+
+        private static GithubFixture Gh4Fixture(Action<TempFactoryRoot>? more = null)
+        {
+            GithubFixture fixture = new(root =>
+            {
+                AddPlan(root.Path, WeekTwo, Gh4Plan);
+                more?.Invoke(root);
+            });
+            fixture.Server.Time.Now = InWeekTwo;
+            return fixture;
+        }
+
+        private static async Task AssertBody(ServerFactory server, HttpStatusCode expected, string expectedBody)
+        {
+            (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(server, Route);
+            response.Dispose();
+            Assert.Equal(expected, status);
+            Assert.Equal(expectedBody, body);
+        }
+
+        [Fact]
+        public async Task Gh4_IsLoadingThenFailedThenReady()
+        {
+            using GithubFixture fixture = Gh4Fixture();
+            fixture.JobPy.Hold();
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, LoadingBody);
+
+            fixture.ShowFails = new JobPyResult(1, "", "boom-marker\n", false);
+            fixture.JobPy.Release();
+            await GithubFixture.WaitUntil(() => fixture.Reader.State(GithubFixture.Project).State == GithubReadState.Failed);
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, GithubFailedBody);
+
+            fixture.ShowFails = null;
+            fixture.Server.Time.Advance(GithubFixture.CacheAge);
+            await GithubFixture.WaitUntil(() => fixture.Reader.State(GithubFixture.Project).IsReady);
+            (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(fixture.Server, Route);
+            response.Dispose();
+            Assert.True(status == HttpStatusCode.OK, body);
+            using JsonDocument json = JsonDocument.Parse(body);
+            JsonElement item = json.RootElement.GetProperty("plan").GetProperty("tasks")[0].GetProperty("item");
+            Assert.Equal("Proposal", item.GetProperty("title").GetString());
+            Assert.Equal("?", item.GetProperty("mark").GetString());
+        }
+
+        [Fact]
+        public async Task ABrokenPlan_IsThePlainWeekFailedWhileTheBacklogLoads()
+        {
+            using GithubFixture fixture = new(root => AddPlan(root.Path, WeekTwo, "{\"format\":1,\"tasks\":"));
+            fixture.Server.Time.Now = InWeekTwo;
+            fixture.JobPy.Hold();
+
+            await AssertFailed(fixture.Server, Route);
+        }
+
+        [Fact]
+        public async Task AnotherUnreadableBacklog_IsThePlainWeekFailedWhileTheBacklogLoads()
+        {
+            using GithubFixture fixture = Gh4Fixture(root =>
+            {
+                string file = Path.Combine(root.Path, GithubFixture.FileProject, "backlog.md");
+                File.Delete(file);
+                Directory.CreateDirectory(file);
+            });
+            fixture.JobPy.Hold();
+
+            await AssertFailed(fixture.Server, Route);
+        }
+
+        [Theory]
+        [InlineData(null, "loading", "loading")]
+        [InlineData("loading", "loading", "loading")]
+        [InlineData(null, "github_failed", "github_failed")]
+        [InlineData("loading", "github_failed", "github_failed")]
+        [InlineData("github_failed", "loading", "github_failed")]
+        public void BothReasons_GiveGithubFailed(string? current, string next, string expected)
+        {
+            Assert.Equal(expected, WeekResolver.StrongerReason(current, next));
+        }
+
         private static string Plan()
         {
             return "{\"format\":1,\"week\":{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\"},\"goals\":[],"
@@ -567,22 +655,22 @@ public static class WeekApiTests
         }
 
         [Fact]
-        public async Task ALoadingBacklog_Is502WeekFailed()
+        public async Task ALoadingBacklog_Is502WeekFailedLoading()
         {
             using GithubFixture fixture = Fixture();
             fixture.JobPy.Hold();
 
-            await AssertFailed(fixture.Server, Route);
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, LoadingBody);
         }
 
         [Fact]
-        public async Task AFailedBacklog_Is502WeekFailed()
+        public async Task AFailedBacklog_Is502WeekFailedGithubFailed()
         {
             using GithubFixture fixture = Fixture();
             fixture.ShowFails = new JobPyResult(1, "", "boom\n", false);
             using HttpClient client = await fixture.Start();
 
-            await AssertFailed(fixture.Server, Route);
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, GithubFailedBody);
         }
 
         [Fact]

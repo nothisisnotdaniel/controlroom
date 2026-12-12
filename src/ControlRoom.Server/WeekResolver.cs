@@ -12,7 +12,8 @@ namespace ControlRoom.Server;
 /// backlogs and reads the job states once. A project whose <c>factory/projects.json</c> row says
 /// <c>"backlog": "github"</c> takes its items from the one <see cref="GithubBacklogs"/> snapshot the request was given
 /// (RoomKit's watcher memory; no Python runs), rendered as job.py's <c>ghbacklog.lines</c> renders them; a GitHub
-/// backlog that is still loading or failed is unreadable. By choice, unlike job.py: jobs only in the records clone
+/// backlog that is still loading or failed counts as empty and sets <see cref="GithubNotReady"/>, so the caller can
+/// tell that it was the only reason the plan can't be shown (#627). By choice, unlike job.py: jobs only in the records clone
 /// are not read, refs and prerequisites take ASCII digits only, and a last tag outside <see cref="IsSafeTag"/> gives
 /// <c>missing</c>. A backlog that can't be read throws, as job.py fails.</summary>
 internal sealed partial class WeekResolver
@@ -51,6 +52,12 @@ internal sealed partial class WeekResolver
 
     private readonly GithubBacklogs github;
 
+    /// <summary>The <see cref="GithubNotReady"/> reason of a GitHub backlog that has not been read yet.</summary>
+    public const string LoadingReason = "loading";
+
+    /// <summary>The <see cref="GithubNotReady"/> reason of a GitHub backlog whose last read failed.</summary>
+    public const string FailedReason = "github_failed";
+
     private JsonObject? projects;
 
     private bool projectsRead;
@@ -73,6 +80,17 @@ internal sealed partial class WeekResolver
         this.root = root;
         this.developDir = DevelopDir(root, developDir);
         this.github = github;
+    }
+
+    /// <summary>Why a GitHub backlog the plan reads is not ready: <c>null</c> when every one it read is ready,
+    /// <see cref="FailedReason"/> when one failed, else <see cref="LoadingReason"/>. One of the two fixed strings,
+    /// never job.py or exception text. While it is set the resolved plan is not to be shown.</summary>
+    public string? GithubNotReady { get; private set; }
+
+    /// <summary>The stronger of two not-ready reasons: a failed read wins over a loading one.</summary>
+    public static string StrongerReason(string? current, string next)
+    {
+        return current == FailedReason || next == FailedReason ? FailedReason : LoadingReason;
     }
 
     /// job.py: develop_dir — the config value, else <c>&lt;parent&gt;/&lt;root name&gt;-factory-develop</c>.
@@ -437,7 +455,18 @@ internal sealed partial class WeekResolver
         List<(string Mark, string Text)>? listed;
         if (project != "factory" && IsGithubBacklog(project))
         {
-            listed = GithubItems(github.State(project));
+            GithubBacklog state = github.State(project);
+            if (state.State == GithubReadState.Ready && state.Backlog is not null)
+            {
+                listed = GithubItems(state);
+            }
+            else
+            {
+                // job.py fails here; the plan goes on over an empty backlog so a later failure still shows (#627).
+                GithubNotReady = StrongerReason(
+                    GithubNotReady, state.State == GithubReadState.Failed ? FailedReason : LoadingReason);
+                listed = [];
+            }
         }
         else
         {
