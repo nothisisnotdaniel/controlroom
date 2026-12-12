@@ -32,7 +32,9 @@ internal sealed record ReleasesResponse(IReadOnlyList<ProjectRelease> Projects);
 /// Read-only, <c>no-store</c>; any query parameter gives <c>400 {"error":"invalid"}</c>. Runs only the three
 /// read-only git calls of <see cref="ProjectGit.Tags"/>, <see cref="ProjectGit.CommitsSince"/> and
 /// <see cref="ProjectGit.LogSince"/> per project (plus the <see cref="BacklogSource"/> reads when a merged job's
-/// category is looked up), never <c>gh</c>, a fetch or the network. Request input never reaches git.</summary>
+/// category is looked up; a GitHub backlog's category comes from one <see cref="GithubBacklogReader.Snapshot"/> per
+/// request, RoomKit's memory, never a job.py run), never <c>gh</c>, a fetch or the network. Request input never
+/// reaches git.</summary>
 internal static partial class ReleasesEndpoint
 {
     public const string Route = "/api/releases";
@@ -56,7 +58,7 @@ internal static partial class ReleasesEndpoint
     public static void Map(WebApplication app)
     {
         app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
-            FactoryRoot root, BacklogWorktree worktree, HttpContext context) =>
+            FactoryRoot root, BacklogWorktree worktree, GithubBacklogReader github, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             if (context.Request.Query.Count > 0)
@@ -64,25 +66,26 @@ internal static partial class ReleasesEndpoint
                 return Results.Content(InvalidBody, "application/json", statusCode: StatusCodes.Status400BadRequest);
             }
 
-            return Results.Json(await Build(root.Path, worktree));
+            return Results.Json(await Build(root.Path, worktree, github.Snapshot()));
         });
     }
 
-    public static async Task<ReleasesResponse> Build(string factoryRoot, BacklogWorktree worktree)
+    public static async Task<ReleasesResponse> Build(
+        string factoryRoot, BacklogWorktree worktree, GithubBacklogs github)
     {
         IReadOnlyList<ProjectFolder> projects = ProjectFinder.Find(factoryRoot);
         IReadOnlyList<JobSummary>? jobs = null;
         List<ProjectRelease> releases = [];
         foreach (ProjectFolder project in projects)
         {
-            releases.Add(await ForProject(project, () => jobs ??= JobReader.ReadAll(factoryRoot), worktree));
+            releases.Add(await ForProject(project, () => jobs ??= JobReader.ReadAll(factoryRoot), worktree, github));
         }
 
         return new ReleasesResponse(releases);
     }
 
     private static async Task<ProjectRelease> ForProject(
-        ProjectFolder project, Func<IReadOnlyList<JobSummary>> jobs, BacklogWorktree worktree)
+        ProjectFolder project, Func<IReadOnlyList<JobSummary>> jobs, BacklogWorktree worktree, GithubBacklogs github)
     {
         IReadOnlyList<(string Name, long? Unix)>? tags = await ProjectGit.Tags(project.Path);
         if (tags is null)
@@ -122,11 +125,21 @@ internal static partial class ReleasesEndpoint
         if (merged.Count > 0)
         {
             bump = Patch;
+            bool onGithub = github.IsGithub(project.Name);
             ProjectFolder? source = null;
             foreach (string id in merged)
             {
-                source ??= await BacklogSource.For(project, worktree);
-                string? category = CategoryOf(id, source, jobs());
+                string? category;
+                if (onGithub)
+                {
+                    category = GithubCategoryOf(id, github.Read(project)?.Backlog, jobs());
+                }
+                else
+                {
+                    source ??= await BacklogSource.For(project, worktree);
+                    category = CategoryOf(id, source, jobs());
+                }
+
                 if (category is null || category == "feature")
                 {
                     bump = Minor;
@@ -233,10 +246,19 @@ internal static partial class ReleasesEndpoint
         return ShaPattern().IsMatch(sha) ? sha[..ShaLength] : null;
     }
 
-    /// <summary>The category of a merged job: its <c>state.json</c> title <c>#N …</c>, then backlog item N of the
-    /// project (read from <paramref name="source"/>), then that story's <c>Category:</c> line; <c>null</c> when any
-    /// step is missing.</summary>
-    private static string? CategoryOf(string id, ProjectFolder source, IReadOnlyList<JobSummary> jobs)
+    /// <summary>The category of a merged job of a GitHub backlog: its <c>state.json</c> title <c>#N …</c>, then item N
+    /// of the snapshot's <paramref name="backlog"/> and its <c>category</c>; <c>null</c> when the backlog is still
+    /// loading or failed (<paramref name="backlog"/> <c>null</c>) or any step is missing.</summary>
+    private static string? GithubCategoryOf(string id, Backlog? backlog, IReadOnlyList<JobSummary> jobs)
+    {
+        int? number = backlog is null ? null : ItemNumber(id, jobs);
+        BacklogEntry? entry = number is null ? null : backlog!.All.FirstOrDefault(item => item.Number == number);
+        return string.IsNullOrEmpty(entry?.Category) ? null : entry.Category;
+    }
+
+    /// <summary>The item number <c>N</c> of a merged job's <c>state.json</c> title <c>#N …</c>, or <c>null</c>.
+    /// </summary>
+    private static int? ItemNumber(string id, IReadOnlyList<JobSummary> jobs)
     {
         JobSummary? job = jobs.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.Ordinal));
         if (job?.Title is null)
@@ -245,8 +267,19 @@ internal static partial class ReleasesEndpoint
         }
 
         Match match = TitleNumber().Match(job.Title);
-        if (!match.Success
-            || !int.TryParse(match.Groups["n"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+        return match.Success
+            && int.TryParse(match.Groups["n"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+            ? number
+            : null;
+    }
+
+    /// <summary>The category of a merged job: its <c>state.json</c> title <c>#N …</c>, then backlog item N of the
+    /// project (read from <paramref name="source"/>), then that story's <c>Category:</c> line; <c>null</c> when any
+    /// step is missing.</summary>
+    private static string? CategoryOf(string id, ProjectFolder source, IReadOnlyList<JobSummary> jobs)
+    {
+        int? number = ItemNumber(id, jobs);
+        if (number is null)
         {
             return null;
         }

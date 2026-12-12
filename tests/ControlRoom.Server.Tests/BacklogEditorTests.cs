@@ -56,7 +56,21 @@ public sealed class BacklogEditorTests
     public void Approve_And_Drop_RefuseAnyOtherLine(int line)
     {
         Assert.Null(BacklogEditor.Approve(Text(Sample), line));
-        Assert.Null(BacklogEditor.Drop(Text(Sample), line));
+        if (line != 3)
+        {
+            Assert.Null(BacklogEditor.Drop(Text(Sample), line));
+        }
+    }
+
+    /// <summary>RoomKit 0.5.0 (#193) drops an open <c>[ ]</c> line too, not only a proposal.</summary>
+    [Fact]
+    public void Drop_RemovesAnOpenLineToo()
+    {
+        BacklogEdit edit = BacklogEditor.Drop(Text(Sample), 3)!;
+
+        Assert.Equal(Sample.Replace("- [ ] [#2](backlog/002-open.md) Open two (after: #1) → 9-x\n", "",
+            StringComparison.Ordinal), edit.Text.Text);
+        Assert.Equal("#2", edit.Subject);
     }
 
     [Fact]

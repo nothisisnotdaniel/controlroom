@@ -83,6 +83,11 @@ dotnet run --project src/ControlRoom.Server
 Then open http://127.0.0.1:8100. The factory root is the parent of the folder that holds `ControlRoom.slnx`.
 To use another one, add `-- --FactoryRoot <path>`.
 
+A project whose backlog is on GitHub (`"backlog": "github"` in the factory's `factory/projects.json`) is read
+through the factory's `job.py`, which calls `gh`: log `gh` in on the Mac first (`gh auth login`), or its section
+shows "Couldn't read this backlog from GitHub." The Python it uses and the rest are in
+[docs/backlog.md](docs/backlog.md).
+
 ## Get the access token
 
 Every API call needs the access token. The app asks for it once and remembers it.

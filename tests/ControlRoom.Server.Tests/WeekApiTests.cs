@@ -519,4 +519,90 @@ public static class WeekApiTests
             Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
         }
     }
+
+    /// <summary>AC-7: This week resolves <c>Gh#n</c> from the GitHub backlog; a backlog that is loading or failed
+    /// makes the whole answer <c>502 week_failed</c>.</summary>
+    public sealed class Github
+    {
+        private static string Plan()
+        {
+            return "{\"format\":1,\"week\":{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\"},\"goals\":[],"
+                + "\"tasks\":["
+                + "{\"text\":\"One\",\"owner\":\"factory\",\"ref\":\"Gh#1\"},"
+                + "{\"text\":\"Two\",\"owner\":\"factory\",\"ref\":\"Gh#2\"},"
+                + "{\"text\":\"Five\",\"owner\":\"factory\",\"ref\":\"Gh#5\"},"
+                + "{\"text\":\"Hand\",\"owner\":\"you\",\"ref\":\"Gh#3\"},"
+                + "{\"text\":\"Stale\",\"owner\":\"factory\",\"ref\":\"Gh#90\"}"
+                + "],\"releases\":[]}";
+        }
+
+        private static GithubFixture Fixture()
+        {
+            GithubFixture fixture = new(root => AddPlan(root.Path, WeekTwo, Plan()));
+            fixture.Server.Time.Now = InWeekTwo;
+            return fixture;
+        }
+
+        [Fact]
+        public async Task Refs_ResolveFromTheGithubBacklog()
+        {
+            using GithubFixture fixture = Fixture();
+            using HttpClient client = await fixture.Start();
+
+            using HttpResponseMessage response = await client.GetAsync(Route);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+            using JsonDocument json = JsonDocument.Parse(body);
+            JsonElement[] tasks = [.. json.RootElement.GetProperty("plan").GetProperty("tasks").EnumerateArray()];
+            Assert.Equal("open", tasks[0].GetProperty("status").GetString());
+            Assert.Equal("First open", tasks[0].GetProperty("item").GetProperty("title").GetString());
+            Assert.Equal("blocked", tasks[1].GetProperty("status").GetString());
+            Assert.Equal("Gh#1", tasks[1].GetProperty("waitsFor")[0].GetString());
+            Assert.Equal("done", tasks[2].GetProperty("status").GetString());
+            Assert.Equal("Done thing", tasks[2].GetProperty("item").GetProperty("title").GetString());
+            Assert.Equal("waiting", tasks[3].GetProperty("status").GetString());
+            Assert.Equal("missing", tasks[4].GetProperty("status").GetString());
+            Assert.Equal(1, fixture.JobPy.ShowCount);
+        }
+
+        [Fact]
+        public async Task ALoadingBacklog_Is502WeekFailed()
+        {
+            using GithubFixture fixture = Fixture();
+            fixture.JobPy.Hold();
+
+            await AssertFailed(fixture.Server, Route);
+        }
+
+        [Fact]
+        public async Task AFailedBacklog_Is502WeekFailed()
+        {
+            using GithubFixture fixture = Fixture();
+            fixture.ShowFails = new JobPyResult(1, "", "boom\n", false);
+            using HttpClient client = await fixture.Start();
+
+            await AssertFailed(fixture.Server, Route);
+        }
+
+        [Fact]
+        public async Task APlanWithoutGithubRefs_StillResolvesWhileTheBacklogLoads()
+        {
+            using GithubFixture fixture = new(root =>
+            {
+                AddPlan(root.Path, WeekTwo, "{\"format\":1,\"week\":{\"from\":\"2026-12-01\","
+                    + "\"to\":\"2026-12-07\"},\"goals\":[],\"tasks\":[{\"text\":\"P\",\"owner\":\"factory\","
+                    + "\"ref\":\"Plain#1\"}],\"releases\":[]}");
+            });
+            fixture.Server.Time.Now = InWeekTwo;
+            fixture.JobPy.Hold();
+
+            (HttpStatusCode status, string body, HttpResponseMessage response) =
+                await Get(fixture.Server, Route);
+            response.Dispose();
+
+            Assert.True(status == HttpStatusCode.OK, body);
+            Assert.Contains("Plain item", body, StringComparison.Ordinal);
+        }
+    }
 }
