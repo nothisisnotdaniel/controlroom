@@ -10,7 +10,7 @@ const Texts = {
   noLines: "No backlog lines.",
   noProjects: "No projects found.",
   storyFailed: "Can't load this story.",
-  storyOnGithub: "This story is on GitHub and can't be shown here yet.",
+  storyNoGithubText: "This item has no story on GitHub.",
   githubLoading: "Loading the backlog…",
   githubFailed: "Couldn't read this backlog from GitHub. It will try again shortly.",
   loading: "Loading…",
@@ -1005,17 +1005,28 @@ function showStoryContent(nodes, extra) {
   main.replaceChildren(bar, ...nodes, footer);
 }
 
-// Thrown by fetchStory for a GitHub backlog's story (#193: 404 with reason github_backlog), which can't be shown yet.
-class GithubStoryError extends Error {}
+// Thrown by fetchStory for a GitHub backlog's story that has a fixed text (#193, #627): its reason is
+// "github_backlog" (404: the item has no story on GitHub), "loading" or "github_failed" (503: the backlog is not read).
+class GithubStoryError extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
 
-// The story response; throws on a network error or an error status (GithubStoryError for a GitHub story).
+// The fixed reasons of a story error status, by status.
+const GithubStoryReasons = { 404: ["github_backlog"], 503: ["loading", "github_failed"] };
+
+// The story response; throws on a network error or an error status (GithubStoryError for a GitHub reason).
 async function fetchStory(target) {
   const response = await authFetch(
     "/api/story?project=" + encodeURIComponent(target.project) + "&number=" + encodeURIComponent(target.number),
     { cache: "no-store" });
   if (!response.ok) {
-    if (response.status === 404 && (await storyErrorReason(response)) === "github_backlog") {
-      throw new GithubStoryError("github_backlog");
+    const reasons = Object.hasOwn(GithubStoryReasons, response.status) ? GithubStoryReasons[response.status] : [];
+    const reason = reasons.length > 0 ? await storyErrorReason(response) : null;
+    if (reason !== null && reasons.includes(reason)) {
+      throw new GithubStoryError(reason);
     }
     throw new Error("status");
   }
@@ -1032,9 +1043,21 @@ async function storyErrorReason(response) {
   }
 }
 
-// The fixed text for a story that failed to load.
+// The fixed text for a story that failed to load; never the server's message.
 function storyErrorText(error) {
-  return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;
+  if (!(error instanceof GithubStoryError)) {
+    return Texts.storyFailed;
+  }
+  if (error.reason === "github_backlog") {
+    return Texts.storyNoGithubText;
+  }
+  if (error.reason === "loading") {
+    return Texts.githubLoading;
+  }
+  if (error.reason === "github_failed") {
+    return Texts.githubFailed;
+  }
+  return Texts.storyFailed;
 }
 
 async function loadStory(target) {

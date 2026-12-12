@@ -49,16 +49,16 @@ public sealed class WebAssetSplitTests
                 ""),
             ("// Readable project names of the last backlogs answer, in response order (plus the factory when it has a reason, so\n// its fixed text can be chosen and read).\n",
                 "// Readable project names of the last backlogs answer, in response order.\n"),
-            // #193: GitHub backlogs (reason texts and the GitHub story text).
-            ("  storyOnGithub: \"This story is on GitHub and can't be shown here yet.\",\n  githubLoading: \"Loading the backlog…\",\n  githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\",\n",
+            // #193, #627: GitHub backlogs (reason texts and the GitHub story texts).
+            ("  storyNoGithubText: \"This item has no story on GitHub.\",\n  githubLoading: \"Loading the backlog…\",\n  githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\",\n",
                 ""),
             ("// The fixed text for an unreadable GitHub backlog (#193: still loading or a failed read), or null; never server text\n// (the entry's error line is not shown). Never for the factory, which keeps its file backlog.\nfunction githubReasonText(project) {\n  if (!project || project.readable === true || asText(project.name) === FactoryName) {\n    return null;\n  }\n  if (project.reason === \"loading\") {\n    return Texts.githubLoading;\n  }\n  if (project.reason === \"github_failed\") {\n    return Texts.githubFailed;\n  }\n  return null;\n}\n\n// The fixed text for an unreadable entry's reason (a GitHub backlog's, or the factory entry's), or null for any other\n// value; never server text.\nfunction reasonText(project) {\n  const github = githubReasonText(project);\n  if (github !== null) {\n    return github;\n  }\n",
                 "// The fixed text for the factory entry's reason, or null for any other value; never server text.\nfunction reasonText(project) {\n"),
-            ("// Thrown by fetchStory for a GitHub backlog's story (#193: 404 with reason github_backlog), which can't be shown yet.\nclass GithubStoryError extends Error {}\n\n// The story response; throws on a network error or an error status (GithubStoryError for a GitHub story).\nasync function fetchStory(target) {\n",
+            ("// Thrown by fetchStory for a GitHub backlog's story that has a fixed text (#193, #627): its reason is\n// \"github_backlog\" (404: the item has no story on GitHub), \"loading\" or \"github_failed\" (503: the backlog is not read).\nclass GithubStoryError extends Error {\n  constructor(reason) {\n    super(reason);\n    this.reason = reason;\n  }\n}\n\n// The fixed reasons of a story error status, by status.\nconst GithubStoryReasons = { 404: [\"github_backlog\"], 503: [\"loading\", \"github_failed\"] };\n\n// The story response; throws on a network error or an error status (GithubStoryError for a GitHub reason).\nasync function fetchStory(target) {\n",
                 "// The story response; throws on a network error or an error status.\nasync function fetchStory(target) {\n"),
-            ("  if (!response.ok) {\n    if (response.status === 404 && (await storyErrorReason(response)) === \"github_backlog\") {\n      throw new GithubStoryError(\"github_backlog\");\n    }\n    throw new Error(\"status\");\n",
+            ("  if (!response.ok) {\n    const reasons = Object.hasOwn(GithubStoryReasons, response.status) ? GithubStoryReasons[response.status] : [];\n    const reason = reasons.length > 0 ? await storyErrorReason(response) : null;\n    if (reason !== null && reasons.includes(reason)) {\n      throw new GithubStoryError(reason);\n    }\n    throw new Error(\"status\");\n",
                 "  if (!response.ok) {\n    throw new Error(\"status\");\n"),
-            ("\n// The reason of a story error body, or null when it has none or can't be read.\nasync function storyErrorReason(response) {\n  try {\n    const body = await response.json();\n    return body && typeof body.reason === \"string\" ? body.reason : null;\n  } catch {\n    return null;\n  }\n}\n\n// The fixed text for a story that failed to load.\nfunction storyErrorText(error) {\n  return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;\n}\n",
+            ("\n// The reason of a story error body, or null when it has none or can't be read.\nasync function storyErrorReason(response) {\n  try {\n    const body = await response.json();\n    return body && typeof body.reason === \"string\" ? body.reason : null;\n  } catch {\n    return null;\n  }\n}\n\n// The fixed text for a story that failed to load; never the server's message.\nfunction storyErrorText(error) {\n  if (!(error instanceof GithubStoryError)) {\n    return Texts.storyFailed;\n  }\n  if (error.reason === \"github_backlog\") {\n    return Texts.storyNoGithubText;\n  }\n  if (error.reason === \"loading\") {\n    return Texts.githubLoading;\n  }\n  if (error.reason === \"github_failed\") {\n    return Texts.githubFailed;\n  }\n  return Texts.storyFailed;\n}\n",
                 ""),
             ("  } catch (error) {\n    if (request === storyRequest) {\n      showStoryContent([element(\"p\", \"error\", storyErrorText(error))]);\n",
                 "  } catch {\n    if (request === storyRequest) {\n      showStoryContent([element(\"p\", \"error\", Texts.storyFailed)]);\n"),
@@ -396,12 +396,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v31\";";
+        block[0] = "const CacheVersion = \"v32\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v31\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v32\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

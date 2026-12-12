@@ -53,8 +53,10 @@ internal sealed record WeekResponse(IReadOnlyList<WeekEntry> Weeks, string? Week
 /// runs; a GitHub backlog comes from one <see cref="GithubBacklogReader.Snapshot"/>, never from Python). Without a
 /// query it shows the current week (or <c>"week":null,"plan":null</c>); <c>?week=YYYYWW</c> must be well-formed
 /// (else <c>400 invalid</c> before anything is read) and listed (else <c>404 no_plan</c>). A missing plans folder, a
-/// doubled week, a plan that breaks the rules, an unreadable (loading or failed GitHub) backlog or any other failure
-/// gives the fixed <c>502 {"error":"week_failed"}</c>; no path, exception or git output is sent or logged. Read-only,
+/// doubled week, a plan that breaks the rules, an unreadable backlog or any other failure gives the fixed
+/// <c>502 {"error":"week_failed"}</c>. When the only failure is a GitHub backlog that is not read yet or whose read
+/// failed, the body adds <c>"reason":"loading"</c> or <c>"reason":"github_failed"</c> (failed wins when both apply;
+/// #627); no path, exception or git output is sent or logged. Read-only,
 /// <c>no-store</c>. The answer is re-built from typed records, never passed through.</summary>
 internal static partial class WeekEndpoint
 {
@@ -67,6 +69,10 @@ internal static partial class WeekEndpoint
     public const string NoPlanBody = "{\"error\":\"no_plan\"}";
 
     public const string FailedBody = "{\"error\":\"week_failed\"}";
+
+    public const string LoadingBody = "{\"error\":\"week_failed\",\"reason\":\"loading\"}";
+
+    public const string GithubFailedBody = "{\"error\":\"week_failed\",\"reason\":\"github_failed\"}";
 
     public static readonly IReadOnlySet<string> GoalStatuses = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -144,9 +150,18 @@ internal static partial class WeekEndpoint
         // One snapshot of RoomKit's GitHub backlog memory per request; it never runs job.py.
         WeekResolver resolver = new(root, config[FactoryBacklog.ConfigKey], github.Snapshot());
         WeekPlan? plan = ReadPlan((await resolver.ResolvePlan(loaded, path)).ToJsonString());
-        return plan is null
-            ? Content(FailedBody, StatusCodes.Status502BadGateway)
-            : Results.Json(new WeekResponse(weeks, week, plan));
+        if (plan is null)
+        {
+            return Content(FailedBody, StatusCodes.Status502BadGateway);
+        }
+
+        // The plan resolved, so a GitHub backlog that is not ready was the only failure: its fixed reason.
+        return resolver.GithubNotReady switch
+        {
+            null => Results.Json(new WeekResponse(weeks, week, plan)),
+            WeekResolver.FailedReason => Content(GithubFailedBody, StatusCodes.Status502BadGateway),
+            _ => Content(LoadingBody, StatusCodes.Status502BadGateway),
+        };
     }
 
     /// <summary>Whether the value is <c>YYYYWW</c> with a week 01–53.</summary>

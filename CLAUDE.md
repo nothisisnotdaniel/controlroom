@@ -33,7 +33,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - **Safety rules:**
   - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
     (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
-    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P>` from RoomKit's watcher (once at start, then every 30 s) and the order and stop line writes of
+    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P> --stories` from RoomKit's watcher (once at start, then every 30 s) and the order and stop line writes of
     `/api/backlog/change`. Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
     request), never run job.py and never read such a project's `backlog.md`; file projects and the factory never
     run it. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
@@ -75,8 +75,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
     unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
     logged. A project with a `"backlog": "github"` row is read from RoomKit's watcher memory (one
-    `GithubBacklogReader.Snapshot()` per request, never job.py); while it is loading or failed the answer is
-    `week_failed` (see `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
+    `GithubBacklogReader.Snapshot()` per request, never job.py); when it is loading or failed and nothing else fails, the answer is
+    `502 {"error":"week_failed","reason":"loading"}` or `…"reason":"github_failed"}` (failed wins; see `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
     last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
@@ -215,7 +215,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.5.0" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.6.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
   the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
@@ -358,7 +358,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v31`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v32`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -713,3 +713,4 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
 - When page CSS or markup uses a RoomKit variable or class, check it exists in the pinned RoomKit app.css and name it in build.md.
 - When starting a child process, give it only the environment it needs; keep tokens out of children that don't use them, and say in build.md what they inherit.
+- When the spec asks for a browser check, run the server on a free port (not 8100) and check the page; say in build.md what you saw.

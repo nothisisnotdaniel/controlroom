@@ -1,9 +1,10 @@
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Checks the GitHub backlog texts (#193) in the served <c>app.js</c>, <c>edit.js</c> and <c>room.js</c> as
-/// text (there is no JS test runtime): the fixed loading, failed and story texts, chosen only from the known reasons
-/// and never from server text, the unreadable section that keeps the project in the picker but shows nothing else,
-/// RoomKit's refused-change text and the raised cache version. The rendered page is checked by hand.</summary>
+/// <summary>Checks the GitHub backlog texts (#193, #627) in the served <c>app.js</c>, <c>week.js</c>, <c>edit.js</c>
+/// and <c>room.js</c> as text (there is no JS test runtime): the fixed loading, failed and story texts, chosen only from
+/// the known reasons and never from server text, a GitHub story rendered by the file story's renderer, the unreadable
+/// section that keeps the project in the picker but shows nothing else, the This week reasons, RoomKit's
+/// refused-change text and the raised cache version. The rendered page is checked by hand.</summary>
 public sealed class GithubBacklogWebAppTests
 {
     [Fact]
@@ -15,8 +16,8 @@ public sealed class GithubBacklogWebAppTests
         Assert.Contains(
             "  githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\",\n",
             app, StringComparison.Ordinal);
-        Assert.Contains("  storyOnGithub: \"This story is on GitHub and can't be shown here yet.\",\n", app,
-            StringComparison.Ordinal);
+        Assert.Contains("  storyNoGithubText: \"This item has no story on GitHub.\",\n", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("storyOnGithub", app, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -65,23 +66,171 @@ public sealed class GithubBacklogWebAppTests
             Between(app, "function readableNames(projects) {", "\n}\n"), StringComparison.Ordinal);
     }
 
+    /// <summary>#627 AC-4, AC-5: a GitHub reason only for 404 <c>github_backlog</c> and 503 <c>loading</c> or
+    /// <c>github_failed</c>; every other error is the plain failure.</summary>
     [Fact]
-    public async Task AppJs_AGithubStoryShowsItsFixedText()
+    public async Task AppJs_FetchStoryThrowsAGithubReasonOnlyForTheKnownStatusesAndReasons()
     {
         string app = await Fetch("/app.js");
         string fetch = Between(app, "async function fetchStory(target) {", "\n}\n");
 
-        Assert.Contains("class GithubStoryError extends Error {}", app, StringComparison.Ordinal);
         Assert.Contains(
-            "if (response.status === 404 && (await storyErrorReason(response)) === \"github_backlog\") {\n"
-            + "      throw new GithubStoryError(\"github_backlog\");\n    }",
+            "class GithubStoryError extends Error {\n  constructor(reason) {\n    super(reason);\n"
+            + "    this.reason = reason;\n  }\n}", app, StringComparison.Ordinal);
+        Assert.Contains(
+            "const GithubStoryReasons = { 404: [\"github_backlog\"], 503: [\"loading\", \"github_failed\"] };", app,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "  if (!response.ok) {\n"
+            + "    const reasons = Object.hasOwn(GithubStoryReasons, response.status) ? GithubStoryReasons[response.status] : [];\n"
+            + "    const reason = reasons.length > 0 ? await storyErrorReason(response) : null;\n"
+            + "    if (reason !== null && reasons.includes(reason)) {\n"
+            + "      throw new GithubStoryError(reason);\n    }\n    throw new Error(\"status\");\n  }\n  return response.json();",
             fetch, StringComparison.Ordinal);
         Assert.Contains("return body && typeof body.reason === \"string\" ? body.reason : null;",
             Between(app, "async function storyErrorReason(response) {", "\n}\n"), StringComparison.Ordinal);
-        Assert.Contains("return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;",
-            Between(app, "function storyErrorText(error) {", "\n}\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-4, AC-5: each reason gives its fixed text; the server's <c>message</c> is never read.</summary>
+    [Fact]
+    public async Task AppJs_StoryErrorTextIsAFixedTextPerReason()
+    {
+        string app = await Fetch("/app.js");
+        string text = Between(app, "function storyErrorText(error) {", "\n}\n");
+
+        Assert.StartsWith(
+            "function storyErrorText(error) {\n  if (!(error instanceof GithubStoryError)) {\n    return Texts.storyFailed;\n  }\n",
+            text, StringComparison.Ordinal);
+        Assert.Contains("if (error.reason === \"github_backlog\") {\n    return Texts.storyNoGithubText;\n  }", text,
+            StringComparison.Ordinal);
+        Assert.Contains("if (error.reason === \"loading\") {\n    return Texts.githubLoading;\n  }", text,
+            StringComparison.Ordinal);
+        Assert.Contains("if (error.reason === \"github_failed\") {\n    return Texts.githubFailed;\n  }", text,
+            StringComparison.Ordinal);
+        Assert.EndsWith("  return Texts.storyFailed;", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(".message", Between(app, "class GithubStoryError extends Error {", "\nasync function loadStory("),
+            StringComparison.Ordinal);
         Assert.Contains("showStoryContent([element(\"p\", \"error\", storyErrorText(error))]);",
             Between(app, "async function loadStory(target) {", "\n}\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-3, AC-6: a GitHub story (a 200) goes through the file story's path: renderStoryArticle with
+    /// renderBlock, text only (element() sets textContent; no HTML sink in app.js), and the live refresh in place.
+    /// </summary>
+    [Fact]
+    public async Task AppJs_AGithubStoryRendersLikeAFileStory_TextOnly()
+    {
+        string app = await Fetch("/app.js");
+
+        Assert.Contains("  const article = renderStoryArticle(data);",
+            Between(app, "async function loadStory(target) {", "\n}\n"), StringComparison.Ordinal);
+        string article = Between(app, "function renderStoryArticle(data) {", "\n}\n");
+        Assert.Contains("for (const block of asList(data && data.blocks)) {\n    article.appendChild(renderBlock(block));",
+            article, StringComparison.Ordinal);
+        Assert.Contains("    node.textContent = text;", Between(app, "function element(tag, className, text) {", "\n}\n"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("innerHTML", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("insertAdjacentHTML", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("outerHTML", app, StringComparison.Ordinal);
+        string refresh = Between(app, "async function refreshStory() {", "\n}\n");
+        Assert.Contains("data = await fetchStory(target);", refresh, StringComparison.Ordinal);
+        Assert.Contains("old.replaceWith(article);", refresh, StringComparison.Ordinal);
+        Assert.DoesNotContain("Texts.loading", refresh, StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-9: every numbered row, <c>Next:</c> link and <c>Waits for</c> link points at
+    /// <c>#story/&lt;project&gt;/&lt;n&gt;</c>, for a GitHub project as for a file project.</summary>
+    [Fact]
+    public async Task AppJs_RowsNextAndWaitsForLinkToTheStory()
+    {
+        string app = await Fetch("/app.js");
+
+        Assert.Contains("return StoryRoute + encodeURIComponent(project) + \"/\" + number;",
+            Between(app, "function storyHash(project, number) {", "\n}\n"), StringComparison.Ordinal);
+        Assert.Contains("head.href = storyHash(projectName, number);",
+            Between(app, "function renderNumberedLine(", "\n}\n"), StringComparison.Ordinal);
+        Assert.Contains("link.href = storyHash(projectName, number);",
+            Between(app, "function planItemLink(projectName, number, title) {", "\n}\n"), StringComparison.Ordinal);
+        Assert.Contains("link.href = storyHash(target, number);",
+            Between(app, "function renderWaitsFor(projectName, after) {", "\n}\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-8: the This week view's fixed GitHub texts, chosen only from the two reasons of a
+    /// <c>week_failed</c> body, and the plain unavailable text otherwise.</summary>
+    [Fact]
+    public async Task WeekJs_ShowsTheFixedGithubTextPerReason()
+    {
+        string week = await Fetch("/week.js");
+
+        Assert.Contains("  failed: \"This week is unavailable.\",\n", week, StringComparison.Ordinal);
+        Assert.Contains("  githubLoading: \"Loading the backlog…\",\n", week, StringComparison.Ordinal);
+        Assert.Contains(
+            "  githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\",\n", week,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "return body && body.error === \"week_failed\" && typeof body.reason === \"string\" ? body.reason : null;",
+            Between(week, "async function weekErrorReason(response) {", "\n}\n"), StringComparison.Ordinal);
+        string text = Between(week, "function weekFailedText(status, reason) {", "\n}\n");
+        Assert.Contains("if (status === 404) {\n    return WeekTexts.noPlan;\n  }", text, StringComparison.Ordinal);
+        Assert.Contains("if (reason === \"loading\") {\n    return WeekTexts.githubLoading;\n  }", text,
+            StringComparison.Ordinal);
+        Assert.Contains("if (reason === \"github_failed\") {\n    return WeekTexts.githubFailed;\n  }", text,
+            StringComparison.Ordinal);
+        Assert.EndsWith("  return WeekTexts.failed;", text, StringComparison.Ordinal);
+        string load = Between(week, "async function loadWeek(week) {", "\n}\n");
+        Assert.Contains("} else if (status === 502) {\n      reason = await weekErrorReason(response);\n    }", load,
+            StringComparison.Ordinal);
+        Assert.Contains("showWeekStatus(weekFailedText(status, reason), weekFailedClass(status, reason));", load,
+            StringComparison.Ordinal);
+        string style = Between(week, "function weekFailedClass(status, reason) {", "\n}\n");
+        Assert.Contains("if (status === 404) {\n    return \"empty\";\n  }", style, StringComparison.Ordinal);
+        Assert.Contains("return reason === \"loading\" ? \"status\" : \"error\";", style, StringComparison.Ordinal);
+        Assert.DoesNotContain(".message", week, StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-5: the states those branches read: 503 loading before the first read, 503 github_failed
+    /// after a failed one (whose message carries job.py's text, which the page never reads).</summary>
+    [Fact]
+    public async Task StoryApi_GivesTheReasonsTheStoryViewReads()
+    {
+        using GithubFixture fixture = new();
+        fixture.JobPy.Hold();
+        using HttpClient client = fixture.Server.CreateTokenClient();
+
+        using (HttpResponseMessage loading = await client.GetAsync("/api/story?project=Gh&number=1"))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, loading.StatusCode);
+            Assert.Contains("\"reason\":\"loading\"", await loading.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        fixture.ShowFails = new JobPyResult(1, "", "marker-627-text\n", false);
+        fixture.JobPy.Release();
+        await GithubFixture.WaitUntil(() => fixture.Reader.State(GithubFixture.Project).State == GithubReadState.Failed);
+        using HttpResponseMessage failed = await client.GetAsync("/api/story?project=Gh&number=1");
+        Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.Contains("\"reason\":\"github_failed\"", await failed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.DoesNotContain("marker-627-text", await Fetch("/app.js"), StringComparison.Ordinal);
+    }
+
+    /// <summary>#627 AC-9: a ready GitHub project's entry has numbered items (the rows the links are built for); a
+    /// loading one has only its reason and no items.</summary>
+    [Fact]
+    public async Task BacklogsApi_ReadyHasItems_LoadingHasNone()
+    {
+        using (GithubFixture loading = new())
+        {
+            loading.JobPy.Hold();
+            using HttpClient client = loading.Server.CreateTokenClient();
+            System.Text.Json.JsonElement entry = await GithubFixture.Entry(client, GithubFixture.Project);
+            Assert.Equal("loading", entry.GetProperty("reason").GetString());
+            Assert.DoesNotContain("\"number\"", entry.GetRawText(), StringComparison.Ordinal);
+        }
+
+        using GithubFixture ready = new();
+        using HttpClient readyClient = await ready.Start();
+        System.Text.Json.JsonElement readyEntry = await GithubFixture.Entry(readyClient, GithubFixture.Project);
+        Assert.True(readyEntry.GetProperty("readable").GetBoolean());
+        Assert.Contains("\"number\":2", readyEntry.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,7 +248,7 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v31\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v32\";", room, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

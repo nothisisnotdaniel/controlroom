@@ -90,9 +90,9 @@ public sealed partial class WebAppTests
         string js = await Fetch("/app.js");
 
         Assert.Contains("storyFailed: \"Can't load this story.\"", js, StringComparison.Ordinal);
-        // #193: a GitHub story (404 with reason github_backlog) gets its own fixed text; any other failure this one.
+        // #193, #627: a GitHub story with a known reason gets its own fixed text; any other failure this one.
         Assert.Contains("element(\"p\", \"error\", storyErrorText(error))", js, StringComparison.Ordinal);
-        Assert.Contains("return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;", js,
+        Assert.Contains("    return Texts.storyNoGithubText;\n", js,
             StringComparison.Ordinal);
         Assert.Contains(
             "\"/api/story?project=\" + encodeURIComponent(target.project) + \"&number=\" + "

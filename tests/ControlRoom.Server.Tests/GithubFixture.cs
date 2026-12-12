@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>One GitHub backlog item as <c>job.py backlog show</c> prints it.</summary>
+/// <summary>One GitHub backlog item as <c>job.py backlog show --stories</c> prints it; <see cref="Story"/> is its
+/// issue text, or <c>null</c> when it has none.</summary>
 internal sealed record GithubItem(
-    int Number, string Mark, string Title, string After = "", string? Category = "feature", string Job = "");
+    int Number, string Mark, string Title, string After = "", string? Category = "feature", string Job = "",
+    string? Story = null);
 
 /// <summary>A temp factory root whose project <see cref="Project"/> has a <c>"backlog": "github"</c> row in
 /// <c>factory/projects.json</c> and a stale, differing <c>backlog.md</c>, plus a file project <see cref="FileProject"/>;
@@ -77,13 +79,20 @@ internal sealed class GithubFixture : IDisposable
     /// <summary>The answer for any other command (a write): exit 0 by default.</summary>
     public JobPyResult WriteAnswer { get; set; } = new(0, "moved\n", "", false);
 
-    /// <summary>The JSON <c>backlog show --project Gh</c> prints for the current items.</summary>
-    public string ShowJson()
+    /// <summary>The argument list RoomKit's watcher runs for a read of <paramref name="project"/>.</summary>
+    public static string[] ShowArguments(string project)
+    {
+        return ["backlog", "show", "--project", project, "--stories"];
+    }
+
+    /// <summary>The JSON <c>backlog show --project Gh</c> prints for the current items; with
+    /// <paramref name="stories"/> (<c>--stories</c>) each item has its <c>story</c> (a string or <c>null</c>).</summary>
+    public string ShowJson(bool stories = true)
     {
         JsonArray items = [];
         foreach (GithubItem item in Items)
         {
-            items.Add(new JsonObject
+            JsonObject row = new()
             {
                 ["number"] = item.Number,
                 ["mark"] = item.Mark,
@@ -93,7 +102,13 @@ internal sealed class GithubFixture : IDisposable
                 ["severity"] = null,
                 ["job"] = item.Job,
                 ["issue"] = 100 + item.Number,
-            });
+            };
+            if (stories)
+            {
+                row["story"] = item.Story;
+            }
+
+            items.Add(row);
         }
 
         JsonObject show = new()
@@ -110,7 +125,7 @@ internal sealed class GithubFixture : IDisposable
     {
         if (FakeJobPy.IsShow(arguments))
         {
-            return ShowFails ?? new JobPyResult(0, ShowJson(), "", false);
+            return ShowFails ?? new JobPyResult(0, ShowJson(arguments.Contains("--stories")), "", false);
         }
 
         return WriteAnswer;
@@ -133,6 +148,18 @@ internal sealed class GithubFixture : IDisposable
     {
         DateTime limit = DateTime.UtcNow + FakeJobPy.WaitLimit;
         while (!done())
+        {
+            Assert.True(DateTime.UtcNow < limit, "the expected state did not appear within the wait limit");
+            await Task.Delay(10);
+        }
+    }
+
+    /// <summary>Waits for an observable state that takes a request, polling it, bounded by
+    /// <see cref="FakeJobPy.WaitLimit"/>.</summary>
+    public static async Task WaitUntilAsync(Func<Task<bool>> done)
+    {
+        DateTime limit = DateTime.UtcNow + FakeJobPy.WaitLimit;
+        while (!await done())
         {
             Assert.True(DateTime.UtcNow < limit, "the expected state did not appear within the wait limit");
             await Task.Delay(10);
