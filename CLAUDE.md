@@ -713,3 +713,4 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
 - When page CSS or markup uses a RoomKit variable or class, check it exists in the pinned RoomKit app.css and name it in build.md.
 - When starting a child process, give it only the environment it needs; keep tokens out of children that don't use them, and say in build.md what they inherit.
+- When the spec asks for a browser check, run the server on a free port (not 8100) and check the page; say in build.md what you saw.
