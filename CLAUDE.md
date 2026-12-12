@@ -31,6 +31,13 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `-- token --new` replaces it; a symlinked, loose-mode or invalid file stops the server until `token --new`.
   The token is never logged, put in a URL or cached by the service worker.
 - **Safety rules:**
+  - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
+    (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
+    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P>` from RoomKit's watcher (once at start, then every 30 s) and the order and stop line writes of
+    `/api/backlog/change`. Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
+    request), never run job.py and never read such a project's `backlog.md`; file projects and the factory never
+    run it. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
+    that environment are trusted operator input.
   - The server never runs a shell command, `claude` or any program built from request input. Git is called
     with a fixed argument list (`ProcessStartInfo.ArgumentList`), never through a shell. Besides the project repos,
     git runs in the factory repo only for two things: the read-only `git status --porcelain --untracked-files=all --
@@ -67,8 +74,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     tag), the tag used only after it matches `^v[0-9A-Za-z._+-]{0,100}$`; no fetch, `gh` or network. The week in the
     query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
     unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
-    logged. By choice, unlike job.py: a `projects.json` row with `"backlog": "github"` counts as no backlog (its refs
-    are `missing`), jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
+    logged. A project with a `"backlog": "github"` row is read from RoomKit's watcher memory (one
+    `GithubBacklogReader.Snapshot()` per request, never job.py); while it is loading or failed the answer is
+    `week_failed` (see `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
     last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
@@ -207,7 +215,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.3.0" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.5.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
   the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
@@ -350,7 +358,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v30`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v31`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -687,8 +695,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`;
     `RestoreScriptTests` runs a temp copy of `scripts/restore.sh` with fake `security` and `dotnet` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
     and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
-    `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`),
-    `Time` fixed clock whose timers never fire (it records their due time and period; `Zone` sets its
+    `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`), `JobPy` fake job.py runner (`FakeJobPy`),
+    `Time` fixed clock whose timers fire only on `Advance` (it records their due time and period; `Zone` sets its
     `LocalTimeZone`, default UTC), `Logs`) are the shared fixtures; `PushFakes` holds `FakeTime`, `FakePushHandler`, `FakeUpdateHandler`, `PushReceiver` (test-side
     decrypt) and `LogCapture`.
 - **Style:** C# like Context: file-scoped namespaces, `internal sealed` unless a type must be public, no
@@ -696,6 +704,10 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   stays at 0 warnings. The web app is mobile first (iPhone width), works in light and dark mode and uses
   fixed error texts, never exception messages.
 - **Git:** `develop` is the working branch: factory work branches off it as `factory/<job-id>` and is merged back with `--no-ff`. `main` holds releases only and is pushed to only for a new release.
+
+## Docs
+- `docs/backlog.md`: GitHub backlogs (#193): what is read from RoomKit's watcher, when job.py runs, the failure
+  states and texts, which writes go through job.py and which are refused.
 
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.

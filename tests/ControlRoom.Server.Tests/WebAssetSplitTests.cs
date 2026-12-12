@@ -49,6 +49,19 @@ public sealed class WebAssetSplitTests
                 ""),
             ("// Readable project names of the last backlogs answer, in response order (plus the factory when it has a reason, so\n// its fixed text can be chosen and read).\n",
                 "// Readable project names of the last backlogs answer, in response order.\n"),
+            // #193: GitHub backlogs (reason texts and the GitHub story text).
+            ("  storyOnGithub: \"This story is on GitHub and can't be shown here yet.\",\n  githubLoading: \"Loading the backlog…\",\n  githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\",\n",
+                ""),
+            ("// The fixed text for an unreadable GitHub backlog (#193: still loading or a failed read), or null; never server text\n// (the entry's error line is not shown). Never for the factory, which keeps its file backlog.\nfunction githubReasonText(project) {\n  if (!project || project.readable === true || asText(project.name) === FactoryName) {\n    return null;\n  }\n  if (project.reason === \"loading\") {\n    return Texts.githubLoading;\n  }\n  if (project.reason === \"github_failed\") {\n    return Texts.githubFailed;\n  }\n  return null;\n}\n\n// The fixed text for an unreadable entry's reason (a GitHub backlog's, or the factory entry's), or null for any other\n// value; never server text.\nfunction reasonText(project) {\n  const github = githubReasonText(project);\n  if (github !== null) {\n    return github;\n  }\n",
+                "// The fixed text for the factory entry's reason, or null for any other value; never server text.\nfunction reasonText(project) {\n"),
+            ("// Thrown by fetchStory for a GitHub backlog's story (#193: 404 with reason github_backlog), which can't be shown yet.\nclass GithubStoryError extends Error {}\n\n// The story response; throws on a network error or an error status (GithubStoryError for a GitHub story).\nasync function fetchStory(target) {\n",
+                "// The story response; throws on a network error or an error status.\nasync function fetchStory(target) {\n"),
+            ("  if (!response.ok) {\n    if (response.status === 404 && (await storyErrorReason(response)) === \"github_backlog\") {\n      throw new GithubStoryError(\"github_backlog\");\n    }\n    throw new Error(\"status\");\n",
+                "  if (!response.ok) {\n    throw new Error(\"status\");\n"),
+            ("\n// The reason of a story error body, or null when it has none or can't be read.\nasync function storyErrorReason(response) {\n  try {\n    const body = await response.json();\n    return body && typeof body.reason === \"string\" ? body.reason : null;\n  } catch {\n    return null;\n  }\n}\n\n// The fixed text for a story that failed to load.\nfunction storyErrorText(error) {\n  return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;\n}\n",
+                ""),
+            ("  } catch (error) {\n    if (request === storyRequest) {\n      showStoryContent([element(\"p\", \"error\", storyErrorText(error))]);\n",
+                "  } catch {\n    if (request === storyRequest) {\n      showStoryContent([element(\"p\", \"error\", Texts.storyFailed)]);\n"),
             ("// The factory's own backlog (#147): its section has no status or release line.\nconst FactoryName = \"factory\";\n\n// The fixed text for the factory entry's reason, or null for any other value; never server text.\nfunction reasonText(project) {\n  if (!project || asText(project.name) !== FactoryName) {\n    return null;\n  }\n  if (project.reason === \"no_worktree\") {\n    return Texts.noWorktree;\n  }\n  if (project.reason === \"not_develop\") {\n    return Texts.notDevelop;\n  }\n  return null;\n}\n\n",
                 ""),
             ("    const reason = reasonText(project);\n    if (reason !== null) {\n      section.appendChild(element(\"p\", \"error\", reason));\n      return section;\n    }\n",
@@ -96,6 +109,23 @@ public sealed class WebAssetSplitTests
         ],
         ["edit.js"] =
         [
+            // RoomKit 0.5.0 (#193): refusal messages, waited_on, the GitHub codes and dropping an approved line.
+            ("\n// Backlog editing: per-project edit mode (approve, drop a [?] or [ ] line, move by drag or arrow keys, to top, edit\n// title, add, the auto stop line), the story editor, Add note, the story's Category select and Done of a [h] story.\n// Every change is one POST to /api/backlog/change through authFetch with the version the view loaded. The notices\n// are fixed texts; the only server text shown is a refusal's message string (job.py's cleaned last stderr line for a\n// GitHub backlog), capped and set through textContent. Uses element() and the views' reload functions from app.js at\n// call time.\n",
+                "\n// Backlog editing: per-project edit mode (approve, drop, move by drag or arrow keys, to top, edit title, add, the auto\n// stop line), the story editor, Add note, the story's Category select and Done of a [h] story. Every change\n// is one POST to /api/backlog/change through authFetch with the version the view loaded. Only fixed texts are shown;\n// server text never is. Uses element() and the views' reload functions from app.js at call time.\n"),
+            ("  confirmDrop: \"Drop this proposal? Its line and story file are removed in one commit.\",\n  confirmDropApproved: \"Drop this approved item? Its line and story file are removed in one commit.\",\n",
+                "  confirmDrop: \"Drop this proposal? Its line and story file are removed in one commit.\",\n"),
+            ("  stop_line: \"This backlog has more than one stop line, or one with other text. Fix backlog.md first.\",\n  waited_on: \"Another item waits for this one (after:). Change or drop that item first. Nothing was changed.\",\n  refused: \"The change was refused. Nothing was changed.\",\n  github_failed: \"The GitHub backlog could not be changed or read. Reload to see whether the change was saved.\",\n  github_backlog: \"This backlog is on GitHub and can't be changed here yet. Nothing was changed.\",\n  githubReadFailed: \"Saved on GitHub, but the backlog could not be read again. Reload it.\",\n",
+                "  stop_line: \"This backlog has more than one stop line, or one with other text. Fix backlog.md first.\",\n"),
+            ("};\n\n// Most characters of a server message shown after the fixed text.\nconst MaxChangeMessage = 300;\n\n// The fixed text for a refusal, followed by its message when data.message is a non-empty string (cut to\n// MaxChangeMessage characters).\nfunction withMessage(text, data) {\n  const message = data && typeof data.message === \"string\" ? data.message.trim().slice(0, MaxChangeMessage) : \"\";\n  return message.length > 0 ? text + \" \" + message : text;\n}\n\n// The waited_on notice that names the waiting items: fixed text plus the numbers of data.waiting that are positive\n// integers (anything else is ignored). Without one it is the fixed waited_on text.\nfunction waitedOnText(data) {\n  const waiting = data && Array.isArray(data.waiting) ? data.waiting : [];\n  const numbers = [];\n  for (const value of waiting) {\n    if (Number.isSafeInteger(value) && value > 0 && !numbers.includes(value)) {\n      numbers.push(value);\n    }\n  }\n  if (numbers.length === 0) {\n    return ChangeErrors.waited_on;\n  }\n  const names = numbers.map((number) => \"#\" + number).join(\", \");\n  return numbers.length === 1\n    ? \"Item \" + names + \" waits for this one (after:). Change or drop \" + names + \" first. Nothing was changed.\"\n    : \"Items \" + names + \" wait for this one (after:). Change or drop them first. Nothing was changed.\";\n}\n",
+                "};\n"),
+            ("      showEditNotice(ChangeErrors.push_failed, true);\n    } else if (data.warning === \"github_failed\") {\n      showEditNotice(ChangeErrors.githubReadFailed, true);\n",
+                "      showEditNotice(ChangeErrors.push_failed, true);\n"),
+            ("  const code = data && typeof data.error === \"string\" ? data.error : \"\";\n  if (code === \"waited_on\") {\n    showEditNotice(waitedOnText(data), true);\n    return false;\n  }\n  showEditNotice(withMessage(\n    Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed, data), true);\n",
+                "  const code = data && typeof data.error === \"string\" ? data.error : \"\";\n  showEditNotice(Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed,\n    true);\n"),
+            ("    row.appendChild(named(editButton(EditTexts.approve, \"edit-primary\", () => send({ action: \"approve\" }))));\n  }\n  if (mark === \"?\" || mark === \" \") {\n    const question = mark === \"?\" ? EditTexts.confirmDrop : EditTexts.confirmDropApproved;\n",
+                "    row.appendChild(named(editButton(EditTexts.approve, \"edit-primary\", () => send({ action: \"approve\" }))));\n"),
+            ("    row.appendChild(named(editButton(EditTexts.drop, \"edit-danger\", () => {\n      if (confirm(question)) {\n",
+                "    row.appendChild(named(editButton(EditTexts.drop, \"edit-danger\", () => {\n      if (confirm(EditTexts.confirmDrop)) {\n"),
             ("  no_worktree: \"The factory's develop worktree is missing. Nothing was changed.\",\n",
                 ""),
         ],
@@ -366,12 +396,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v30\";";
+        block[0] = "const CacheVersion = \"v31\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v30\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v31\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

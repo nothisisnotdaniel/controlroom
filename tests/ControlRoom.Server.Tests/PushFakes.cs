@@ -6,13 +6,18 @@ using Microsoft.Extensions.Logging;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>A clock fixed at <see cref="Now"/>; its timers never fire, so nothing runs on its own in a test. Each
-/// timer's due time and period are recorded in <see cref="Timers"/>.</summary>
+/// <summary>A clock fixed at <see cref="Now"/>; its timers never fire on their own, so nothing runs on its own in a
+/// test. Each timer's due time and period are recorded in <see cref="Timers"/>. Only <see cref="Advance"/> moves the
+/// clock forward and fires every timer that is due by then (a test that never calls it sees no timer fire).</summary>
 internal sealed class FakeTime : TimeProvider
 {
     public static readonly DateTimeOffset Start = new(2026, 3, 1, 9, 30, 0, TimeSpan.Zero);
 
     private readonly ConcurrentQueue<(TimeSpan Due, TimeSpan Period)> timers = new();
+
+    private readonly List<FakeTimer> live = [];
+
+    private readonly Lock gate = new();
 
     public IReadOnlyList<(TimeSpan Due, TimeSpan Period)> Timers => timers.ToArray();
 
@@ -32,22 +37,90 @@ internal sealed class FakeTime : TimeProvider
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         timers.Enqueue((dueTime, period));
-        return new NeverTimer();
+        FakeTimer timer = new(this, callback, state);
+        timer.Change(dueTime, period);
+        lock (gate)
+        {
+            live.Add(timer);
+        }
+
+        return timer;
     }
 
-    private sealed class NeverTimer : ITimer
+    /// <summary>Moves the clock forward by <paramref name="by"/> and fires, once each, every live timer whose due
+    /// time is at or before the new time (a periodic one is then due one period later).</summary>
+    public void Advance(TimeSpan by)
     {
+        List<FakeTimer> due;
+        lock (gate)
+        {
+            Now += by;
+            due = [.. live.Where(timer => timer.DueAt is DateTimeOffset at && at <= Now)];
+            foreach (FakeTimer timer in due)
+            {
+                timer.DueAt = timer.Period > TimeSpan.Zero && timer.Period != Timeout.InfiniteTimeSpan
+                    ? Now + timer.Period
+                    : null;
+            }
+        }
+
+        foreach (FakeTimer timer in due)
+        {
+            timer.Fire();
+        }
+    }
+
+    private void Remove(FakeTimer timer)
+    {
+        lock (gate)
+        {
+            live.Remove(timer);
+        }
+    }
+
+    private sealed class FakeTimer : ITimer
+    {
+        private readonly FakeTime owner;
+
+        private readonly TimerCallback callback;
+
+        private readonly object? state;
+
+        public FakeTimer(FakeTime owner, TimerCallback callback, object? state)
+        {
+            this.owner = owner;
+            this.callback = callback;
+            this.state = state;
+        }
+
+        public DateTimeOffset? DueAt { get; set; }
+
+        public TimeSpan Period { get; private set; }
+
+        public void Fire()
+        {
+            callback(state);
+        }
+
         public bool Change(TimeSpan dueTime, TimeSpan period)
         {
+            lock (owner.gate)
+            {
+                DueAt = dueTime == Timeout.InfiniteTimeSpan ? null : owner.Now + dueTime;
+                Period = period;
+            }
+
             return true;
         }
 
         public void Dispose()
         {
+            owner.Remove(this);
         }
 
         public ValueTask DisposeAsync()
         {
+            owner.Remove(this);
             return ValueTask.CompletedTask;
         }
     }

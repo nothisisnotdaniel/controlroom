@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlRoom.Server.Tests;
 
@@ -11,7 +12,7 @@ public sealed class WeekParityTests
     public static readonly string[] Required =
     [
         "tasks", "jobs", "refs-missing", "releases-no-repo", "list", "invalid-unknown-key", "invalid-format-float",
-        "invalid-monday", "invalid-name-mismatch", "invalid-done-with-ref", "invalid-ref-long",
+        "invalid-monday", "invalid-name-mismatch", "invalid-done-with-ref", "invalid-ref-long", "github",
     ];
 
     public static string CasesFolder => Path.Combine(AppContext.BaseDirectory, "WeekCases");
@@ -71,7 +72,8 @@ public sealed class WeekParityTests
 
         Assert.NotNull(path);
         Assert.NotNull(plan);
-        JsonObject resolved = await new WeekResolver(root.Path, developRoot).ResolvePlan(plan, path);
+        JsonObject resolved = await new WeekResolver(root.Path, developRoot, await Github(folder, root.Path))
+            .ResolvePlan(plan, path);
         AssertSame(Path.Combine(folder, "expected.json"), resolved);
     }
 
@@ -87,6 +89,34 @@ public sealed class WeekParityTests
             Assert.False(Path.Exists(Path.Combine(current.FullName, ".git")), current.FullName);
             current = current.Parent;
         }
+    }
+
+    /// <summary>The GitHub backlogs of a case (#193): none without a <c>github/</c> folder; else a host over the
+    /// case's root whose fake job.py prints <c>github/&lt;P&gt;.json</c> for <c>backlog show --project P</c>, once
+    /// every one of those projects is read.</summary>
+    private static async Task<GithubBacklogs> Github(string folder, string root)
+    {
+        string shows = Path.Combine(folder, "github");
+        if (!Directory.Exists(shows))
+        {
+            return GithubBacklogs.None;
+        }
+
+        Dictionary<string, string> outputs = Directory.GetFiles(shows, "*.json")
+            .ToDictionary(file => Path.GetFileNameWithoutExtension(file), File.ReadAllText, StringComparer.Ordinal);
+        using ServerFactory factory = new(root);
+        factory.JobPy.Respond = arguments =>
+        {
+            int at = arguments.ToList().IndexOf("--project");
+            return FakeJobPy.IsShow(arguments) && at >= 0 && at + 1 < arguments.Count
+                && outputs.TryGetValue(arguments[at + 1], out string? output)
+                ? new JobPyResult(0, output, "", false)
+                : new JobPyResult(1, "", "", false);
+        };
+        using HttpClient client = factory.CreateTokenClient();
+        GithubBacklogReader reader = factory.Services.GetRequiredService<GithubBacklogReader>();
+        await GithubFixture.WaitUntil(() => outputs.Keys.All(project => reader.State(project).IsReady));
+        return reader.Snapshot();
     }
 
     private static void AssertSame(string expectedFile, JsonNode actual)

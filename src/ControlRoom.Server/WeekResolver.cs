@@ -9,10 +9,12 @@ namespace ControlRoom.Server;
 /// #129): each task's status from the backlogs and the root's job states, each release's tag state from two
 /// read-only git calls. Each member copies the job.py function or constant named in its <c>job.py:</c> comment; keep
 /// them in step (the <c>WeekCases</c> test data shows a difference). One instance serves one request: it caches the
-/// backlogs and reads the job states once. By choice, unlike job.py: a project whose <c>factory/projects.json</c>
-/// row says <c>"backlog": "github"</c> has no backlog here, jobs only in the records clone are not read, refs and
-/// prerequisites take ASCII digits only, and a last tag outside <see cref="IsSafeTag"/> gives <c>missing</c>. A
-/// backlog that can't be read throws, as job.py fails.</summary>
+/// backlogs and reads the job states once. A project whose <c>factory/projects.json</c> row says
+/// <c>"backlog": "github"</c> takes its items from the one <see cref="GithubBacklogs"/> snapshot the request was given
+/// (RoomKit's watcher memory; no Python runs), rendered as job.py's <c>ghbacklog.lines</c> renders them; a GitHub
+/// backlog that is still loading or failed is unreadable. By choice, unlike job.py: jobs only in the records clone
+/// are not read, refs and prerequisites take ASCII digits only, and a last tag outside <see cref="IsSafeTag"/> gives
+/// <c>missing</c>. A backlog that can't be read throws, as job.py fails.</summary>
 internal sealed partial class WeekResolver
 {
     /// job.py: ACTIVE
@@ -47,6 +49,8 @@ internal sealed partial class WeekResolver
 
     private readonly Dictionary<string, List<(string Mark, string Text)>?> backlogs = new(StringComparer.Ordinal);
 
+    private readonly GithubBacklogs github;
+
     private JsonObject? projects;
 
     private bool projectsRead;
@@ -54,11 +58,21 @@ internal sealed partial class WeekResolver
     private IReadOnlyList<JsonObject>? jobs;
 
     /// <summary>A resolver for one request over the factory root; <paramref name="developDir"/> is the config
-    /// value of <c>FACTORY_DEVELOP_DIR</c> (empty or <c>null</c>: the default).</summary>
+    /// value of <c>FACTORY_DEVELOP_DIR</c> (empty or <c>null</c>: the default). Without a snapshot no GitHub backlog
+    /// is ready, so a plan that reads one fails.</summary>
     public WeekResolver(string root, string? developDir)
+        : this(root, developDir, GithubBacklogs.None)
     {
+    }
+
+    /// <summary>A resolver whose GitHub backlogs come from <paramref name="github"/>, one snapshot per request.
+    /// </summary>
+    public WeekResolver(string root, string? developDir, GithubBacklogs github)
+    {
+        ArgumentNullException.ThrowIfNull(github);
         this.root = root;
         this.developDir = DevelopDir(root, developDir);
+        this.github = github;
     }
 
     /// job.py: develop_dir — the config value, else <c>&lt;parent&gt;/&lt;root name&gt;-factory-develop</c>.
@@ -411,7 +425,8 @@ internal sealed partial class WeekResolver
     }
 
     /// job.py: local_items — the (mark, text) items of a project's backlog.md from read_dir, or <c>null</c> when
-    /// it has none (here also for a GitHub backlog); cached per project as plan_item's <c>backlogs</c>.
+    /// it has none; for a GitHub backlog (never the factory's, which keeps its file) the items of the request's
+    /// snapshot (<see cref="GithubItems"/>); cached per project as plan_item's <c>backlogs</c>.
     private List<(string Mark, string Text)>? Backlog(string project)
     {
         if (backlogs.TryGetValue(project, out List<(string Mark, string Text)>? cached))
@@ -419,14 +434,58 @@ internal sealed partial class WeekResolver
             return cached;
         }
 
-        List<(string Mark, string Text)>? listed = null;
-        if (!IsGithubBacklog(project))
+        List<(string Mark, string Text)>? listed;
+        if (project != "factory" && IsGithubBacklog(project))
+        {
+            listed = GithubItems(github.State(project));
+        }
+        else
         {
             string file = Path.Combine(ReadDir(project), "backlog.md");
             listed = LExists(file) ? Items(file) : null;
         }
 
         backlogs[project] = listed;
+        return listed;
+    }
+
+    /// job.py: items (of a GitHub snapshot) — the (mark, text) of each item as <c>ghbacklog.item_line</c> renders it:
+    /// <c>[#N](backlog/NNN-slug.md) Title (after: …) → job</c>, in row order. A backlog that is not ready (still
+    /// loading or failed) throws, as job.py fails when it can't read GitHub.
+    public static List<(string Mark, string Text)> GithubItems(GithubBacklog state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.State != GithubReadState.Ready || state.Backlog is null)
+        {
+            throw new InvalidDataException("the GitHub backlog is not read");
+        }
+
+        List<(string Mark, string Text)> listed = [];
+        foreach (BacklogEntry entry in state.Backlog.All.OrderBy(entry => entry.Line))
+        {
+            if (entry.Number is not int number)
+            {
+                continue;
+            }
+
+            StringBuilder text = new();
+            text.Append("[#").Append(number.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append("](").Append(BacklogEditor.StoryPath(number, entry.Title)).Append(") ").Append(entry.Title);
+            if (entry.After.Count > 0)
+            {
+                text.Append(" (after: ").Append(string.Join("; ", entry.After.Select(dependency =>
+                    (dependency.Project ?? string.Empty) + "#"
+                    + dependency.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)))).Append(')');
+            }
+
+            if (entry.Mark == "x" && DoneRest().Match(entry.Rest) is { Success: true } done)
+            {
+                text.Append(" → ").Append(done.Groups[1].Value);
+            }
+
+            listed.Add((entry.Mark, text.ToString()));
+        }
+
         return listed;
     }
 
@@ -674,6 +733,10 @@ internal sealed partial class WeekResolver
     /// job.py: DEP (full match; ASCII digits)
     [GeneratedRegex(@"\A(?:([A-Za-z0-9_.-]+)#|#)([0-9]+)\z", RegexOptions.CultureInvariant)]
     private static partial Regex DepPattern();
+
+    /// <summary>The job of a done GitHub item, as RoomKit keeps it in <c>Rest</c>: <c>→ &lt;job&gt;</c>.</summary>
+    [GeneratedRegex(@"\A→ (\S+)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DoneRest();
 
     /// job.py: DEVELOP_TAG
     [GeneratedRegex(@"-develop(?:\.[0-9]+)?\z", RegexOptions.CultureInvariant)]

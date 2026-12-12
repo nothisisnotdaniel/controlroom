@@ -10,6 +10,9 @@ const Texts = {
   noLines: "No backlog lines.",
   noProjects: "No projects found.",
   storyFailed: "Can't load this story.",
+  storyOnGithub: "This story is on GitHub and can't be shown here yet.",
+  githubLoading: "Loading the backlog…",
+  githubFailed: "Couldn't read this backlog from GitHub. It will try again shortly.",
   loading: "Loading…",
   back: "Back",
   waiting: "Waiting",
@@ -69,8 +72,28 @@ let readableProjects = [];
 // The factory's own backlog (#147): its section has no status or release line.
 const FactoryName = "factory";
 
-// The fixed text for the factory entry's reason, or null for any other value; never server text.
+// The fixed text for an unreadable GitHub backlog (#193: still loading or a failed read), or null; never server text
+// (the entry's error line is not shown). Never for the factory, which keeps its file backlog.
+function githubReasonText(project) {
+  if (!project || project.readable === true || asText(project.name) === FactoryName) {
+    return null;
+  }
+  if (project.reason === "loading") {
+    return Texts.githubLoading;
+  }
+  if (project.reason === "github_failed") {
+    return Texts.githubFailed;
+  }
+  return null;
+}
+
+// The fixed text for an unreadable entry's reason (a GitHub backlog's, or the factory entry's), or null for any other
+// value; never server text.
 function reasonText(project) {
+  const github = githubReasonText(project);
+  if (github !== null) {
+    return github;
+  }
   if (!project || asText(project.name) !== FactoryName) {
     return null;
   }
@@ -982,15 +1005,36 @@ function showStoryContent(nodes, extra) {
   main.replaceChildren(bar, ...nodes, footer);
 }
 
-// The story response; throws on a network error or an error status.
+// Thrown by fetchStory for a GitHub backlog's story (#193: 404 with reason github_backlog), which can't be shown yet.
+class GithubStoryError extends Error {}
+
+// The story response; throws on a network error or an error status (GithubStoryError for a GitHub story).
 async function fetchStory(target) {
   const response = await authFetch(
     "/api/story?project=" + encodeURIComponent(target.project) + "&number=" + encodeURIComponent(target.number),
     { cache: "no-store" });
   if (!response.ok) {
+    if (response.status === 404 && (await storyErrorReason(response)) === "github_backlog") {
+      throw new GithubStoryError("github_backlog");
+    }
     throw new Error("status");
   }
   return response.json();
+}
+
+// The reason of a story error body, or null when it has none or can't be read.
+async function storyErrorReason(response) {
+  try {
+    const body = await response.json();
+    return body && typeof body.reason === "string" ? body.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+// The fixed text for a story that failed to load.
+function storyErrorText(error) {
+  return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;
 }
 
 async function loadStory(target) {
@@ -1000,9 +1044,9 @@ async function loadStory(target) {
   let data;
   try {
     data = await fetchStory(target);
-  } catch {
+  } catch (error) {
     if (request === storyRequest) {
-      showStoryContent([element("p", "error", Texts.storyFailed)]);
+      showStoryContent([element("p", "error", storyErrorText(error))]);
       document.querySelector("#story .back").focus({ preventScroll: true });
     }
     return;

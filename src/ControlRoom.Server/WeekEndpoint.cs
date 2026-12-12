@@ -50,10 +50,11 @@ internal sealed record WeekResponse(IReadOnlyList<WeekEntry> Weeks, string? Week
 
 /// <summary><c>GET|HEAD /api/week</c>: the weekly plans in the plans folder and one resolved plan, worked out in
 /// process by <see cref="WeekPlans"/> and <see cref="WeekResolver"/> with job.py's rules (nothing but read-only git
-/// runs). Without a query it shows the current week (or <c>"week":null,"plan":null</c>); <c>?week=YYYYWW</c> must be
-/// well-formed (else <c>400 invalid</c> before anything is read) and listed (else <c>404 no_plan</c>). A missing plans
-/// folder, a doubled week, a plan that breaks the rules, an unreadable backlog or any other failure gives the fixed
-/// <c>502 {"error":"week_failed"}</c>; no path, exception or git output is sent or logged. Read-only,
+/// runs; a GitHub backlog comes from one <see cref="GithubBacklogReader.Snapshot"/>, never from Python). Without a
+/// query it shows the current week (or <c>"week":null,"plan":null</c>); <c>?week=YYYYWW</c> must be well-formed
+/// (else <c>400 invalid</c> before anything is read) and listed (else <c>404 no_plan</c>). A missing plans folder, a
+/// doubled week, a plan that breaks the rules, an unreadable (loading or failed GitHub) backlog or any other failure
+/// gives the fixed <c>502 {"error":"week_failed"}</c>; no path, exception or git output is sent or logged. Read-only,
 /// <c>no-store</c>. The answer is re-built from typed records, never passed through.</summary>
 internal static partial class WeekEndpoint
 {
@@ -90,7 +91,8 @@ internal static partial class WeekEndpoint
     public static void Map(WebApplication app)
     {
         app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
-            FactoryRoot root, IConfiguration config, TimeProvider time, HttpContext context) =>
+            FactoryRoot root, IConfiguration config, TimeProvider time, GithubBacklogReader github,
+            HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             if (!TryReadQuery(context.Request.Query, out string? asked))
@@ -100,7 +102,7 @@ internal static partial class WeekEndpoint
 
             try
             {
-                return await Answer(root.Path, config, time, asked);
+                return await Answer(root.Path, config, time, github, asked);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -111,7 +113,8 @@ internal static partial class WeekEndpoint
 
     /// <summary>The answer for a well-formed query: the list, then the asked or current week's resolved plan.
     /// </summary>
-    private static async Task<IResult> Answer(string root, IConfiguration config, TimeProvider time, string? asked)
+    private static async Task<IResult> Answer(
+        string root, IConfiguration config, TimeProvider time, GithubBacklogReader github, string? asked)
     {
         string folder = WeekPlans.PlansDir(root, config[WeekPlans.ConfigKey]);
         DateOnly today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
@@ -138,7 +141,8 @@ internal static partial class WeekEndpoint
             return Content(FailedBody, StatusCodes.Status502BadGateway);
         }
 
-        WeekResolver resolver = new(root, config[FactoryBacklog.ConfigKey]);
+        // One snapshot of RoomKit's GitHub backlog memory per request; it never runs job.py.
+        WeekResolver resolver = new(root, config[FactoryBacklog.ConfigKey], github.Snapshot());
         WeekPlan? plan = ReadPlan((await resolver.ResolvePlan(loaded, path)).ToJsonString());
         return plan is null
             ? Content(FailedBody, StatusCodes.Status502BadGateway)
