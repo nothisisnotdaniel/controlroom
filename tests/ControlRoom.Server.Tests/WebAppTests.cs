@@ -17,7 +17,7 @@ public sealed partial class WebAppTests
         Assert.Contains("<meta name=\"color-scheme\" content=\"light dark\">", html, StringComparison.Ordinal);
         Assert.Contains("<script src=\"/app.js\" defer></script>", html, StringComparison.Ordinal);
         Assert.Contains("<link rel=\"stylesheet\" href=\"/app.css\">", html, StringComparison.Ordinal);
-        Assert.Equal(15, ScriptTag().Matches(html).Count);
+        Assert.Equal(16, ScriptTag().Matches(html).Count);
         Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("style=", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(" on", AttributeStarts(html), StringComparison.Ordinal);
@@ -90,7 +90,10 @@ public sealed partial class WebAppTests
         string js = await Fetch("/app.js");
 
         Assert.Contains("storyFailed: \"Can't load this story.\"", js, StringComparison.Ordinal);
-        Assert.Contains("element(\"p\", \"error\", Texts.storyFailed)", js, StringComparison.Ordinal);
+        // #193: a GitHub story (404 with reason github_backlog) gets its own fixed text; any other failure this one.
+        Assert.Contains("element(\"p\", \"error\", storyErrorText(error))", js, StringComparison.Ordinal);
+        Assert.Contains("return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;", js,
+            StringComparison.Ordinal);
         Assert.Contains(
             "\"/api/story?project=\" + encodeURIComponent(target.project) + \"&number=\" + "
             + "encodeURIComponent(target.number)",
@@ -295,7 +298,7 @@ public sealed partial class WebAppTests
     {
         string js = await Fetch("/app.js");
 
-        Assert.Contains("const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"job\", \"story\"];", js, StringComparison.Ordinal);
+        Assert.Contains("const Views = [\"backlogs\", \"board\", \"capture\", \"history\", \"doctor\", \"week\", \"job\", \"story\"];", js, StringComparison.Ordinal);
         Assert.Contains("if (parseStoryHash(hash)) {", js, StringComparison.Ordinal);
         Assert.Contains("if (parseJobHash(hash) !== null) {", js, StringComparison.Ordinal);
         Assert.Contains("return hash === BoardRoute ? \"board\" : \"backlogs\";", js, StringComparison.Ordinal);
@@ -712,10 +715,23 @@ public sealed partial class WebAppTests
         Assert.Contains("push_failed: \"Committed, but the push failed.\"", js, StringComparison.Ordinal);
         Assert.Contains("invalid: \"", js, StringComparison.Ordinal);
         Assert.Contains("commit_failed: \"", js, StringComparison.Ordinal);
-        Assert.Contains("Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed",
+        Assert.Contains("Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed, data)",
             js, StringComparison.Ordinal);
         Assert.Contains("catch {", js, StringComparison.Ordinal);
-        Assert.DoesNotContain(".message", js, StringComparison.Ordinal);
+        // RoomKit 0.5.0: a refusal's message string (job.py's cleaned stderr line for a GitHub backlog) follows the fixed
+        // text, trimmed, capped and only inside withMessage; no other server message is read.
+        const string WithMessage =
+            "  const message = data && typeof data.message === \"string\" ? data.message.trim().slice(0, MaxChangeMessage) : \"\";\n";
+        Assert.Contains("const MaxChangeMessage = 300;", js, StringComparison.Ordinal);
+        Assert.Contains(WithMessage, js, StringComparison.Ordinal);
+        // AC-11: the fixed text, a space and the message, shown only as text.
+        Assert.Contains("  return message.length > 0 ? text + \" \" + message : text;\n", js, StringComparison.Ordinal);
+        Assert.Contains("  message.textContent = text;\n",
+            js[js.IndexOf("function showEditNotice(text, isError) {", StringComparison.Ordinal)..],
+            StringComparison.Ordinal);
+        string code = string.Join('\n', js.Replace(WithMessage, "", StringComparison.Ordinal).Split('\n')
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        Assert.DoesNotContain(".message", code, StringComparison.Ordinal);
         Assert.DoesNotContain("statusText", js, StringComparison.Ordinal);
         Assert.DoesNotContain("textContent = data", js, StringComparison.Ordinal);
     }

@@ -15,3 +15,5 @@ The factory can already tell from past jobs how long an item is likely to take, 
 ## Notes
 
 Added together with factory #62, which works out the estimate.
+
+Backlog grooming 2026-12-06: factory#62 is done (job 484); `job.py estimate` and the board's `estimate` field exist.

@@ -83,6 +83,11 @@ dotnet run --project src/ControlRoom.Server
 Then open http://127.0.0.1:8100. The factory root is the parent of the folder that holds `ControlRoom.slnx`.
 To use another one, add `-- --FactoryRoot <path>`.
 
+A project whose backlog is on GitHub (`"backlog": "github"` in the factory's `factory/projects.json`) is read
+through the factory's `job.py`, which calls `gh`: log `gh` in on the Mac first (`gh auth login`), or its section
+shows "Couldn't read this backlog from GitHub." The Python it uses and the rest are in
+[docs/backlog.md](docs/backlog.md).
+
 ## Get the access token
 
 Every API call needs the access token. The app asks for it once and remembers it.
@@ -193,6 +198,13 @@ tail -f ~/Library/Logs/ControlRoom/server.log
 
 `uninstall` keeps the log and the access token.
 
+## Pull requests
+
+`.github/workflows/pull-request.yml` runs the same tests, both parts on Windows and macOS, on every pull request into
+`develop` or `main` (a pull request that changes only the backlog or lessons skips them). Its result is one check
+named `PR tests`: require that check in the branch protection of `develop` and `main` so a pull request merges only
+when it is green. Pull requests build no ZIP or tarball.
+
 ## RoomKit
 
 The parts of ControlRoom that are not about this factory's job format (sign-in, the `Host` check, loopback
@@ -222,12 +234,26 @@ nuget.org. GitHub Packages needs a sign-in even to read, so set it up once on ea
      --username <your GitHub user> --password <token> --store-password-in-clear-text
    ```
 
+On a Mac, keep the token in the login Keychain instead and restore with `scripts/restore.sh`. Store it once
+(the command asks for the token):
+
+```sh
+security add-generic-password -s roomkit-nuget -a "$USER" -w
+```
+
+Then run `scripts/restore.sh` once, and again after each RoomKit bump. It reads the token from the Keychain item
+`roomkit-nuget` (account `$USER`) and sets it only for that one `dotnet restore`, so no shell or other program
+inherits it; it also works in shells that do not read your shell profile, such as the factory's agents. When macOS
+asks whether `security` may read the item, choose "Allow". Once RoomKit is in `~/.nuget/packages`, `dotnet build` and
+`dotnet test` need no token. The environment variable and the user-level source above stay as options for your own
+terminals and for Windows.
+
 Never commit the token or a `packageSourceCredentials` section. CI passes its own `GITHUB_TOKEN` (read-only for
 packages) to the steps that run `dotnet`.
 
 ControlRoom pins one exact RoomKit version. To bump the pin, change `Version` of the `RoomKit` `PackageReference` in
 both `src/ControlRoom.Server/ControlRoom.Server.csproj` and `tests/ControlRoom.Server.Tests/ControlRoom.Server.Tests.csproj`
-to the same new version, then run `dotnet test`.
+to the same new version, then run `scripts/restore.sh` (on a Mac) and `dotnet test`.
 
 ## Signing
 

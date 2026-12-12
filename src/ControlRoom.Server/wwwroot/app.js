@@ -10,6 +10,9 @@ const Texts = {
   noLines: "No backlog lines.",
   noProjects: "No projects found.",
   storyFailed: "Can't load this story.",
+  storyOnGithub: "This story is on GitHub and can't be shown here yet.",
+  githubLoading: "Loading the backlog…",
+  githubFailed: "Couldn't read this backlog from GitHub. It will try again shortly.",
   loading: "Loading…",
   back: "Back",
   waiting: "Waiting",
@@ -69,8 +72,28 @@ let readableProjects = [];
 // The factory's own backlog (#147): its section has no status or release line.
 const FactoryName = "factory";
 
-// The fixed text for the factory entry's reason, or null for any other value; never server text.
+// The fixed text for an unreadable GitHub backlog (#193: still loading or a failed read), or null; never server text
+// (the entry's error line is not shown). Never for the factory, which keeps its file backlog.
+function githubReasonText(project) {
+  if (!project || project.readable === true || asText(project.name) === FactoryName) {
+    return null;
+  }
+  if (project.reason === "loading") {
+    return Texts.githubLoading;
+  }
+  if (project.reason === "github_failed") {
+    return Texts.githubFailed;
+  }
+  return null;
+}
+
+// The fixed text for an unreadable entry's reason (a GitHub backlog's, or the factory entry's), or null for any other
+// value; never server text.
 function reasonText(project) {
+  const github = githubReasonText(project);
+  if (github !== null) {
+    return github;
+  }
   if (!project || asText(project.name) !== FactoryName) {
     return null;
   }
@@ -982,15 +1005,36 @@ function showStoryContent(nodes, extra) {
   main.replaceChildren(bar, ...nodes, footer);
 }
 
-// The story response; throws on a network error or an error status.
+// Thrown by fetchStory for a GitHub backlog's story (#193: 404 with reason github_backlog), which can't be shown yet.
+class GithubStoryError extends Error {}
+
+// The story response; throws on a network error or an error status (GithubStoryError for a GitHub story).
 async function fetchStory(target) {
   const response = await authFetch(
     "/api/story?project=" + encodeURIComponent(target.project) + "&number=" + encodeURIComponent(target.number),
     { cache: "no-store" });
   if (!response.ok) {
+    if (response.status === 404 && (await storyErrorReason(response)) === "github_backlog") {
+      throw new GithubStoryError("github_backlog");
+    }
     throw new Error("status");
   }
   return response.json();
+}
+
+// The reason of a story error body, or null when it has none or can't be read.
+async function storyErrorReason(response) {
+  try {
+    const body = await response.json();
+    return body && typeof body.reason === "string" ? body.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+// The fixed text for a story that failed to load.
+function storyErrorText(error) {
+  return error instanceof GithubStoryError ? Texts.storyOnGithub : Texts.storyFailed;
 }
 
 async function loadStory(target) {
@@ -1000,9 +1044,9 @@ async function loadStory(target) {
   let data;
   try {
     data = await fetchStory(target);
-  } catch {
+  } catch (error) {
     if (request === storyRequest) {
-      showStoryContent([element("p", "error", Texts.storyFailed)]);
+      showStoryContent([element("p", "error", storyErrorText(error))]);
       document.querySelector("#story .back").focus({ preventScroll: true });
     }
     return;
@@ -1105,16 +1149,24 @@ async function refreshStory() {
   return true;
 }
 
-const Views = ["backlogs", "board", "capture", "history", "doctor", "job", "story"];
-const ViewTitles = { backlogs: "Backlogs", board: "Jobs", capture: "Capture", history: "History", doctor: "Health" };
+const Views = ["backlogs", "board", "capture", "history", "doctor", "week", "job", "story"];
+const ViewTitles = {
+  backlogs: "Backlogs",
+  board: "Jobs",
+  capture: "Capture",
+  history: "History",
+  doctor: "Health",
+  week: "This week",
+};
 const BacklogsRoute = "#backlogs";
 // The old Inbox and Tasks tabs (#135): their items are in the backlog now, so bookmarks open the Backlogs.
 const InboxRoute = "#inbox";
 const TasksRoute = "#tasks";
 // A page without its own tab marks the tab it belongs to: a job is on the Jobs board, a story in a backlog.
 const TabForView = { job: "board", story: "backlogs" };
-// History and Health are behind the More button (#475): while one is shown, the button and its menu link are marked.
-const MoreViews = new Set(["history", "doctor"]);
+// This week, History and Health are behind the More button (#475): while one is shown, the button and its menu link
+// are marked.
+const MoreViews = new Set(["week", "history", "doctor"]);
 // Another name for Health: it opens the Health view and becomes #doctor in place.
 const HealthRoute = "#health";
 let currentView = null;
@@ -1125,6 +1177,10 @@ function viewFor(hash) {
   }
   if (parseJobHash(hash) !== null) {
     return "job";
+  }
+  // #week opens the current week, #week/<YYYYWW> that week (week.js).
+  if (parseWeekHash(hash) !== null) {
+    return "week";
   }
   // The old Search tab: the search field is now at the top of the Backlogs, so bookmarks open the Backlogs.
   if (hash === SearchRoute) {
@@ -1219,7 +1275,7 @@ function showView(name) {
       link.removeAttribute("aria-current");
     }
   }
-  // History and Health: the More button and the matching menu link carry the mark, and no other link does.
+  // This week, History and Health: the More button and the matching menu link carry the mark, and no other link does.
   const more = MoreViews.has(current);
   const button = document.getElementById("tab-more");
   if (more) {
@@ -1299,6 +1355,10 @@ function route() {
   }
   if (next === "doctor") {
     showDoctor();
+    return;
+  }
+  if (next === "week") {
+    showWeek();
     return;
   }
   if (fromOldTab) {

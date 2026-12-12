@@ -107,7 +107,7 @@ public sealed class BacklogCountsWebAppTests
 
         Assert.Contains("changed: \"Backlog changed since you loaded it. Reload and try again.\",", edit, StringComparison.Ordinal);
         Assert.Contains(
-            "showEditNotice(Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed,",
+            "showEditNotice(withMessage(\n    Object.prototype.hasOwnProperty.call(ChangeErrors, code) ? ChangeErrors[code] : ChangeErrors.failed, data), true);",
             edit, StringComparison.Ordinal);
         Assert.Contains("if (changeBusy) {\n    return false;\n  }", edit, StringComparison.Ordinal);
     }

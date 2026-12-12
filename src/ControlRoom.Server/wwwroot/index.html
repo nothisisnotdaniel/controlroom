@@ -28,6 +28,7 @@
   <script src="/doctor.js" defer></script>
   <script src="/status.js" defer></script>
   <script src="/releases.js" defer></script>
+  <script src="/week.js" defer></script>
   <script src="/live.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -59,6 +60,7 @@
     </button>
   </nav>
   <div class="tab-more-menu" id="tab-more-menu" hidden>
+    <a href="#week" data-view="week">This week</a>
     <a href="#history" data-view="history">History</a>
     <a href="#doctor" data-view="doctor">Health</a>
   </div>
@@ -85,6 +87,7 @@
   <main id="capture" hidden></main>
   <main id="history" hidden></main>
   <main id="doctor" hidden></main>
+  <main id="week" hidden></main>
   <main id="job" hidden></main>
   <main id="story" hidden></main>
   <div class="edit-notice" id="edit-notice" role="status" aria-live="polite" hidden>

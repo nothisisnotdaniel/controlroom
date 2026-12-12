@@ -24,7 +24,8 @@ internal static class ControlRoomApp
     /// <summary>The factory's job format.</summary>
     public static IJobFormat Jobs { get; } = new StateJsonJobFormat();
 
-    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job and job act.</summary>
+    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job, job act and
+    /// week.</summary>
     public static void Map(RoomRoutes routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -34,5 +35,6 @@ internal static class ControlRoomApp
         ChangesEndpoint.Map(routes.App);
         JobEndpoint.Map(routes.App);
         JobActEndpoint.Map(routes);
+        WeekEndpoint.Map(routes.App);
     }
 }

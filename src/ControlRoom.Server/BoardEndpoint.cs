@@ -8,21 +8,23 @@ internal sealed record BoardResponse(IReadOnlyList<JobSummary> Jobs, IReadOnlyLi
 
 /// <summary><c>GET /api/board</c>: every job (from <see cref="JobReader"/>, a <c>needs-human</c> job with its
 /// <c>request</c> action) and the <c>[h]</c> lines of every
-/// project's backlog. Read-only, no parameters.</summary>
+/// project's backlog (a GitHub backlog from one <see cref="GithubBacklogReader.Snapshot"/> per request, RoomKit's
+/// memory: no job.py run). Read-only, no parameters.</summary>
 internal static class BoardEndpoint
 {
     public const string Route = "/api/board";
 
     public static void Map(WebApplication app)
     {
-        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], (FactoryRoot root, HttpContext context) =>
+        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], (
+            FactoryRoot root, GithubBacklogReader github, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return Results.Json(Build(root.Path));
+            return Results.Json(Build(root.Path, github.Snapshot()));
         });
     }
 
-    public static BoardResponse Build(string factoryRoot)
+    public static BoardResponse Build(string factoryRoot, GithubBacklogs github)
     {
         List<JobSummary> jobs = [];
         foreach (JobFolder folder in JobReader.ListFolders(factoryRoot))
@@ -34,17 +36,19 @@ internal static class BoardEndpoint
             }
         }
 
-        return new BoardResponse(jobs, Tasks(factoryRoot));
+        return new BoardResponse(jobs, Tasks(factoryRoot, github));
     }
 
-    /// <summary>The <c>[h]</c> lines of every project, in project order and then file order; an unreadable
-    /// backlog adds none.</summary>
-    private static List<BoardTask> Tasks(string factoryRoot)
+    /// <summary>The <c>[h]</c> lines of every project, in project order and then file (or GitHub row) order; an
+    /// unreadable backlog, or a GitHub one that is still loading or failed, adds none.</summary>
+    private static List<BoardTask> Tasks(string factoryRoot, GithubBacklogs github)
     {
         List<BoardTask> tasks = [];
         foreach (ProjectFolder project in ProjectFinder.Find(factoryRoot))
         {
-            Backlog? backlog = BacklogReader.Read(project);
+            Backlog? backlog = github.IsGithub(project.Name)
+                ? github.Read(project)?.Backlog
+                : BacklogReader.Read(project);
             if (backlog is null)
             {
                 continue;

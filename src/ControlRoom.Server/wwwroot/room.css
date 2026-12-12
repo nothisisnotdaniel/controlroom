@@ -91,3 +91,173 @@
   outline: 2px solid var(--link);
   outline-offset: -2px;
 }
+
+/* This week (week.js): the week picker (two arrows around a native select; 16px text keeps iOS from zooming), then
+   Goals, Tasks by owner and Releases as cards. Done tasks are dimmed with the muted text colour (no opacity), which
+   keeps 4.5:1 on the card in light and dark mode. */
+.week-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.week-arrow {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--link);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.week-arrow:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.week-pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+}
+
+.week-arrow:focus-visible,
+.week-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.week-section {
+  margin: 0 0 20px;
+}
+
+.week-heading {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.week-group {
+  margin: 0 0 12px;
+}
+
+.week-group-title {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.week-list {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 4px 14px;
+}
+
+.week-goal,
+.week-task,
+.week-release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.week-goal-title,
+.week-release-project {
+  font-weight: 700;
+}
+
+.week-note {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.week-task-text {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+a.week-task-text,
+.week-wait {
+  color: var(--link);
+}
+
+.week-waits,
+.week-merges {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.week-waits {
+  flex: 1 0 100%;
+}
+
+.week-done,
+.week-done a.week-task-text {
+  color: var(--muted);
+}
+
+.week-done .week-task-text {
+  text-decoration: line-through;
+}
+
+.week-chip {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: var(--pending-bg);
+  color: var(--pending-fg);
+}
+
+.week-done .week-chip,
+.week-goal-reached,
+.week-release-released,
+.week-release-up-to-date {
+  background: var(--pass-bg);
+  color: var(--pass-fg);
+}
+
+.week-running,
+.week-release-due {
+  background: var(--badge-bg);
+  color: var(--link);
+}
+
+.week-waiting {
+  background: var(--waiting-bg);
+  color: var(--waiting-fg);
+}
+
+.week-blocked,
+.week-release-blocked {
+  background: var(--human-bg);
+  color: var(--human);
+}
+
+.week-missing,
+.week-release-missing,
+.week-goal-dropped {
+  background: var(--changes-bg);
+  color: var(--changes-fg);
+}

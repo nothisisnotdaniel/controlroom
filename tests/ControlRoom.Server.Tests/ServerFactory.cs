@@ -11,7 +11,8 @@ namespace ControlRoom.Server.Tests;
 /// <c>TokenFile</c> set to a file in the factory's own temp folder (outside the root, never the real one), deleted
 /// on dispose. Clients send <c>Host: 127.0.0.1:8100</c>. Push requests go to <see cref="Push"/> (never the
 /// network), the update check goes to <see cref="Update"/> as <see cref="CurrentVersion"/>, and the clock is
-/// <see cref="Time"/>, whose timers never fire.</summary>
+/// <see cref="Time"/>, whose timers fire only on <see cref="FakeTime.Advance"/>; job.py runs go to <see cref="JobPy"/>.
+/// </summary>
 internal sealed class ServerFactory : WebApplicationFactory<Program>
 {
     private readonly string factoryRoot;
@@ -68,12 +69,19 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
     /// <summary>Every log line the server writes.</summary>
     public LogCapture Logs { get; } = new();
 
+    /// <summary>The job.py runner every GitHub backlog read and write goes to; no real Python ever runs.</summary>
+    public FakeJobPy JobPy { get; } = new();
+
     /// <summary>The server's clock.</summary>
     public FakeTime Time { get; } = new();
 
     /// <summary>The factory's develop worktree folder (<c>FACTORY_DEVELOP_DIR</c>); set before the host starts. By
     /// default a missing folder next to the temp root, so no test ever reads the real one.</summary>
     public string? FactoryDevelopDir { get; set; }
+
+    /// <summary>The weekly plans folder (<c>FACTORY_PLANS_DIR</c>); set before the host starts. By default the temp
+    /// root's <c>plans</c>, so a variable on the machine never points a test at real plans.</summary>
+    public string? PlansDir { get; set; }
 
     /// <summary>The token file the hosted server uses.</summary>
     public string TokenFile { get; }
@@ -100,6 +108,7 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting(AccessToken.ConfigKey, TokenFile);
         builder.UseSetting(
             FactoryBacklog.ConfigKey, FactoryDevelopDir ?? factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
+        builder.UseSetting(WeekPlans.ConfigKey, PlansDir ?? Path.Combine(factoryRoot, "plans"));
         if (tailnetHost is not null)
         {
             builder.UseSetting(HostCheck.ConfigKey, tailnetHost);
@@ -117,6 +126,9 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
             services.AddSingleton(new UpdateTransport(Update));
             services.AddSingleton(new RunningVersion(CurrentVersion));
             services.AddSingleton<ILoggerProvider>(Logs);
+            // The last IJobPyRunner registration wins (RoomKit docs, "Faking job.py"); this one comes after the
+            // module's real runner and the app's RoomServices hook.
+            services.AddSingleton<IJobPyRunner>(JobPy);
         });
     }
 

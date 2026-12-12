@@ -86,7 +86,8 @@ internal sealed class RepoCopy : IDisposable
         }
     }
 
-    private static void CopyFolder(string from, string to)
+    /// <summary>Copies a folder tree (without <c>bin</c> or <c>obj</c>), keeping Unix file modes.</summary>
+    internal static void CopyFolder(string from, string to)
     {
         Directory.CreateDirectory(to);
         foreach (string file in Directory.GetFiles(from))

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>This week page regression test</title>
+<!-- Run by hand after any change to week.js (#192): open this file in a browser and wait until #result no longer
+     shows Running (PASS or FAIL: <reason>). It loads only week.js; RoomKit's element() and app.js's authFetch are
+     replaced by the small stand-ins below, and /api/week by a canned answer. -->
+<output id="result">Running</output>
+<main id="week"></main>
+<script src="../../../src/ControlRoom.Server/wwwroot/week.js"></script>
+<script>
+"use strict";
+
+function element(tag, className, text = "") {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+const weeks = [
+  { week: "202648", from: "2026-11-23", to: "2026-11-29", file: "a.md", current: false },
+  { week: "202649", from: "2026-11-30", to: "2026-12-06", file: "b.md", current: true },
+  { week: "202650", from: "2026-12-07", to: "2026-12-13", file: "c.md", current: false },
+];
+const plan = {
+  week: "202649",
+  file: "b.md",
+  goals: [{ title: "Ship the page", status: "open", note: "" }],
+  tasks: [
+    { text: "Factory done", owner: "factory", status: "done", ref: "ControlRoom#1" },
+    { text: "You done", owner: "you", status: "done" },
+    { text: "Collaborator open", owner: "collaborator", status: "open" },
+    { text: "You open", owner: "you", status: "running", ref: "ControlRoom#2", waitsFor: ["Times#3"] },
+    { text: "Factory open", owner: "factory", status: "waiting" },
+  ],
+  releases: [{ project: "ControlRoom", version: "1.2.0", lastTag: "v1.1.0", mergesSince: 3, status: "due" }],
+};
+
+// Stand-in for authFetch: the canned /api/week answer for the asked week.
+async function authFetch(url) {
+  const asked = url.includes("?week=") ? url.slice(url.indexOf("?week=") + 6) : "202649";
+  const body = { weeks: weeks, week: asked, plan: Object.assign({}, plan, { week: asked }) };
+  return { ok: true, status: 200, json: async () => body };
+}
+
+function texts(selector) {
+  return Array.from(document.querySelectorAll(selector)).map((node) => node.textContent);
+}
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+async function run() {
+  await loadWeek(null);
+  check(JSON.stringify(texts("#week-content .week-heading")) === JSON.stringify(["Goals", "Tasks", "Releases"]),
+    "sections out of order");
+  check(JSON.stringify(texts(".week-group-title")) === JSON.stringify(["You", "Collaborator", "Factory"]),
+    "groups out of order");
+  check(JSON.stringify(texts(".week-group-you .week-task-text")) === JSON.stringify(["You open", "You done"]),
+    "done task not last");
+  const factory = texts(".week-group-factory .week-task-text");
+  check(JSON.stringify(factory) === JSON.stringify(["Factory open", "Factory done"]), "done task not last in Factory");
+  check(document.querySelector(".week-merges").textContent === "3 merges since v1.1.0", "merges text");
+  check(!document.querySelector(".week-prev").disabled && !document.querySelector(".week-next").disabled,
+    "arrows disabled in the middle");
+  await loadWeek("202648");
+  check(document.querySelector(".week-prev").disabled, "previous arrow enabled on the first week");
+  check(!document.querySelector(".week-next").disabled, "next arrow disabled on the first week");
+  await loadWeek("202650");
+  check(!document.querySelector(".week-prev").disabled, "previous arrow disabled on the last week");
+  check(document.querySelector(".week-next").disabled, "next arrow enabled on the last week");
+  check(document.getElementById("week-pick").value === "202650", "picker not on the shown week");
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

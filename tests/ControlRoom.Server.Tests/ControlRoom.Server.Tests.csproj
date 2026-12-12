@@ -11,7 +11,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <!-- The same pin as ControlRoom.Server.csproj, so the tests can read the package folder ($(PkgRoomKit)). -->
-    <PackageReference Include="RoomKit" Version="0.3.0" GeneratePathProperty="true" />
+    <PackageReference Include="RoomKit" Version="0.5.0" GeneratePathProperty="true" />
   </ItemGroup>
 
   <!-- The restored RoomKit package folder, read by RoomKitPackage.Folder(). -->
@@ -22,6 +22,11 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="RoomKit" />
+  </ItemGroup>
+
+  <!-- The This week parity cases (WeekCases/README.md), read by WeekParityTests from the output folder. -->
+  <ItemGroup>
+    <None Include="WeekCases/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

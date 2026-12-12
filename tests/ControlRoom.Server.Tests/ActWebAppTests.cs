@@ -214,7 +214,7 @@ public sealed class ActWebAppTests
         string room = await Fetch("/room.js");
 
         Assert.Contains("  \"/board.js\",\n  \"/act.js\",\n", room, StringComparison.Ordinal);
-        Assert.Contains("const CacheVersion = \"v29\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v31\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/app.css\",\n  \"/room.css\",\n", room, StringComparison.Ordinal);
     }
 
@@ -306,7 +306,9 @@ public sealed class ActWebAppTests
         Assert.Contains(".act-note[aria-invalid=\"true\"] {\n  border-color: var(--error);\n}", css, StringComparison.Ordinal);
         Assert.Contains(".act-note:read-only {\n  color: var(--muted);", css, StringComparison.Ordinal);
         Assert.Contains(".act-hint.act-hint-error,\n.act-over {\n  color: var(--error);\n}", css, StringComparison.Ordinal);
-        Assert.DoesNotContain("font-size", css, StringComparison.Ordinal);
+        // The act styles keep RoomKit's sizes; only the This week styles (#192) after them set their own.
+        Assert.DoesNotContain(
+            "font-size", css[..css.IndexOf("/* This week", StringComparison.Ordinal)], StringComparison.Ordinal);
         Assert.Contains("<link rel=\"stylesheet\" href=\"/app.css\">\n  <link rel=\"stylesheet\" href=\"/room.css\">", html,
             StringComparison.Ordinal);
         Assert.Contains("\"/room.css\",", room, StringComparison.Ordinal);
@@ -383,7 +385,7 @@ public sealed class ActWebAppTests
         string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
 
         Assert.DoesNotContain("(`maxlength` 1000)", text, StringComparison.Ordinal);
-        Assert.Contains("Version=\"0.3.0\"", text, StringComparison.Ordinal);
+        Assert.Contains("Version=\"0.5.0\"", text, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"jobCounts\"", text, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"liveChecked\"", text, StringComparison.Ordinal);
         Assert.Contains("`room.css`", text, StringComparison.Ordinal);
