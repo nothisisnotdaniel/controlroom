@@ -108,5 +108,5 @@ Two RoomKit 0.5.0 behaviours that ControlRoom takes as they are (no hook can cha
 ## Tests
 
 `GithubBacklogApiTests` (stories in its nested class `Stories`), `WeekApiTests.Github` and `WeekCases/github` use
-`FakeJobPy` (it answers `backlog show --project P --stories` with each item's `story`) (registered as RoomKit's `IJobPyRunner`) and
-`FakeTime.Advance`, so no test starts Python, `gh` or the network and none waits for real time.
+`FakeJobPy`, registered as RoomKit's `IJobPyRunner`, which answers `backlog show --project P --stories` with each
+item's `story`, and `FakeTime.Advance`. So no test starts Python, `gh` or the network, and none waits for real time.
