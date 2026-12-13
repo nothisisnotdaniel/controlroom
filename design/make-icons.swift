@@ -8,9 +8,9 @@ import UniformTypeIdentifiers
 
 // The source is 2048x2048: a rounded graphite tile (edges at about x 208..1840, y 200..1844, corner at
 // about 712 px from the centre along the diagonal) with the dial hub at (1024, 1024) and the white ring's
-// outer edge 619 px from it. The crop is a square centred on the hub, 690 px each way: its corners stay
-// inside the tile's rounded corners and lighter rim, and it keeps a graphite margin of about 71 px
-// (5% of the crop) around the ring.
+// outer edge 619 px from it. The crop is a 1380 px square centred on the hub (690 px each way from it):
+// its corners stay inside the tile's rounded corners and lighter rim, and it keeps a graphite margin of
+// about 71 px (5% of the crop) around the ring.
 let sourcePath = "design/app-icon-source.png"
 let cropX = 334
 let cropY = 334
