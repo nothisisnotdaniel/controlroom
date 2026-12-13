@@ -214,7 +214,7 @@ public sealed class ActWebAppTests
         string room = await Fetch("/room.js");
 
         Assert.Contains("  \"/board.js\",\n  \"/act.js\",\n", room, StringComparison.Ordinal);
-        Assert.Contains("const CacheVersion = \"v32\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v33\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/app.css\",\n  \"/room.css\",\n", room, StringComparison.Ordinal);
     }
 

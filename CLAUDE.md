@@ -358,7 +358,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v32`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v33`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -708,6 +708,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 ## Docs
 - `docs/backlog.md`: GitHub backlogs (#193): what is read from RoomKit's watcher, when job.py runs, the failure
   states and texts, which writes go through job.py and which are refused.
+- `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
+  `design/make-icons.swift`, and the cache bump every icon change needs.
 
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
