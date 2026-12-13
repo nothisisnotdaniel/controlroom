@@ -248,7 +248,7 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v32\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v33\";", room, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

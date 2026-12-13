@@ -317,8 +317,15 @@ public sealed class WebAssetSplitTests
     public void UnchangedFiles_AreByteIdenticalToDevelop()
     {
         string[] changed = ["sw.js", "token.js", "push.js", "capture.js", "history.js", "index.html"];
+        // #206 replaced the icons with the graphite dial; IconTests checks the new ones.
+        string[] replaced = ["icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
         foreach ((string path, string hash) in DevelopHashes())
         {
+            if (replaced.Contains(path))
+            {
+                continue;
+            }
+
             if (changed.Contains(path))
             {
                 Assert.Equal(hash, Sha256(File.ReadAllBytes(Path.Combine(DevelopFolder(), path + ".develop"))));
@@ -396,12 +403,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v32\";";
+        block[0] = "const CacheVersion = \"v33\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v32\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v33\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
