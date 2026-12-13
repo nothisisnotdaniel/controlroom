@@ -292,7 +292,8 @@ public sealed class GithubBacklogWebAppTests
         Assert.Contains("const CacheVersion = \"v34\";", room, StringComparison.Ordinal);
         string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
         Assert.Contains("`CacheVersion` (`v34`)", claude, StringComparison.Ordinal);
-        Assert.DoesNotContain("`v33`", claude, StringComparison.Ordinal);
+        // The old version, built from its number so no test file holds its text (only older ledger lines do).
+        Assert.DoesNotContain("`v" + (34 - 1) + "`", claude, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)
