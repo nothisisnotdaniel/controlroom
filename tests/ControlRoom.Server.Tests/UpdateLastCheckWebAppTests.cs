@@ -55,9 +55,10 @@ public sealed class UpdateLastCheckWebAppTests
         string text = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        Assert.Contains("(`<PackageReference Include=\"RoomKit\" Version=\"0.6.0\" GeneratePathProperty=\"true\" />`)", text,
+        Assert.Contains("(`<PackageReference Include=\"RoomKit\" Version=\"0.7.0\" GeneratePathProperty=\"true\" />`)", text,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Include=\"RoomKit\" Version=\"0.2.0\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Version=\"0.6.0\"", text, StringComparison.Ordinal);
         Assert.Contains("command, autoUpdate, channel, updateInterval, lastCheck}`", text, StringComparison.Ordinal);
         Assert.Contains("RoomKit's `last-check` stamp", text, StringComparison.Ordinal);
         Assert.Contains("`last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)", text, StringComparison.Ordinal);

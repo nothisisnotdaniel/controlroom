@@ -3,8 +3,9 @@ namespace ControlRoom.Server.Tests;
 /// <summary>Checks the GitHub backlog texts (#193, #627) in the served <c>app.js</c>, <c>week.js</c>, <c>edit.js</c>
 /// and <c>room.js</c> as text (there is no JS test runtime): the fixed loading, failed and story texts, chosen only from
 /// the known reasons and never from server text, a GitHub story rendered by the file story's renderer, the unreadable
-/// section that keeps the project in the picker but shows nothing else, the This week reasons, RoomKit's
-/// refused-change text and the raised cache version. The rendered page is checked by hand.</summary>
+/// section that keeps the project in the picker but shows nothing else, the This week reasons, RoomKit 0.7.0's Add
+/// form Category select (#669), the backlog doc and the raised cache version. The rendered page is checked by hand.
+/// </summary>
 public sealed class GithubBacklogWebAppTests
 {
     [Fact]
@@ -233,14 +234,54 @@ public sealed class GithubBacklogWebAppTests
         Assert.Contains("\"number\":2", readyEntry.GetRawText(), StringComparison.Ordinal);
     }
 
+    /// <summary>#669 AC-6: RoomKit 0.7.0 no longer refuses GitHub changes, and its Add form has a Category select with
+    /// "No category" first and every category but security.</summary>
     [Fact]
-    public async Task EditJs_ARefusedGithubChangeShowsRoomKitsFixedText()
+    public async Task EditJs_HasNoGithubRefusalAndAnAddCategorySelect()
     {
         string edit = await Fetch("/edit.js");
+        string app = await Fetch("/app.js");
 
+        Assert.DoesNotContain("github_backlog:", edit, StringComparison.Ordinal);
+        Assert.DoesNotContain("can't be changed here yet", edit, StringComparison.Ordinal);
+        Assert.Contains("  noCategory: \"No category\",\n", edit, StringComparison.Ordinal);
         Assert.Contains(
-            "  github_backlog: \"This backlog is on GitHub and can't be changed here yet. Nothing was changed.\",\n",
+            "  const category = element(\"select\", \"edit-input\");\n"
+            + "  const none = element(\"option\", null, EditTexts.noCategory);\n  none.value = \"\";\n  none.selected = true;\n"
+            + "  category.appendChild(none);\n"
+            + "  for (const name of Categories.filter((name) => name !== \"security\")) {\n",
             edit, StringComparison.Ordinal);
+        Assert.Contains("    labelled(EditTexts.category, category),\n", edit, StringComparison.Ordinal);
+        Assert.Contains("    if (category.value !== \"\") {\n      change.category = category.value;\n    }\n", edit,
+            StringComparison.Ordinal);
+        Assert.Contains("const Categories = [\"feature\", \"bug\", \"security\",", app, StringComparison.Ordinal);
+    }
+
+    /// <summary>#669 AC-9: the GitHub backlog doc names RoomKit 0.7.0 and every item write, and no longer says a
+    /// GitHub backlog can't be changed.</summary>
+    [Fact]
+    public void BacklogDoc_NamesTheNewPinAndEveryWrite()
+    {
+        string doc = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "docs", "backlog.md"));
+
+        Assert.Contains("RoomKit (0.7.0 or later)", doc, StringComparison.Ordinal);
+        Assert.DoesNotContain("can't be changed here yet", doc, StringComparison.Ordinal);
+        Assert.DoesNotContain("github_backlog\"}", doc, StringComparison.Ordinal);
+        foreach (string row in new[]
+        {
+            "| `approve` | `backlog approve --project P N` |",
+            "| `done` | `backlog done --project P N` |",
+            "| `drop` | `backlog drop --project P N` |",
+            "| `title` | `backlog title --project P N -- <title>` |",
+            "| `note` | `backlog note --project P N -- <note>` |",
+            "| `category` | `category --project P N <name>` |",
+            "| `capture` | `backlog capture --project P --title=<title> --text=<text> --note=<CaptureNote>` |",
+            "| `add` | `add --project P [--top] -- <json>` |",
+            "| `story` | `backlog story --project P --expect-story=<storyVersion> N`, the markdown on stdin |",
+        })
+        {
+            Assert.Contains(row, doc, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -248,7 +289,11 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v33\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v34\";", room, StringComparison.Ordinal);
+        string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
+        Assert.Contains("`CacheVersion` (`v34`)", claude, StringComparison.Ordinal);
+        // The old version, built from its number so no test file holds its text (only older ledger lines do).
+        Assert.DoesNotContain("`v" + (34 - 1) + "`", claude, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

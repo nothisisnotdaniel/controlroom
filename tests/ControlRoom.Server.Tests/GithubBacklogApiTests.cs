@@ -186,8 +186,8 @@ public static class GithubBacklogApiTests
         }
     }
 
-    /// <summary>AC-5, AC-6: order and stop line writes run job.py with fixed arguments; every other change is refused
-    /// without running anything; the project's files and repo are never touched.</summary>
+    /// <summary>AC-5, AC-6; #669 AC-2 to AC-5: order, stop line and item writes run job.py with fixed arguments (a story
+    /// on stdin), then a re-read; refusals run nothing; the project's files and repo are never touched.</summary>
     public sealed class Writes
     {
         // Rows of Open(): #1 0, stop 1, #2 2, #3 3, #4 4.
@@ -237,41 +237,203 @@ public static class GithubBacklogApiTests
             Assert.Equal(files, State(fixture.ProjectPath));
         }
 
-        public static TheoryData<string> Refused()
+        // Rows of Items(): #1 [ ] 0, #2 [?] 1, #3 [h] 2, #4 [ ] 3 (no stop line), each with the story "Story N".
+        public static TheoryData<string, string[], string?> ItemWrites()
         {
-            return
-            [
-                "{\"action\":\"approve\",\"line\":4}",
-                "{\"action\":\"drop\",\"line\":4}",
-                "{\"action\":\"done\",\"line\":3}",
-                "{\"action\":\"add\",\"where\":\"top\",\"title\":\"T\",\"what\":\"W\",\"why\":\"Y\"}",
-                "{\"action\":\"capture\",\"text\":\"Idea\"}",
-                "{\"action\":\"title\",\"line\":0,\"title\":\"Renamed\"}",
-                "{\"action\":\"story\",\"line\":0,\"storyVersion\":\"" + new string('0', 64) + "\",\"markdown\":\"# X\\n\"}",
-                "{\"action\":\"note\",\"line\":0,\"storyVersion\":\"" + new string('0', 64) + "\",\"note\":\"N\"}",
-                "{\"action\":\"category\",\"line\":0,\"storyVersion\":\"" + new string('0', 64) + "\",\"category\":\"bug\"}",
-            ];
+            return new TheoryData<string, string[], string?>
+            {
+                { "{\"action\":\"approve\",\"line\":1}", ["backlog", "approve", "--project", "Gh", "2"], null },
+                { "{\"action\":\"done\",\"line\":2}", ["backlog", "done", "--project", "Gh", "3"], null },
+                { "{\"action\":\"drop\",\"line\":3}", ["backlog", "drop", "--project", "Gh", "4"], null },
+                { "{\"action\":\"drop\",\"line\":1}", ["backlog", "drop", "--project", "Gh", "2"], null },
+                {
+                    "{\"action\":\"title\",\"line\":0,\"title\":\"Renamed item\"}",
+                    ["backlog", "title", "--project", "Gh", "1", "--", "Renamed item"], null
+                },
+                {
+                    "{\"action\":\"note\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"note\":\"A short note\"}",
+                    ["backlog", "note", "--project", "Gh", "1", "--", "A short note"], null
+                },
+                {
+                    "{\"action\":\"category\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"category\":\"bug\"}",
+                    ["category", "--project", "Gh", "1", "bug"], null
+                },
+                {
+                    "{\"action\":\"capture\",\"text\":\"An idea for later\"}",
+                    ["backlog", "capture", "--project", "Gh", "--title=An idea for later", "--text=An idea for later",
+                        "--note=Draft from ControlRoom"], null
+                },
+                {
+                    "{\"action\":\"story\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"markdown\":\"# New story\\n\\nText\\n\"}",
+                    ["backlog", "story", "--project", "Gh", "--expect-story=" + StoryVersion(1), "1"], "# New story\n\nText\n"
+                },
+            };
+        }
+
+        /// <summary>AC-2, AC-3: each item write runs exactly one job.py write with fixed arguments (request text only
+        /// after <c>--</c> or as <c>--opt=value</c>, a story on stdin), then a re-read, and leaves the project alone.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(ItemWrites))]
+        public async Task AnItemWrite_RunsJobPyAndAnswersTheReReadVersion(string fields, string[] expected, string? input)
+        {
+            await AssertWrite(Items(new GithubFixture(Git)), fields, expected, input);
         }
 
         [Theory]
-        [MemberData(nameof(Refused))]
-        public async Task AnyOtherChange_Is409GithubBacklogAndRunsNothing(string fields)
+        [InlineData("top", "--top")]
+        [InlineData("bottom", null)]
+        public async Task AddWithACategory_RunsJobPyAddWithTheItemAsJson(string where, string? top)
         {
-            using GithubFixture fixture = new(Git);
-            using HttpClient client = await fixture.Start();
-            string files = State(fixture.ProjectPath);
+            GithubFixture fixture = Items(new GithubFixture(Git));
+            string fields = "{\"action\":\"add\",\"where\":\"" + where
+                + "\",\"title\":\"New thing\",\"what\":\"Do it\",\"why\":\"Because\",\"category\":\"ux\"}";
+            string[] expected = top is null ? ["add", "--project", "Gh", "--"] : ["add", "--project", "Gh", top, "--"];
 
+            IReadOnlyList<string> write = await AssertWrite(fixture, fields, null, null);
+
+            Assert.Equal(expected, write.Take(expected.Length));
+            using JsonDocument item = JsonDocument.Parse(Assert.Single(write.Skip(expected.Length)));
+            Assert.Equal("New thing", item.RootElement.GetProperty("title").GetString());
+            Assert.Equal("ux", item.RootElement.GetProperty("category").GetString());
+            Assert.Equal("Do it", item.RootElement.GetProperty("what").GetString());
+            Assert.Equal("Because", item.RootElement.GetProperty("why").GetString());
+        }
+
+        /// <summary>AC-4: an add without a category on a GitHub backlog is refused before job.py runs.</summary>
+        [Fact]
+        public async Task AddWithoutACategory_Is409RefusedAndRunsNothing()
+        {
+            (HttpStatusCode status, JsonElement body, GithubFixture fixture, string files) = await Refuse(
+                Items(new GithubFixture(Git)),
+                "{\"action\":\"add\",\"where\":\"top\",\"title\":\"T\",\"what\":\"W\",\"why\":\"Y\"}");
+            using (fixture)
+            {
+                Assert.Equal(HttpStatusCode.Conflict, status);
+                Assert.Equal("refused", body.GetProperty("error").GetString());
+                Assert.Single(fixture.JobPy.Calls);
+                Assert.Equal(files, State(fixture.ProjectPath));
+            }
+        }
+
+        /// <summary>AC-4: dropping an item another open item waits on is <c>waited_on</c>, naming the waiting item.
+        /// </summary>
+        [Fact]
+        public async Task DropOfAWaitedOnItem_Is409WaitedOnAndRunsNothing()
+        {
+            GithubFixture setup = Items(new GithubFixture(Git));
+            setup.Items[3] = setup.Items[3] with { After = "#1" };
+            (HttpStatusCode status, JsonElement body, GithubFixture fixture, string files) =
+                await Refuse(setup, "{\"action\":\"drop\",\"line\":0}");
+            using (fixture)
+            {
+                Assert.Equal(HttpStatusCode.Conflict, status);
+                Assert.Equal("waited_on", body.GetProperty("error").GetString());
+                Assert.Equal([4], body.GetProperty("waiting").EnumerateArray().Select(value => value.GetInt32()));
+                Assert.Single(fixture.JobPy.Calls);
+                Assert.Equal(files, State(fixture.ProjectPath));
+            }
+        }
+
+        public static TheoryData<string> StaleStoryWrites()
+        {
+            string stale = new('0', 64);
+            return
+            [
+                "{\"action\":\"story\",\"line\":0,\"storyVersion\":\"" + stale + "\",\"markdown\":\"# X\\n\"}",
+                "{\"action\":\"note\",\"line\":0,\"storyVersion\":\"" + stale + "\",\"note\":\"N\"}",
+                "{\"action\":\"category\",\"line\":0,\"storyVersion\":\"" + stale + "\",\"category\":\"bug\"}",
+            ];
+        }
+
+        /// <summary>AC-4: a story, note or category change against a stale story version runs nothing.</summary>
+        [Theory]
+        [MemberData(nameof(StaleStoryWrites))]
+        public async Task AStaleStoryVersion_Is409ChangedAndRunsNothing(string fields)
+        {
+            (HttpStatusCode status, JsonElement body, GithubFixture fixture, string files) =
+                await Refuse(Items(new GithubFixture(Git)), fields);
+            using (fixture)
+            {
+                Assert.Equal(HttpStatusCode.Conflict, status);
+                Assert.Equal("changed", body.GetProperty("error").GetString());
+                Assert.Single(fixture.JobPy.Calls);
+                Assert.Equal(files, State(fixture.ProjectPath));
+            }
+        }
+
+        /// <summary>AC-5: job.py's exit 1 is <c>refused</c> with its cleaned last stderr line; exit 6 is
+        /// <c>changed</c>. The write ran once and the project is untouched.</summary>
+        [Theory]
+        [InlineData(1, "refused")]
+        [InlineData(6, "changed")]
+        public async Task AFailedWrite_MapsJobPysExitCode(int exit, string error)
+        {
+            GithubFixture setup = Items(new GithubFixture(Git));
+            setup.WriteAnswer = new JobPyResult(exit, "", "first line\nitem #2 is not\u0007 a proposal\n", false);
+            (HttpStatusCode status, JsonElement body, GithubFixture fixture, string files) =
+                await Refuse(setup, "{\"action\":\"approve\",\"line\":1}");
+            using (fixture)
+            {
+                Assert.Equal(HttpStatusCode.Conflict, status);
+                Assert.Equal(error, body.GetProperty("error").GetString());
+                if (exit == 1)
+                {
+                    Assert.Equal("item #2 is not a proposal", body.GetProperty("message").GetString());
+                }
+
+                Assert.Equal(["backlog", "approve", "--project", "Gh", "2"],
+                    Assert.Single(fixture.JobPy.Calls, call => !FakeJobPy.IsShow(call)));
+                Assert.Equal(files, State(fixture.ProjectPath));
+            }
+        }
+
+        /// <summary>Starts the fixture, posts one change and returns the answer with the project's state before it.
+        /// The caller disposes the fixture.</summary>
+        private static async Task<(HttpStatusCode Status, JsonElement Body, GithubFixture Fixture, string Files)> Refuse(
+            GithubFixture fixture, string fields)
+        {
+            HttpClient client = await fixture.Start();
+            string files = State(fixture.ProjectPath);
             using HttpResponseMessage response = await client.PostAsync(
                 ChangeRoute, new StringContent(Body(fixture, fields), Encoding.UTF8, "application/json"));
-
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal("github_backlog", json.RootElement.GetProperty("error").GetString());
-            Assert.Single(fixture.JobPy.Calls);
-            Assert.Equal(files, State(fixture.ProjectPath));
+            client.Dispose();
+            return (response.StatusCode, json.RootElement.Clone(), fixture, files);
+        }
+
+        /// <summary>The SHA-256 of an item's story text "Story N", as RoomKit's <c>storyVersion</c>.</summary>
+        private static string StoryVersion(int number)
+        {
+            return Convert.ToHexStringLower(
+                System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("Story " + number)));
+        }
+
+        /// <summary>One item of each writable mark, each with a story, and no stop line.</summary>
+        private static GithubFixture Items(GithubFixture fixture)
+        {
+            fixture.Stop = null;
+            fixture.Items =
+            [
+                new(1, " ", "One", Story: "Story 1"),
+                new(2, "?", "Two", Story: "Story 2"),
+                new(3, "h", "Three", Story: "Story 3"),
+                new(4, " ", "Four", Story: "Story 4"),
+            ];
+            return fixture;
         }
 
         private static async Task AssertWrite(GithubFixture fixture, string fields, string expected)
+        {
+            IReadOnlyList<string> write = await AssertWrite(fixture, fields, null, null);
+            Assert.Equal(expected, Joined(write));
+        }
+
+        /// <summary>Posts one write and checks the answer: <c>200</c> with the re-read's version, the runs show, write,
+        /// show, the write's input and the project's files and git state unchanged. Returns the write's arguments
+        /// (checked against <paramref name="expected"/> when given).</summary>
+        private static async Task<IReadOnlyList<string>> AssertWrite(GithubFixture fixture, string fields,
+            string[]? expected, string? input)
         {
             using (fixture)
             {
@@ -299,8 +461,19 @@ public static class GithubBacklogApiTests
                 Assert.NotEqual(version, answered);
                 Assert.Equal(fixture.Reader.State(GithubFixture.Project).Version, answered);
                 IReadOnlyList<IReadOnlyList<string>> calls = fixture.JobPy.Calls;
-                Assert.Equal(expected, Joined(Assert.Single(calls, call => !FakeJobPy.IsShow(call))));
+                IReadOnlyList<string> write = Assert.Single(calls, call => !FakeJobPy.IsShow(call));
+                int at = calls.ToList().FindIndex(call => !FakeJobPy.IsShow(call));
+                if (expected is not null)
+                {
+                    Assert.Equal(expected, write);
+                }
+
+                Assert.Equal([true, false, true], calls.Select(FakeJobPy.IsShow));
+                Assert.Equal(input, fixture.JobPy.Inputs[at]);
+                Assert.DoesNotContain("github_backlog", text, StringComparison.Ordinal);
+
                 Assert.Equal(files, State(fixture.ProjectPath));
+                return write;
             }
         }
 
@@ -593,6 +766,35 @@ public static class GithubBacklogApiTests
             Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
             Assert.Equal("github_failed", body.GetProperty("reason").GetString());
             Assert.DoesNotContain("Planted", text, StringComparison.Ordinal);
+        }
+
+        /// <summary>#669 AC-8: search matches a word found only in a GitHub item's story and links it; an item without
+        /// a story is found by its title and not linked.</summary>
+        [Fact]
+        public async Task Search_MatchesAndLinksAGithubStory()
+        {
+            using GithubFixture fixture = Fixture();
+            using HttpClient client = await Ready(fixture);
+
+            JsonElement found = await SearchOne(client, "Heading");
+            Assert.Equal(4, found.GetProperty("number").GetInt32());
+            Assert.Equal("story", found.GetProperty("match").GetString());
+            Assert.True(found.GetProperty("story").GetBoolean());
+
+            JsonElement plain = await SearchOne(client, "No story");
+            Assert.Equal(6, plain.GetProperty("number").GetInt32());
+            Assert.Equal("title", plain.GetProperty("match").GetString());
+            Assert.False(plain.GetProperty("story").GetBoolean());
+            Assert.Equal(GithubFixture.ShowArguments(GithubFixture.Project), Assert.Single(fixture.JobPy.Calls));
+        }
+
+        /// <summary>The one <c>/api/search</c> result of the GitHub project for <paramref name="query"/>.</summary>
+        private static async Task<JsonElement> SearchOne(HttpClient client, string query)
+        {
+            string text = await client.GetStringAsync("/api/search?project=" + GithubFixture.Project + "&q="
+                + Uri.EscapeDataString(query));
+            using JsonDocument json = JsonDocument.Parse(text);
+            return Assert.Single(json.RootElement.GetProperty("items").EnumerateArray()).Clone();
         }
 
         [Fact]

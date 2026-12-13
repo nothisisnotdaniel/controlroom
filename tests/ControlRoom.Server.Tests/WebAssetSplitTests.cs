@@ -110,11 +110,12 @@ public sealed class WebAssetSplitTests
         ["edit.js"] =
         [
             // RoomKit 0.5.0 (#193): refusal messages, waited_on, the GitHub codes and dropping an approved line.
-            ("\n// Backlog editing: per-project edit mode (approve, drop a [?] or [ ] line, move by drag or arrow keys, to top, edit\n// title, add, the auto stop line), the story editor, Add note, the story's Category select and Done of a [h] story.\n// Every change is one POST to /api/backlog/change through authFetch with the version the view loaded. The notices\n// are fixed texts; the only server text shown is a refusal's message string (job.py's cleaned last stderr line for a\n// GitHub backlog), capped and set through textContent. Uses element() and the views' reload functions from app.js at\n// call time.\n",
+            // RoomKit 0.7.0 (#669): an optional category on add, and no github_backlog refusal.
+            ("\n// Backlog editing: per-project edit mode (approve, drop a [?] or [ ] line, move by drag or arrow keys, to top, edit\n// title, add with an optional category, the auto stop line), the story editor, Add note, the story's Category select\n// and Done of a [h] story. Every change is one POST to /api/backlog/change through authFetch with the version the view\n// loaded. The notices are fixed texts; the only server text shown is a refusal's message string (job.py's cleaned last\n// stderr line for a GitHub backlog), capped and set through textContent. Uses element() and the views' reload functions\n// from app.js at call time.\n",
                 "\n// Backlog editing: per-project edit mode (approve, drop, move by drag or arrow keys, to top, edit title, add, the auto\n// stop line), the story editor, Add note, the story's Category select and Done of a [h] story. Every change\n// is one POST to /api/backlog/change through authFetch with the version the view loaded. Only fixed texts are shown;\n// server text never is. Uses element() and the views' reload functions from app.js at call time.\n"),
             ("  confirmDrop: \"Drop this proposal? Its line and story file are removed in one commit.\",\n  confirmDropApproved: \"Drop this approved item? Its line and story file are removed in one commit.\",\n",
                 "  confirmDrop: \"Drop this proposal? Its line and story file are removed in one commit.\",\n"),
-            ("  stop_line: \"This backlog has more than one stop line, or one with other text. Fix backlog.md first.\",\n  waited_on: \"Another item waits for this one (after:). Change or drop that item first. Nothing was changed.\",\n  refused: \"The change was refused. Nothing was changed.\",\n  github_failed: \"The GitHub backlog could not be changed or read. Reload to see whether the change was saved.\",\n  github_backlog: \"This backlog is on GitHub and can't be changed here yet. Nothing was changed.\",\n  githubReadFailed: \"Saved on GitHub, but the backlog could not be read again. Reload it.\",\n",
+            ("  stop_line: \"This backlog has more than one stop line, or one with other text. Fix backlog.md first.\",\n  waited_on: \"Another item waits for this one (after:). Change or drop that item first. Nothing was changed.\",\n  refused: \"The change was refused. Nothing was changed.\",\n  github_failed: \"The GitHub backlog could not be changed or read. Reload to see whether the change was saved.\",\n  githubReadFailed: \"Saved on GitHub, but the backlog could not be read again. Reload it.\",\n",
                 "  stop_line: \"This backlog has more than one stop line, or one with other text. Fix backlog.md first.\",\n"),
             ("};\n\n// Most characters of a server message shown after the fixed text.\nconst MaxChangeMessage = 300;\n\n// The fixed text for a refusal, followed by its message when data.message is a non-empty string (cut to\n// MaxChangeMessage characters).\nfunction withMessage(text, data) {\n  const message = data && typeof data.message === \"string\" ? data.message.trim().slice(0, MaxChangeMessage) : \"\";\n  return message.length > 0 ? text + \" \" + message : text;\n}\n\n// The waited_on notice that names the waiting items: fixed text plus the numbers of data.waiting that are positive\n// integers (anything else is ignored). Without one it is the fixed waited_on text.\nfunction waitedOnText(data) {\n  const waiting = data && Array.isArray(data.waiting) ? data.waiting : [];\n  const numbers = [];\n  for (const value of waiting) {\n    if (Number.isSafeInteger(value) && value > 0 && !numbers.includes(value)) {\n      numbers.push(value);\n    }\n  }\n  if (numbers.length === 0) {\n    return ChangeErrors.waited_on;\n  }\n  const names = numbers.map((number) => \"#\" + number).join(\", \");\n  return numbers.length === 1\n    ? \"Item \" + names + \" waits for this one (after:). Change or drop \" + names + \" first. Nothing was changed.\"\n    : \"Items \" + names + \" wait for this one (after:). Change or drop them first. Nothing was changed.\";\n}\n",
                 "};\n"),
@@ -128,6 +129,12 @@ public sealed class WebAssetSplitTests
                 "    row.appendChild(named(editButton(EditTexts.drop, \"edit-danger\", () => {\n      if (confirm(EditTexts.confirmDrop)) {\n"),
             ("  no_worktree: \"The factory's develop worktree is missing. Nothing was changed.\",\n",
                 ""),
+            ("  // Every category but security, which a new item never starts with; \"No category\" first and chosen.\n  const category = element(\"select\", \"edit-input\");\n  const none = element(\"option\", null, EditTexts.noCategory);\n  none.value = \"\";\n  none.selected = true;\n  category.appendChild(none);\n  for (const name of Categories.filter((name) => name !== \"security\")) {\n    const option = element(\"option\", null, name);\n    option.value = name;\n    category.appendChild(option);\n  }\n  const add = ",
+                "  const add = "),
+            ("    labelled(EditTexts.whyLabel, why),\n    labelled(EditTexts.category, category),\n",
+                "    labelled(EditTexts.whyLabel, why),\n"),
+            ("    const change = {\n      project: projectName,\n      version: version,\n      action: \"add\",\n      where: where.value,\n      title: title.value,\n      what: what.value,\n      why: why.value,\n    };\n    if (category.value !== \"\") {\n      change.category = category.value;\n    }\n    changeAndReload(change);\n",
+                "    changeAndReload({\n      project: projectName,\n      version: version,\n      action: \"add\",\n      where: where.value,\n      title: title.value,\n      what: what.value,\n      why: why.value,\n    });\n"),
         ],
         ["board.js"] =
         [
@@ -403,12 +410,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v33\";";
+        block[0] = "const CacheVersion = \"v34\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v33\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v34\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

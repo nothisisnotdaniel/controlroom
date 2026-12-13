@@ -2,7 +2,7 @@
 
 A project whose row in the factory's `factory/projects.json` says `"backlog": "github"` (exactly; never the
 `factory` row) keeps its backlog in a GitHub Project, not in its `backlog.md`. ControlRoom reads and changes it only
-through RoomKit (0.6.0 or later), which runs the factory's `job.py`. A missing, unreadable or invalid
+through RoomKit (0.7.0 or later), which runs the factory's `job.py`. A missing, unreadable or invalid
 `projects.json` counts every project as a file backlog. File projects and the factory's own backlog work as before
 and never run job.py.
 
@@ -55,9 +55,10 @@ and never run job.py.
   | `503` with `reason: "github_failed"` | Couldn't read this backlog from GitHub. It will try again shortly. |
   | anything else | Can't load this story. |
 
-  The story page of a GitHub item still shows the edit buttons; a change other than order and the stop line is
-  refused with `409 github_backlog` and RoomKit's fixed text (see Writes). Search does not link GitHub items
-  (RoomKit's `/api/search` sends `story:false` for them).
+  The story page of a GitHub item shows the edit buttons, and its story edits (Edit story, Add note, Category,
+  Approve, Drop, Done) apply through job.py (see Writes). Search matches and links GitHub items with a story: a word
+  found only in the story text gives `match: "story"`, and such an item has `story: true`; an item without a story
+  text keeps `story: false` and is found only by its number, title or rest.
 
 ## Failure states and texts
 
@@ -86,15 +87,30 @@ are never touched:
 | `stop_add` | `backlog stop --project P --after N` |
 | `stop_move` | `backlog stop --project P --before N` or `--after N` |
 | `stop_remove` | `unstop --project P` |
+| `approve` | `backlog approve --project P N` |
+| `done` | `backlog done --project P N` |
+| `drop` | `backlog drop --project P N` |
+| `title` | `backlog title --project P N -- <title>` |
+| `note` | `backlog note --project P N -- <note>` |
+| `category` | `category --project P N <name>` |
+| `capture` | `backlog capture --project P --title=<title> --text=<text> --note=<CaptureNote>` |
+| `add` | `add --project P [--top] -- <json>` |
+| `story` | `backlog story --project P --expect-story=<storyVersion> N`, the markdown on stdin |
+
+N is the item number at the request's `line`, taken from the watcher's backlog. Request text goes only after `--` or
+as `--opt=value`, and the story text only on job.py's stdin. `approve` needs a `[?]` item, `done` a `[h]` item and
+`drop` a `[ ]` or `[?]` item; a `drop` that another open item waits for is `409 waited_on` with `waiting`. `story`,
+`note` and `category` need an open item with a story text and the `storyVersion` the page loaded (else `409 changed`).
+On GitHub `add` needs a category: the Add form's Category select (RoomKit's `edit-input` class, `No category` first,
+every category but `security`) sends it, and an add without one is `409 refused` with RoomKit's message to choose a
+category; file backlogs still allow "No category". The add JSON (`GithubChange.AddJson`) holds `title`, `category`,
+`what`, `why` and `story` when given. `capture` takes its title from the text as on a file backlog, and the note is
+the app's `CaptureNote` ("Draft from ControlRoom").
 
 After a write that worked, RoomKit reads the backlog again at once and answers `200` with that read's `version`.
 job.py's exit 1 is `409 refused`, 6 or 11 `409 changed`, anything else or a timeout `502 github_failed`; RoomKit's
 `edit.js` shows its fixed text, followed by job.py's cleaned last stderr line. The live job.py has `backlog stop`
 only after the factory release that adds it.
-
-Refused, with `409 {"error":"github_backlog"}`, no job.py run and no file written: `approve`, `drop`, `done`, `add`,
-`capture`, `title`, `story`, `note` and `category`. The web app shows RoomKit's fixed text "This backlog is on
-GitHub and can't be changed here yet. Nothing was changed."
 
 ## File backlogs since RoomKit 0.5.0
 
@@ -109,4 +125,6 @@ Two RoomKit 0.5.0 behaviours that ControlRoom takes as they are (no hook can cha
 
 `GithubBacklogApiTests` (stories in its nested class `Stories`), `WeekApiTests.Github` and `WeekCases/github` use
 `FakeJobPy`, registered as RoomKit's `IJobPyRunner`, which answers `backlog show --project P --stories` with each
-item's `story`, and `FakeTime.Advance`. So no test starts Python, `gh` or the network, and none waits for real time.
+item's `story`, and `FakeTime.Advance`. `FakeJobPy` also implements the input overload `Run(arguments, input,
+cancellation)` that RoomKit calls for `backlog story`, and records each run's input in `Inputs` (`null` for a run
+without one), so `GithubBacklogApiTests.Writes` checks the story that goes to stdin. So no test starts Python, `gh` or the network, and none waits for real time.
