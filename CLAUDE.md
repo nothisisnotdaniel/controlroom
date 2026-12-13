@@ -33,8 +33,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - **Safety rules:**
   - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
     (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
-    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P> --stories` from RoomKit's watcher (once at start, then every 30 s) and the order and stop line writes of
-    `/api/backlog/change`. Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
+    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
+    `/api/backlog/change` (order, stop line, approve, done, drop, add, capture, title, story, note and category, with the
+    story text on job.py's stdin). Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
     request), never run job.py and never read such a project's `backlog.md`; file projects and the factory never
     run it. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
     that environment are trusted operator input.
@@ -215,7 +216,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.6.0" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.7.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
   the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
@@ -358,7 +359,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v33`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v34`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to

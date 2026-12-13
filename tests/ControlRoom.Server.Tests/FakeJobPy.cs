@@ -4,14 +4,15 @@ namespace ControlRoom.Server.Tests;
 
 /// <summary>RoomKit's job.py runner seam (<see cref="IJobPyRunner"/>) for tests: records every argument list and
 /// answers from <see cref="Respond"/> (by default exit 1 with no output). It starts no process, so no test runs real
-/// Python, <c>gh</c> or the network. <see cref="Hold"/> makes every run wait until <see cref="Release"/>, so a test
+/// Python, <c>gh</c> or the network. A run with standard input (<c>backlog story</c>) records its input too; a run without
+/// one records <c>null</c>. <see cref="Hold"/> makes every run wait until <see cref="Release"/>, so a test
 /// can see the state before the first read finished.</summary>
 internal sealed class FakeJobPy : IJobPyRunner
 {
     /// <summary>The longest a test waits for job.py runs to be counted; a named bound, never a delay.</summary>
     public static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentQueue<IReadOnlyList<string>> calls = new();
+    private readonly ConcurrentQueue<(IReadOnlyList<string> Arguments, string? Input)> calls = new();
 
     private readonly Lock gate = new();
 
@@ -25,7 +26,11 @@ internal sealed class FakeJobPy : IJobPyRunner
     public Func<IReadOnlyList<string>, JobPyResult> Respond { get; set; } = _ => new JobPyResult(1, "", "", false);
 
     /// <summary>Every argument list run so far, in order.</summary>
-    public IReadOnlyList<IReadOnlyList<string>> Calls => calls.ToArray();
+    public IReadOnlyList<IReadOnlyList<string>> Calls => [.. calls.Select(call => call.Arguments)];
+
+    /// <summary>Each run's standard input, in the order of <see cref="Calls"/>: <c>null</c> for a run without one.
+    /// </summary>
+    public IReadOnlyList<string?> Inputs => [.. calls.Select(call => call.Input)];
 
     /// <summary>The <c>backlog show</c> runs so far.</summary>
     public int ShowCount => Calls.Count(IsShow);
@@ -76,7 +81,18 @@ internal sealed class FakeJobPy : IJobPyRunner
         await seen.Task.WaitAsync(WaitLimit);
     }
 
-    public async Task<JobPyResult> Run(IReadOnlyList<string> arguments, CancellationToken cancellation)
+    public Task<JobPyResult> Run(IReadOnlyList<string> arguments, CancellationToken cancellation)
+    {
+        return Record(arguments, null, cancellation);
+    }
+
+    public Task<JobPyResult> Run(IReadOnlyList<string> arguments, string input, CancellationToken cancellation)
+    {
+        return Record(arguments, input, cancellation);
+    }
+
+    private async Task<JobPyResult> Record(IReadOnlyList<string> arguments, string? input,
+        CancellationToken cancellation)
     {
         Task? wait;
         lock (gate)
@@ -89,7 +105,7 @@ internal sealed class FakeJobPy : IJobPyRunner
             await wait.WaitAsync(cancellation);
         }
 
-        calls.Enqueue([.. arguments]);
+        calls.Enqueue(([.. arguments], input));
         JobPyResult result = Respond(arguments);
         List<TaskCompletionSource> done = [];
         lock (gate)
