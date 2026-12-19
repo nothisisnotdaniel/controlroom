@@ -73,9 +73,9 @@ let readableProjects = [];
 const FactoryName = "factory";
 
 // The fixed text for an unreadable GitHub backlog (#193: still loading or a failed read), or null; never server text
-// (the entry's error line is not shown). Never for the factory, which keeps its file backlog.
+// (the entry's error line is not shown). The factory's too, when its row says github (RoomKit 0.7.1, #211).
 function githubReasonText(project) {
-  if (!project || project.readable === true || asText(project.name) === FactoryName) {
+  if (!project || project.readable === true) {
     return null;
   }
   if (project.reason === "loading") {

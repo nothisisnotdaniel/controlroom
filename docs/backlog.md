@@ -1,10 +1,26 @@
 # GitHub backlogs (#193)
 
-A project whose row in the factory's `factory/projects.json` says `"backlog": "github"` (exactly; never the
-`factory` row) keeps its backlog in a GitHub Project, not in its `backlog.md`. ControlRoom reads and changes it only
-through RoomKit (0.7.0 or later), which runs the factory's `job.py`. A missing, unreadable or invalid
-`projects.json` counts every project as a file backlog. File projects and the factory's own backlog work as before
-and never run job.py.
+A project whose row in the factory's `factory/projects.json` says `"backlog": "github"` (exactly) keeps its backlog
+in a GitHub Project, not in its `backlog.md`. ControlRoom reads and changes it only through RoomKit (0.7.0 or later),
+which runs the factory's `job.py`. A missing, unreadable or invalid `projects.json` counts every project as a file
+backlog. File projects work as before and never run job.py.
+
+## The factory's own backlog (#211)
+
+The `factory` row counts too, with RoomKit 0.7.1 or later (RoomKit#35): when it says `"backlog": "github"`, RoomKit's
+watcher also runs `backlog show --project factory --stories`, and the factory's backlog is read from that memory
+like a GitHub project's, as job.py's `local_items` does (`github_row("factory")`). Its develop worktree, the root's
+`factory/backlog.md` and the `backlog` branch are then neither read nor written.
+
+- **Backlogs:** the `factory` entry (still the last one) shows the GitHub items. While its read is loading or
+  failed it shows the fixed `Loading the backlog…` or `Couldn't read this backlog from GitHub…` text of the table
+  under Failure states and stays in the picker, like any GitHub project (`githubReasonText` in `app.js`). Its own
+  `noWorktree`/`notDevelop` texts still apply to a factory without the row.
+- **This week:** a `factory#<n>` ref takes the GitHub item's title and mark; a number only in the frozen
+  `factory/backlog.md` is `missing`. A loading or failed factory read gives the same `502` reasons as a project's.
+
+Without that row the factory keeps its file backlog: the week view and the Backlogs page read `factory/backlog.md`
+from the develop worktree (else the root) exactly as before, and job.py is never run for the factory.
 
 ## Reading
 
@@ -122,6 +138,10 @@ Two RoomKit 0.5.0 behaviours that ControlRoom takes as they are (no hook can cha
   characters, set as text), for file backlogs too.
 
 ## Tests
+
+`WeekApiTests.Github` also covers the factory's own row (#211): a `factory#<n>` ref from GitHub, a number only in
+the file `missing`, the develop file never read, the loading and failed reasons, and a root without the row (no
+`factory` key, or a row that is not github) that reads the file and runs no job.py for the factory.
 
 `GithubBacklogApiTests` (stories in its nested class `Stories`), `WeekApiTests.Github` and `WeekCases/github` use
 `FakeJobPy`, registered as RoomKit's `IJobPyRunner`, which answers `backlog show --project P --stories` with each

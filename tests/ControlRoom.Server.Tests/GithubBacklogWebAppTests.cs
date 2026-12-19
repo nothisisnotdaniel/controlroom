@@ -21,15 +21,18 @@ public sealed class GithubBacklogWebAppTests
         Assert.DoesNotContain("storyOnGithub", app, StringComparison.Ordinal);
     }
 
+    /// <summary>#211 AC-6: the GitHub text for the two reasons for every project, the factory's too (RoomKit 0.7.1
+    /// reads a factory with a github row from GitHub), so its loading or failed entry stays in the picker.</summary>
     [Fact]
-    public async Task AppJs_GithubReasonTextOnlyForTheTwoReasonsAndNeverTheFactory()
+    public async Task AppJs_GithubReasonTextOnlyForTheTwoReasonsAndTheFactoryToo()
     {
         string app = await Fetch("/app.js");
         string github = Between(app, "function githubReasonText(project) {", "\n}\n");
 
-        Assert.Contains(
-            "if (!project || project.readable === true || asText(project.name) === FactoryName) {\n    return null;\n  }",
+        Assert.StartsWith(
+            "function githubReasonText(project) {\n  if (!project || project.readable === true) {\n    return null;\n  }\n",
             github, StringComparison.Ordinal);
+        Assert.DoesNotContain("FactoryName", github, StringComparison.Ordinal);
         Assert.Contains("if (project.reason === \"loading\") {\n    return Texts.githubLoading;\n  }", github,
             StringComparison.Ordinal);
         Assert.Contains("if (project.reason === \"github_failed\") {\n    return Texts.githubFailed;\n  }", github,
@@ -47,6 +50,12 @@ public sealed class GithubBacklogWebAppTests
         Assert.StartsWith(
             "function reasonText(project) {\n  const github = githubReasonText(project);\n  if (github !== null) {\n"
             + "    return github;\n  }\n",
+            reason, StringComparison.Ordinal);
+        // #211 AC-6: the factory's own worktree texts stay after the GitHub ones.
+        Assert.Contains(
+            "if (!project || asText(project.name) !== FactoryName) {\n    return null;\n  }\n"
+            + "  if (project.reason === \"no_worktree\") {\n    return Texts.noWorktree;\n  }\n"
+            + "  if (project.reason === \"not_develop\") {\n    return Texts.notDevelop;\n  }\n  return null;",
             reason, StringComparison.Ordinal);
     }
 
@@ -258,13 +267,17 @@ public sealed class GithubBacklogWebAppTests
     }
 
     /// <summary>#669 AC-9: the GitHub backlog doc names RoomKit 0.7.0 and every item write, and no longer says a
-    /// GitHub backlog can't be changed.</summary>
+    /// GitHub backlog can't be changed; #211 AC-7: the factory row counts with RoomKit 0.7.1 or later, and a root
+    /// without it keeps the factory's file backlog.</summary>
     [Fact]
     public void BacklogDoc_NamesTheNewPinAndEveryWrite()
     {
         string doc = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "docs", "backlog.md"));
 
         Assert.Contains("RoomKit (0.7.0 or later)", doc, StringComparison.Ordinal);
+        Assert.Contains("The `factory` row counts too, with RoomKit 0.7.1 or later", doc, StringComparison.Ordinal);
+        Assert.Contains("Without that row the factory keeps its file backlog", doc, StringComparison.Ordinal);
+        Assert.DoesNotContain("never the\n`factory` row", doc, StringComparison.Ordinal);
         Assert.DoesNotContain("can't be changed here yet", doc, StringComparison.Ordinal);
         Assert.DoesNotContain("github_backlog\"}", doc, StringComparison.Ordinal);
         foreach (string row in new[]
@@ -289,11 +302,11 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v34\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v35\";", room, StringComparison.Ordinal);
         string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
-        Assert.Contains("`CacheVersion` (`v34`)", claude, StringComparison.Ordinal);
+        Assert.Contains("`CacheVersion` (`v35`)", claude, StringComparison.Ordinal);
         // The old version, built from its number so no test file holds its text (only older ledger lines do).
-        Assert.DoesNotContain("`v" + (34 - 1) + "`", claude, StringComparison.Ordinal);
+        Assert.DoesNotContain("`v" + (35 - 1) + "`", claude, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

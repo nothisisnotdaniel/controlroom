@@ -55,7 +55,7 @@ public sealed class UpdateLastCheckWebAppTests
         string text = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        Assert.Contains("(`<PackageReference Include=\"RoomKit\" Version=\"0.7.0\" GeneratePathProperty=\"true\" />`)", text,
+        Assert.Contains("(`<PackageReference Include=\"RoomKit\" Version=\"0.7.1\" GeneratePathProperty=\"true\" />`)", text,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Include=\"RoomKit\" Version=\"0.2.0\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Version=\"0.6.0\"", text, StringComparison.Ordinal);

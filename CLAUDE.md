@@ -36,8 +36,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
     `/api/backlog/change` (order, stop line, approve, done, drop, add, capture, title, story, note and category, with the
     story text on job.py's stdin). Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
-    request), never run job.py and never read such a project's `backlog.md`; file projects and the factory never
-    run it. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
+    request), never run job.py and never read such a project's `backlog.md`; file projects never run it. Since
+    RoomKit 0.7.1 the `factory` row counts too (#211): with `"backlog": "github"` the factory is read the same way
+    (`--project factory`); without it the factory keeps its file backlog and never runs job.py. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
     that environment are trusted operator input.
   - The server never runs a shell command, `claude` or any program built from request input. Git is called
     with a fixed argument list (`ProcessStartInfo.ArgumentList`), never through a shell. Besides the project repos,
@@ -75,7 +76,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     tag), the tag used only after it matches `^v[0-9A-Za-z._+-]{0,100}$`; no fetch, `gh` or network. The week in the
     query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
     unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
-    logged. A project with a `"backlog": "github"` row is read from RoomKit's watcher memory (one
+    logged. A project with a `"backlog": "github"` row (the factory too, by its `factory` row, #211; without it the
+    factory's file above is read) is read from RoomKit's watcher memory (one
     `GithubBacklogReader.Snapshot()` per request, never job.py); when it is loading or failed and nothing else fails, the answer is
     `502 {"error":"week_failed","reason":"loading"}` or `…"reason":"github_failed"}` (failed wins; see `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
     last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
@@ -216,7 +218,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.7.0" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.7.1" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
   the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
@@ -359,7 +361,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v34`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v35`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -485,7 +487,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `span.tab-label`, the last item `button.tab-more#tab-more` (`aria-expanded`, `aria-controls="tab-more-menu"`, a three-dot icon, label `More`), and directly after `</nav>` the `div.tab-more-menu#tab-more-menu` (starts `hidden`, plain links `#history` History and `#doctor` Health, no `role="menu"`); the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
     every width, one row of four, the tasks badge on the icon's left and the approval badge on its right, each its own `--count-tasks-*`/`--count-approval-*` colour pair in light and dark; on Jobs the running badge (teal, `--count-running-*`) on the left and the blocked badge (red, `--count-blocked-*`) on the right, the four backgrounds distinct, each pair at least 4.5:1, `--tab-bar-height` plus the home indicator inset reserved as body bottom padding,
     the edit notice above it), `token.js` (stored token under
-    `controlroom-token`, `authFetch` for every `/api/` call, the token view, which hides the header and the tab bar), `app.js` (the `factory` section (#147): `reasonText` gives the fixed `noWorktree`/`notDevelop` text, the picker lists it then too, no status or release line; routing (`showView` first closes the More menu (`closeMoreMenu`), shows the tab bar on every view but the token view and sets `aria-current` on one tab, `job` on Jobs and `story` on Backlogs, and for `MoreViews` (`history`, `doctor`) on `#tab-more` and the matching menu link instead; `setUpMoreMenu` (once at load): the button toggles the menu (`aria-expanded`), a menu link, a `pointerdown` outside the button and menu, and Escape (focus back on the button) close it; `#health` routes to Health, replaced by `#doctor` with `history.replaceState`; `#search` routes to Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused; every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`, the first child of `#backlogs`), backlogs (each readable project's `div.plan` between the head and the groups: `Next:` item
+    `controlroom-token`, `authFetch` for every `/api/` call, the token view, which hides the header and the tab bar), `app.js` (the `factory` section (#147): `reasonText` gives the fixed `noWorktree`/`notDevelop` text, the picker lists it then too, no status or release line; `githubReasonText` gives the GitHub loading/failed text for every project, the factory's too (#211); routing (`showView` first closes the More menu (`closeMoreMenu`), shows the tab bar on every view but the token view and sets `aria-current` on one tab, `job` on Jobs and `story` on Backlogs, and for `MoreViews` (`history`, `doctor`) on `#tab-more` and the matching menu link instead; `setUpMoreMenu` (once at load): the button toggles the menu (`aria-expanded`), a menu link, a `pointerdown` outside the button and menu, and Escape (focus back on the button) close it; `#health` routes to Health, replaced by `#doctor` with `history.replaceState`; `#search` routes to Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused; every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`, the first child of `#backlogs`), backlogs (each readable project's `div.plan` between the head and the groups: `Next:` item
     with a `Spike` badge and `span.next-stop` `Auto stops before #N` when `next.belowStop`, `Nothing ready to run.` or the fixed stopped text, and a `Waiting (k)` group with `Waits for`
     links, a missing one as text plus `No such item`; the plan's signature (with `stopLine`) in `data-plan`, and a live refresh also
     replaces a section whose signature changed; a `Project` select (`div.backlog-picker`, `select#backlog-project`, readable
