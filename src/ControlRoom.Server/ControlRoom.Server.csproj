@@ -35,7 +35,7 @@
 
   <ItemGroup>
     <!-- RoomKit comes from GitHub Packages (nuget.config). Bump the pin here and in the test project together. -->
-    <PackageReference Include="RoomKit" Version="0.7.0" GeneratePathProperty="true" />
+    <PackageReference Include="RoomKit" Version="0.7.1" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>

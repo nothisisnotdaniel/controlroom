@@ -89,8 +89,15 @@ internal sealed class GithubFixture : IDisposable
     /// <paramref name="stories"/> (<c>--stories</c>) each item has its <c>story</c> (a string or <c>null</c>).</summary>
     public string ShowJson(bool stories = true)
     {
+        return ShowJsonFor(Project, Items, Stop, stories);
+    }
+
+    /// <summary>The JSON <c>backlog show --project <paramref name="project"/></c> prints for <paramref name="rows"/>
+    /// and the stop row <paramref name="stop"/> (for example the factory's own row, #211).</summary>
+    public static string ShowJsonFor(string project, IEnumerable<GithubItem> rows, int? stop, bool stories = true)
+    {
         JsonArray items = [];
-        foreach (GithubItem item in Items)
+        foreach (GithubItem item in rows)
         {
             JsonObject row = new()
             {
@@ -113,10 +120,10 @@ internal sealed class GithubFixture : IDisposable
 
         JsonObject show = new()
         {
-            ["project"] = Project,
+            ["project"] = project,
             ["fetched"] = "2026-03-01T09:30:00Z",
             ["items"] = items,
-            ["stop"] = Stop,
+            ["stop"] = stop,
         };
         return show.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
     }

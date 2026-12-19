@@ -11,7 +11,9 @@ namespace ControlRoom.Server;
 /// them in step (the <c>WeekCases</c> test data shows a difference). One instance serves one request: it caches the
 /// backlogs and reads the job states once. A project whose <c>factory/projects.json</c> row says
 /// <c>"backlog": "github"</c> takes its items from the one <see cref="GithubBacklogs"/> snapshot the request was given
-/// (RoomKit's watcher memory; no Python runs), rendered as job.py's <c>ghbacklog.lines</c> renders them; a GitHub
+/// (RoomKit's watcher memory; no Python runs), rendered as job.py's <c>ghbacklog.lines</c> renders them. That holds
+/// for the factory too when its own <c>factory</c> row says github (job.py's <c>github_row("factory")</c>); without
+/// that row the factory's <c>backlog.md</c> is read as before. A GitHub
 /// backlog that is still loading or failed counts as empty and sets <see cref="GithubNotReady"/>, so the caller can
 /// tell that it was the only reason the plan can't be shown (#627). By choice, unlike job.py: jobs only in the records clone
 /// are not read, refs and prerequisites take ASCII digits only, and a last tag outside <see cref="IsSafeTag"/> gives
@@ -443,8 +445,9 @@ internal sealed partial class WeekResolver
     }
 
     /// job.py: local_items — the (mark, text) items of a project's backlog.md from read_dir, or <c>null</c> when
-    /// it has none; for a GitHub backlog (never the factory's, which keeps its file) the items of the request's
-    /// snapshot (<see cref="GithubItems"/>); cached per project as plan_item's <c>backlogs</c>.
+    /// it has none; for a GitHub backlog (the factory's too when its <c>factory</c> row says github, RoomKit 0.7.1)
+    /// the items of the request's snapshot (<see cref="GithubItems"/>); cached per project as plan_item's
+    /// <c>backlogs</c>.
     private List<(string Mark, string Text)>? Backlog(string project)
     {
         if (backlogs.TryGetValue(project, out List<(string Mark, string Text)>? cached))
@@ -453,7 +456,7 @@ internal sealed partial class WeekResolver
         }
 
         List<(string Mark, string Text)>? listed;
-        if (project != "factory" && IsGithubBacklog(project))
+        if (IsGithubBacklog(project))
         {
             GithubBacklog state = github.State(project);
             if (state.State == GithubReadState.Ready && state.Backlog is not null)

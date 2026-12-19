@@ -692,5 +692,159 @@ public static class WeekApiTests
             Assert.True(status == HttpStatusCode.OK, body);
             Assert.Contains("Plain item", body, StringComparison.Ordinal);
         }
+
+        /// <summary>#211: the factory's own GitHub backlog (job.py's <c>github_row("factory")</c>): item 7 is on
+        /// GitHub, item 8 only in the factory's frozen <c>backlog.md</c> (develop dir and root), which also has a
+        /// stale item 7.</summary>
+        private const string FactoryPlan =
+            "{\"format\":1,\"week\":{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\"},\"goals\":[],"
+            + "\"tasks\":[{\"text\":\"Seven\",\"owner\":\"factory\",\"ref\":\"factory#7\"},"
+            + "{\"text\":\"Eight\",\"owner\":\"you\",\"ref\":\"factory#8\"}],\"releases\":[]}";
+
+        private const string FactoryFileBacklog =
+            "# Backlog\n\n- [ ] [#7](backlog/007-stale-seven.md) Stale seven\n"
+            + "- [h] [#8](backlog/008-file-only.md) File only\n";
+
+        private const string FactoryGithubRow = "\"factory\":{\"merge\":\"local\",\"backlog\":\"github\","
+            + "\"backlogRepo\":\"o/factory-backlog\",\"backlogProject\":3}";
+
+        private static readonly GithubItem[] FactoryItems =
+        [
+            new(6, " ", "Factory open"),
+            new(7, "?", "Factory proposal"),
+        ];
+
+        /// <summary>The factory's <c>backlog show</c> answers: <see cref="Fails"/> when set, else
+        /// <see cref="FactoryItems"/> as <c>"project":"factory"</c>.</summary>
+        private sealed class FactoryShow
+        {
+            public JobPyResult? Fails { get; set; }
+        }
+
+        private static bool IsFactoryShow(IReadOnlyList<string> arguments)
+        {
+            return FakeJobPy.IsShow(arguments) && arguments.Contains("factory");
+        }
+
+        /// <summary>A <see cref="GithubFixture"/> over <see cref="FactoryPlan"/> whose root has the factory's
+        /// <c>backlog.md</c> in its develop dir (<c>.develop</c>, a dot folder) and in the root, and
+        /// <paramref name="factoryRow"/> (or none) in <c>projects.json</c> next to the <c>Gh</c> and <c>Plain</c> rows.
+        /// </summary>
+        private static (GithubFixture Fixture, FactoryShow Show, string DevelopBacklog) FactoryFixture(
+            string? factoryRow)
+        {
+            string developBacklog = "";
+            GithubFixture fixture = new(root =>
+            {
+                AddPlan(root.Path, WeekTwo, FactoryPlan);
+                File.WriteAllText(Path.Combine(root.Path, "factory", "projects.json"),
+                    "{\"" + GithubFixture.Project + "\":{\"merge\":\"pr\",\"backlog\":\"github\","
+                    + "\"backlogRepo\":\"o/backlog\",\"backlogProject\":2},\"" + GithubFixture.FileProject
+                    + "\":{\"merge\":\"local\"}" + (factoryRow is null ? "" : "," + factoryRow) + "}\n");
+                File.WriteAllText(Path.Combine(root.Path, "factory", "backlog.md"), FactoryFileBacklog);
+                string developFactory = Path.Combine(root.Path, ".develop", "factory");
+                Directory.CreateDirectory(developFactory);
+                developBacklog = Path.Combine(developFactory, "backlog.md");
+                File.WriteAllText(developBacklog, FactoryFileBacklog);
+            });
+            fixture.Server.FactoryDevelopDir = Path.GetDirectoryName(Path.GetDirectoryName(developBacklog));
+            fixture.Server.Time.Now = InWeekTwo;
+            FactoryShow show = new();
+            Func<IReadOnlyList<string>, JobPyResult> others = fixture.JobPy.Respond;
+            fixture.JobPy.Respond = arguments => IsFactoryShow(arguments)
+                ? show.Fails ?? new JobPyResult(0, GithubFixture.ShowJsonFor("factory", FactoryItems, null), "", false)
+                : others(arguments);
+            return (fixture, show, developBacklog);
+        }
+
+        private static async Task<JsonElement[]> FactoryTasks(ServerFactory server)
+        {
+            (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(server, Route);
+            response.Dispose();
+            Assert.True(status == HttpStatusCode.OK, body);
+            using JsonDocument json = JsonDocument.Parse(body);
+            return [.. json.RootElement.GetProperty("plan").GetProperty("tasks").EnumerateArray()
+                .Select(task => task.Clone())];
+        }
+
+        /// <summary>#211 AC-2: with the factory's github row a <c>factory#n</c> ref takes the GitHub item's title and
+        /// mark, and a number only in the factory's <c>backlog.md</c> is <c>missing</c>.</summary>
+        [Fact]
+        public async Task FactoryRefs_ResolveFromTheFactoryGithubBacklog()
+        {
+            (GithubFixture fixture, _, _) = FactoryFixture(FactoryGithubRow);
+            using GithubFixture owned = fixture;
+            using HttpClient client = fixture.Server.CreateTokenClient();
+            await GithubFixture.WaitUntil(() => fixture.Reader.State("factory").IsReady);
+
+            JsonElement[] tasks = await FactoryTasks(fixture.Server);
+
+            Assert.Equal("Factory proposal", tasks[0].GetProperty("item").GetProperty("title").GetString());
+            Assert.Equal("?", tasks[0].GetProperty("item").GetProperty("mark").GetString());
+            Assert.Equal("missing", tasks[1].GetProperty("status").GetString());
+            Assert.False(tasks[1].TryGetProperty("item", out _));
+            Assert.Contains(fixture.JobPy.Calls, call => call.SequenceEqual(GithubFixture.ShowArguments("factory")));
+        }
+
+        /// <summary>#211 AC-3: the factory's <c>backlog.md</c> in the develop dir is a folder (an unreadable backlog
+        /// if it were read), and the answer is still 200, so the file is not read.</summary>
+        [Fact]
+        public async Task FactoryGithubRow_NeverReadsTheFactoryFile()
+        {
+            (GithubFixture fixture, _, string developBacklog) = FactoryFixture(FactoryGithubRow);
+            using GithubFixture owned = fixture;
+            File.Delete(developBacklog);
+            Directory.CreateDirectory(developBacklog);
+            using HttpClient client = fixture.Server.CreateTokenClient();
+            await GithubFixture.WaitUntil(() => fixture.Reader.State("factory").IsReady);
+
+            JsonElement[] tasks = await FactoryTasks(fixture.Server);
+
+            Assert.Equal("Factory proposal", tasks[0].GetProperty("item").GetProperty("title").GetString());
+        }
+
+        /// <summary>#211 AC-4: the factory's GitHub backlog loading is <c>reason: loading</c>, a failed read
+        /// <c>reason: github_failed</c>, and the next good read resolves the plan.</summary>
+        [Fact]
+        public async Task FactoryGithubBacklog_IsLoadingThenFailedThenReady()
+        {
+            (GithubFixture fixture, FactoryShow show, _) = FactoryFixture(FactoryGithubRow);
+            using GithubFixture owned = fixture;
+            fixture.JobPy.Hold();
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, LoadingBody);
+
+            show.Fails = new JobPyResult(1, "", "boom-marker\n", false);
+            fixture.JobPy.Release();
+            await GithubFixture.WaitUntil(() => fixture.Reader.State("factory").State == GithubReadState.Failed);
+            await AssertBody(fixture.Server, HttpStatusCode.BadGateway, GithubFailedBody);
+
+            show.Fails = null;
+            fixture.Server.Time.Advance(GithubFixture.CacheAge);
+            await GithubFixture.WaitUntil(() => fixture.Reader.State("factory").IsReady);
+            JsonElement[] tasks = await FactoryTasks(fixture.Server);
+            Assert.Equal("Factory proposal", tasks[0].GetProperty("item").GetProperty("title").GetString());
+        }
+
+        /// <summary>#211 AC-5: without a factory github row (no <c>factory</c> key, or a row that is not github) a
+        /// <c>factory#n</c> ref resolves from the develop dir's <c>backlog.md</c> as before, and job.py never runs for
+        /// the factory.</summary>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("\"factory\":{\"merge\":\"local\"}")]
+        [InlineData("\"factory\":{\"merge\":\"local\",\"backlog\":\"file\"}")]
+        public async Task WithoutAFactoryGithubRow_TheFactoryFileIsRead(string? factoryRow)
+        {
+            (GithubFixture fixture, _, _) = FactoryFixture(factoryRow);
+            using GithubFixture owned = fixture;
+            using HttpClient client = await fixture.Start();
+
+            JsonElement[] tasks = await FactoryTasks(fixture.Server);
+
+            Assert.Equal("Stale seven", tasks[0].GetProperty("item").GetProperty("title").GetString());
+            Assert.Equal(" ", tasks[0].GetProperty("item").GetProperty("mark").GetString());
+            Assert.Equal("File only", tasks[1].GetProperty("item").GetProperty("title").GetString());
+            Assert.Equal("h", tasks[1].GetProperty("item").GetProperty("mark").GetString());
+            Assert.DoesNotContain(fixture.JobPy.Calls, call => call.Contains("factory"));
+        }
     }
 }
