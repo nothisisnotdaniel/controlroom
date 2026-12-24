@@ -517,11 +517,36 @@ public sealed partial class WebAppTests
     }
 
     [Fact]
+    public async Task BoardJs_CardChipsReadReviewerDotStateInLowerCase_AndKeepClassTitleAndCss()
+    {
+        string js = await Fetch("/board.js");
+        string css = await Fetch("/app.css");
+
+        string chip = Body(js, "function chipText(");
+        Assert.Contains("key + \" · \" + String(value).toLowerCase()", chip, StringComparison.Ordinal);
+        Assert.Contains("visible ? key + \" \" + value :", chip, StringComparison.Ordinal);
+        Assert.Contains("chipText(BoardTexts.specCheck, specReview, visible)", js, StringComparison.Ordinal);
+        string row = Body(js, "function roundRow(");
+        Assert.Contains("if (value === \"skipped\") {\n      continue;", row, StringComparison.Ordinal);
+        Assert.Contains("chip.title = key + \": \" + value;", row, StringComparison.Ordinal);
+        Assert.Contains("chip.title = BoardTexts.specCheck + \": \" + specReview;", js, StringComparison.Ordinal);
+        string cls = Body(js, "function chipClass(");
+        Assert.Contains("value === \"pending\"", cls, StringComparison.Ordinal);
+        Assert.Contains("\"chip chip-pass\"", cls, StringComparison.Ordinal);
+        Assert.Contains("\"chip chip-changes\"", cls, StringComparison.Ordinal);
+        Assert.DoesNotContain("·", css, StringComparison.Ordinal);
+        Assert.Contains(".chip-pass {", css, StringComparison.Ordinal);
+        Assert.Contains(".chip-changes {", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task BoardJs_JobPageStateReusesRoundRowWithVisibleValues()
     {
         string js = await Fetch("/board.js");
 
-        Assert.Contains("return visible ? key + \" \" + value : key;", js, StringComparison.Ordinal);
+        Assert.Contains(
+            "return visible ? key + \" \" + value : key + \" · \" + String(value).toLowerCase();", js,
+            StringComparison.Ordinal);
         Assert.Contains("element(\"span\", chipClass(value), chipText(key, value, visible))", js,
             StringComparison.Ordinal);
         Assert.Contains("if (value === \"skipped\") {\n      continue;", Body(js, "function roundRow("),

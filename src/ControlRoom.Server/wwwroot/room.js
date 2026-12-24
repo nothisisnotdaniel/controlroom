@@ -16,7 +16,7 @@ const PushAppTexts = {
 
 // Service worker (sw.js). Caches only the app shell. Bump the version whenever a shell file changes; ShellCacheLedger
 // checks it.
-const CacheVersion = "v36";
+const CacheVersion = "v37";
 const CacheName = "controlroom-shell-" + CacheVersion;
 
 const Shell = [

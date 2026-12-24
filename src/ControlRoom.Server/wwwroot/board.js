@@ -268,9 +268,10 @@ function asMap(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
-// On the card a chip shows only its reviewer (the value is in title); on the job page it also shows the value.
+// On the card a chip reads "<reviewer> · <state>" in lower case, so pending, pass, changes and unknown values differ
+// without colour; on the job page it reads "<reviewer> <value>" as the value is.
 function chipText(key, value, visible) {
-  return visible ? key + " " + value : key;
+  return visible ? key + " " + value : key + " · " + String(value).toLowerCase();
 }
 
 function roundRow(label, reviews, past, visible) {
