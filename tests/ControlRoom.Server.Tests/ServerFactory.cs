@@ -83,6 +83,10 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
     /// root's <c>plans</c>, so a variable on the machine never points a test at real plans.</summary>
     public string? PlansDir { get; set; }
 
+    /// <summary>PRWatch's <c>status.json</c> (<c>PRWATCH_STATUS_FILE</c>); set before the host starts. By default a
+    /// missing file in the temp root, so no test ever reads the real one.</summary>
+    public string? PrwatchStatusFile { get; set; }
+
     /// <summary>The token file the hosted server uses.</summary>
     public string TokenFile { get; }
 
@@ -109,6 +113,8 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting(
             FactoryBacklog.ConfigKey, FactoryDevelopDir ?? factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
         builder.UseSetting(WeekPlans.ConfigKey, PlansDir ?? Path.Combine(factoryRoot, "plans"));
+        builder.UseSetting(
+            PlanUsageReader.ConfigKey, PrwatchStatusFile ?? Path.Combine(factoryRoot, "prwatch-missing", "status.json"));
         if (tailnetHost is not null)
         {
             builder.UseSetting(HostCheck.ConfigKey, tailnetHost);
