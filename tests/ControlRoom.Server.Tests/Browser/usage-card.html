@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Plan usage card regression test</title>
+<!-- Run by hand after any change to usage.js (#26): open this file in a browser and wait until #result no longer
+     shows Running (PASS or FAIL: <reason>). It loads only board.js (formatTime, formatDuration) and usage.js; RoomKit's
+     token.js (authFetch, tokenViewShown) and counts.js (roomKitHooks) are replaced by the small stand-ins below, and
+     /api/usage by canned answers: data, no data and a failed call. -->
+<output id="result">Running</output>
+<main id="token" hidden></main>
+<main id="board">
+  <section class="update" id="update" role="status" hidden></section>
+  <section class="usage-card" id="usage-card" aria-labelledby="usage-title" hidden>
+    <h2 class="usage-title" id="usage-title">Plan usage</h2>
+    <div class="usage-body" id="usage-body"></div>
+  </section>
+  <div class="board-bar"><p class="live-status" id="board-status">Loading…</p></div>
+  <div id="board-content"></div>
+</main>
+<script>
+"use strict";
+
+// Stand-ins for RoomKit: the liveChecked hooks are kept so the test can call them as live.js does.
+const liveHooks = [];
+const roomKitHooks = { on: (name, fn) => { if (name === "liveChecked") { liveHooks.push(fn); } } };
+function tokenViewShown() { return !document.getElementById("token").hidden; }
+let answer = null;
+let calls = 0;
+async function authFetch(url) {
+  calls += 1;
+  if (url !== "/api/usage") {
+    throw new Error("unexpected url " + url);
+  }
+  if (answer === "fail") {
+    return { ok: false, status: 502, json: async () => ({ error: "usage_failed" }) };
+  }
+  return { ok: true, status: 200, json: async () => answer };
+}
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/board.js"></script>
+<script src="../../../src/ControlRoom.Server/wwwroot/usage.js"></script>
+<script>
+"use strict";
+
+function texts() {
+  return Array.from(document.querySelectorAll("#usage-body p")).map((node) => node.textContent);
+}
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+async function run() {
+  const resets = "2026-12-25T02:00:00Z";
+  answer = { usage: { fiveHour: { percent: 7, resetsAt: resets }, sevenDay: { percent: 35, resetsAt: null }, at: "2026-12-24T21:25:00Z", ageSeconds: 2100 } };
+  await loadUsage();
+  check(!document.getElementById("usage-card").hidden, "card hidden after an answer");
+  const data = texts();
+  check(data.length === 3, "data lines: " + JSON.stringify(data));
+  check(data[0] === "5-hour: 7% used · resets " + formatTime(new Date(resets), false), "5-hour line: " + data[0]);
+  check(data[1] === "Weekly: 35% used", "weekly line without reset: " + data[1]);
+  check(data[2] === "As of 35 min ago", "age line: " + data[2]);
+  check(document.getElementById("usage-title").textContent === "Plan usage", "heading");
+
+  answer = { usage: { fiveHour: null, sevenDay: { percent: 100, resetsAt: resets }, at: "2026-12-24T21:25:00Z", ageSeconds: 30 } };
+  await loadUsage();
+  check(texts()[0] === "5-hour: no data", "null window: " + texts()[0]);
+  check(texts()[2] === "As of < 1 min ago", "under a minute: " + texts()[2]);
+
+  answer = { usage: null };
+  await loadUsage();
+  check(JSON.stringify(texts()) === JSON.stringify(["No usage data yet"]), "no data: " + JSON.stringify(texts()));
+
+  answer = "fail";
+  await loadUsage();
+  check(JSON.stringify(texts()) === JSON.stringify(["Usage unavailable."]), "failed: " + JSON.stringify(texts()));
+
+  // A board render replaces only #board-content; the card stays.
+  document.getElementById("board-content").replaceChildren(document.createElement("p"));
+  check(document.getElementById("usage-card") !== null, "card gone after a board render");
+
+  // The live hook fetches at most once per 60 s, and never while the token view is shown.
+  answer = { usage: null };
+  const before = calls;
+  for (const hook of liveHooks) { hook({ jobsChanged: false, recovered: false, firstCheck: false }); }
+  check(calls === before, "live hook fetched within 60 s");
+  usageFetchedAt = Date.now() - UsageRefreshMs;
+  for (const hook of liveHooks) { hook({ jobsChanged: false, recovered: false, firstCheck: false }); }
+  check(calls === before + 1, "live hook did not fetch after 60 s");
+  document.getElementById("token").hidden = false;
+  usageFetchedAt = Date.now() - UsageRefreshMs;
+  for (const hook of liveHooks) { hook({ jobsChanged: false, recovered: false, firstCheck: false }); }
+  showUsage();
+  check(calls === before + 1, "fetched while the token view is shown");
+  document.getElementById("token").hidden = true;
+
+  // Older answers are dropped: the second call answers first, the first one's late answer is not shown.
+  let release = null;
+  const slow = new Promise((resolve) => { release = resolve; });
+  answer = { usage: null };
+  const first = (async () => {
+    const realFetch = authFetch;
+    authFetch = async () => { await slow; return { ok: false, status: 502, json: async () => ({}) }; };
+    const pending = loadUsage();
+    authFetch = realFetch;
+    return pending;
+  })();
+  await loadUsage();
+  release();
+  await first;
+  check(JSON.stringify(texts()) === JSON.stringify(["No usage data yet"]), "an older answer replaced a newer one");
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

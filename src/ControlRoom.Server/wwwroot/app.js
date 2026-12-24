@@ -1365,6 +1365,7 @@ function route() {
   }
   if (next === "board") {
     showBoard();
+    showUsage();
     return;
   }
   if (next === "capture") {

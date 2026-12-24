@@ -261,3 +261,43 @@ a.week-task-text,
   background: var(--changes-bg);
   color: var(--changes-fg);
 }
+
+/* Plan usage card on the Jobs board (#26, usage.js): compact, between the update banner and the board's status
+   line, so the jobs stay in view on an iPhone. Theme colours only, so light and dark both work. */
+.usage-card {
+  max-width: 640px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.usage-card[hidden] {
+  display: none;
+}
+
+.usage-title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.usage-line,
+.usage-none {
+  margin: 0;
+  color: var(--fg);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.usage-age {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.usage-failed {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.9rem;
+}
