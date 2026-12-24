@@ -515,6 +515,19 @@ function setBoardStatus(ok) {
     status.className = "live-status error";
     status.textContent = connectionLost() ? LiveTexts.lost : BoardTexts.unreachable;
   }
+  copyBoardStatus();
+}
+
+// The job page's status line (#job-status) reads the same as the board's: its class and text are copied from
+// #board-status, so it uses the board's texts and nothing else writes it. Does nothing while no job page is built.
+function copyBoardStatus() {
+  const line = document.getElementById("job-status");
+  if (!line) {
+    return;
+  }
+  const status = document.getElementById("board-status");
+  line.className = status.className;
+  line.textContent = status.textContent;
 }
 
 function boardViewsVisible() {
@@ -934,9 +947,13 @@ function showJobContent(nodes) {
   const main = document.getElementById("job");
   const bar = element("div", "story-bar");
   bar.appendChild(jobBackButton());
+  // The board's status line, under the Back bar: it keeps the last poll's state through every rebuild.
+  const status = element("p", "live-status");
+  status.id = "job-status";
   const footer = element("div", "story-footer");
   footer.appendChild(jobBackButton());
-  main.replaceChildren(bar, ...nodes, footer);
+  main.replaceChildren(bar, status, ...nodes, footer);
+  copyBoardStatus();
 }
 
 function blockText(block) {

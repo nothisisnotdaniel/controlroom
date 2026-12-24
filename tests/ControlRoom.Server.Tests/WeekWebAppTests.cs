@@ -269,7 +269,7 @@ public sealed partial class WeekWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v37\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v38\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
     }
 

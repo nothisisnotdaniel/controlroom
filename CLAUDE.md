@@ -361,7 +361,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v37`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v38`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -713,6 +713,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   states and texts, which writes go through job.py and which are refused.
 - `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
   `design/make-icons.swift`, and the cache bump every icon change needs.
+- `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
+  when it changes.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 
 ## Lessons

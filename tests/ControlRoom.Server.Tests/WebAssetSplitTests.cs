@@ -208,6 +208,13 @@ public sealed class WebAssetSplitTests
                 + "    ? BoardTexts.notChecked\n    : BoardTexts.lastChecked + formatTime(checkedAt, false);\n"
                 + "  box.append(label, lastLine, note);\n",
                 "  box.append(label, note);\n"),
+            // #901: the job page's status line mirrors the board's.
+            ("    status.textContent = connectionLost() ? LiveTexts.lost : BoardTexts.unreachable;\n  }\n  copyBoardStatus();\n}\n\n// The job page's status line (#job-status) reads the same as the board's: its class and text are copied from\n// #board-status, so it uses the board's texts and nothing else writes it. Does nothing while no job page is built.\nfunction copyBoardStatus() {\n  const line = document.getElementById(\"job-status\");\n  if (!line) {\n    return;\n  }\n  const status = document.getElementById(\"board-status\");\n  line.className = status.className;\n  line.textContent = status.textContent;\n}\n",
+                "    status.textContent = connectionLost() ? LiveTexts.lost : BoardTexts.unreachable;\n  }\n}\n"),
+            ("  // The board's status line, under the Back bar: it keeps the last poll's state through every rebuild.\n  const status = element(\"p\", \"live-status\");\n  status.id = \"job-status\";\n",
+                ""),
+            ("  main.replaceChildren(bar, status, ...nodes, footer);\n  copyBoardStatus();\n",
+                "  main.replaceChildren(bar, ...nodes, footer);\n"),
         ],
         ["releases.js"] = [("const ReleaseJobPattern = /^[0-9]{1,6}-[a-z0-9-]" + JobPatternNow,
             "const ReleaseJobPattern = /^[0-9]{1,6}-[a-z0-9-]" + JobPatternDevelop)],
@@ -416,12 +423,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v37\";";
+        block[0] = "const CacheVersion = \"v38\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v37\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v38\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

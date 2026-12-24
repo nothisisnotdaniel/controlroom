@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Job page status line regression test</title>
+<!-- Run by hand after any change to the board's or the job page's status line (#901): open this file in a browser
+     and wait until #result no longer shows Running (PASS or FAIL: <reason>). It loads only board.js; RoomKit's
+     element(), authFetch, tokenViewShown, the job counts, connectionLost and LiveTexts are replaced by the small
+     stand-ins below, and /api/board by a canned answer or a rejected fetch. -->
+<output id="result">Running</output>
+<p class="live-status" id="board-status">Loading…</p>
+<main id="board" hidden></main>
+<main id="job"></main>
+<script src="../../../src/ControlRoom.Server/wwwroot/board.js"></script>
+<script>
+"use strict";
+
+const asText = value => typeof value === "string" ? value : "";
+const asList = value => Array.isArray(value) ? value : [];
+const asNumber = Number;
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+const LiveTexts = { lost: "Connection lost. Reconnecting…" };
+function connectionLost() { return false; }
+function tokenViewShown() { return false; }
+function setJobCounts() {}
+function countJobs(jobs) { return Array.isArray(jobs) ? { jobs: jobs.length } : null; }
+// The other board widgets are outside this fixture.
+function loadVersion() {}
+function loadUpdate() {}
+function renderBoard() {}
+
+// Stand-in for authFetch: the canned board while reachable, a rejected fetch while not.
+let reachable = true;
+async function authFetch(url) {
+  if (url !== "/api/board") {
+    throw new Error("unexpected " + url);
+  }
+  if (!reachable) {
+    throw new TypeError("Failed to fetch");
+  }
+  const body = JSON.stringify({ jobs: [{ id: "1-test", stage: "build", project: "Test" }], tasks: [] });
+  return { ok: true, status: 200, text: async () => body };
+}
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function jobLine() {
+  return document.getElementById("job-status");
+}
+
+function checkLine(label) {
+  const line = jobLine();
+  const board = document.getElementById("board-status");
+  check(line !== null, label + ": no #job-status");
+  check(document.querySelectorAll("#job-status").length === 1, label + ": more than one #job-status");
+  check(line.previousElementSibling !== null && line.previousElementSibling.className === "story-bar"
+    && line.previousElementSibling === document.getElementById("job").firstElementChild,
+    label + ": #job-status is not directly after the top story bar");
+  check(line.textContent === board.textContent, label + ": text differs from #board-status");
+  check(line.className === board.className, label + ": class differs from #board-status");
+  return line;
+}
+
+function checkLive(label) {
+  const line = checkLine(label);
+  check(line.textContent.startsWith("Live · ") && line.textContent.length > "Live · ".length,
+    label + ": not Live · <time> but " + line.textContent);
+  check(line.className === "live-status", label + ": class " + line.className);
+}
+
+function checkUnreachable(label) {
+  const line = checkLine(label);
+  check(line.textContent === "Can't reach the server.", label + ": text " + line.textContent);
+  check(line.className === "live-status error", label + ": class " + line.className);
+}
+
+async function run() {
+  // The loading page already has the line, with the board's current text.
+  showJobContent([element("p", "status", "Loading…")]);
+  check(checkLine("loading").textContent === "Loading…", "loading page lacks the board's text");
+
+  check(await pollBoard() === true, "good poll not read");
+  checkLive("good poll");
+
+  reachable = false;
+  check(await pollBoard() === false, "failed poll read");
+  checkUnreachable("failed poll");
+
+  // A rebuild (live refresh, record tab, error page) shows the last status at once.
+  showJobContent([element("p", "error", "Can't load this job.")]);
+  checkUnreachable("rebuild after a failed poll");
+
+  reachable = true;
+  check(await pollBoard() === true, "second good poll not read");
+  checkLive("good poll after a failed one");
+
+  // Without a job page line the board's line still changes and nothing throws.
+  document.getElementById("job").replaceChildren();
+  setBoardStatus(false);
+  check(jobLine() === null, "a job line appeared without a job page");
+  check(document.getElementById("board-status").textContent === "Can't reach the server.", "board line unchanged");
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
