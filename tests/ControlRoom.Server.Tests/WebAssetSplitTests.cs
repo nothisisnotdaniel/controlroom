@@ -106,6 +106,9 @@ public sealed class WebAssetSplitTests
                 ""),
             ("  if (next === \"week\") {\n    showWeek();\n    return;\n  }\n",
                 ""),
+            // #855: a story opened from the list leaves the stored backlog choice alone.
+            ("if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);",
+                "if (target !== null) {\n      chooseBacklogProject(target.project);"),
         ],
         ["edit.js"] =
         [
@@ -410,12 +413,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v35\";";
+        block[0] = "const CacheVersion = \"v36\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v35\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v36\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

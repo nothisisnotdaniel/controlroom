@@ -1353,7 +1353,7 @@ function route() {
   if (next === "story") {
     window.scrollTo(0, 0);
     const target = parseStoryHash(location.hash);
-    if (target !== null) {
+    if (target !== null && !openedFromList) {
       chooseBacklogProject(target.project);
     }
     loadStory(target);
