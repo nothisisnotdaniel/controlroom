@@ -170,8 +170,8 @@ public sealed class CaptureWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v38\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v39\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
     }
 
     [Fact]

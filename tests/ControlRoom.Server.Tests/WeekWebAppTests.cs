@@ -10,7 +10,7 @@ public sealed partial class WeekWebAppTests
     private static readonly string[] Scripts =
     [
         "/room.js", "/token.js", "/board.js", "/act.js", "/push.js", "/edit.js", "/counts.js", "/search.js",
-        "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/live.js", "/app.js",
+        "/capture.js", "/history.js", "/doctor.js", "/status.js", "/releases.js", "/week.js", "/usage.js", "/live.js", "/app.js",
     ];
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed partial class WeekWebAppTests
         Assert.Equal(
             Scripts,
             ScriptSource().Matches(html).Select(match => match.Groups[1].Value));
-        Assert.Equal(16, ScriptTag().Matches(html).Count);
+        Assert.Equal(17, ScriptTag().Matches(html).Count);
     }
 
     [Fact]
@@ -269,8 +269,8 @@ public sealed partial class WeekWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v38\";", room, StringComparison.Ordinal);
-        Assert.Contains("  \"/releases.js\",\n  \"/week.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v39\";", room, StringComparison.Ordinal);
+        Assert.Contains("  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

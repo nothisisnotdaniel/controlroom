@@ -29,6 +29,7 @@
   <script src="/status.js" defer></script>
   <script src="/releases.js" defer></script>
   <script src="/week.js" defer></script>
+  <script src="/usage.js" defer></script>
   <script src="/live.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -70,6 +71,10 @@
   </main>
   <main id="board" hidden>
     <section class="update" id="update" role="status" hidden></section>
+    <section class="usage-card" id="usage-card" aria-labelledby="usage-title" hidden>
+      <h2 class="usage-title" id="usage-title">Plan usage</h2>
+      <div class="usage-body" id="usage-body"></div>
+    </section>
     <div class="board-bar">
       <p class="live-status" id="board-status">Loading…</p>
       <div class="filter" id="board-filter" role="group" aria-label="Filter by project" hidden></div>

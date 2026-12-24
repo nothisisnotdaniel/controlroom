@@ -12,7 +12,7 @@ public sealed class WebAssetSplitTests
     private static readonly string[] AppFiles =
     [
         "index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png",
-        "app.js", "board.js", "act.js", "status.js", "releases.js", "week.js", "room.js", "room.css",
+        "app.js", "board.js", "act.js", "status.js", "releases.js", "week.js", "usage.js", "room.js", "room.css",
     ];
 
     private static readonly string[] KitFiles =
@@ -109,6 +109,8 @@ public sealed class WebAssetSplitTests
             // #855: a story opened from the list leaves the stored backlog choice alone.
             ("if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);",
                 "if (target !== null) {\n      chooseBacklogProject(target.project);"),
+            // #26: the board loads the plan usage card (usage.js).
+            ("    showBoard();\n    showUsage();\n    return;\n", "    showBoard();\n    return;\n"),
         ],
         ["edit.js"] =
         [
@@ -302,8 +304,10 @@ public sealed class WebAssetSplitTests
         Assert.Equal(KitFiles.Order(StringComparer.Ordinal), kit);
         Assert.Empty(app.Intersect(kit, StringComparer.Ordinal));
         string[] develop = [.. DevelopHashes().Keys.Order(StringComparer.Ordinal)];
-        // room.js, room.css and week.js (#192) are app files that develop never had, so they have no develop hash.
-        Assert.Equal(develop, app.Concat(kit).Where(path => path is not ("room.js" or "room.css" or "week.js"))
+        // room.js, room.css, week.js (#192) and usage.js (#26) are app files that develop never had, so they have no
+        // develop hash.
+        Assert.Equal(develop, app.Concat(kit)
+            .Where(path => path is not ("room.js" or "room.css" or "week.js" or "usage.js"))
             .Order(StringComparer.Ordinal));
     }
 
@@ -423,12 +427,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v38\";";
+        block[0] = "const CacheVersion = \"v39\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v38\";");
+        // #26: the plan usage card's script.
+        block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
+        int roomStart = room.IndexOf("const CacheVersion = \"v39\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
@@ -460,6 +466,15 @@ public sealed class WebAssetSplitTests
 
         Assert.Equal(script.Split('\n').ToList(), Lines(Path.Combine(KitFolder(), "sw.js")));
     }
+
+    // #26: the plan usage card on the board, which develop never had.
+    private static readonly string[] UsageCard =
+    [
+        "    <section class=\"usage-card\" id=\"usage-card\" aria-labelledby=\"usage-title\" hidden>",
+        "      <h2 class=\"usage-title\" id=\"usage-title\">Plan usage</h2>",
+        "      <div class=\"usage-body\" id=\"usage-body\"></div>",
+        "    </section>",
+    ];
 
     // #475: the nav's last item and the More menu now, and the two tabs develop had in their place.
     private const string MoreTabs = """
@@ -506,6 +521,12 @@ public sealed class WebAssetSplitTests
         // #192: the This week script and view.
         Assert.True(index.Remove("  <script src=\"/week.js\" defer></script>"));
         Assert.True(index.Remove("  <main id=\"week\" hidden></main>"));
+        // #26: the plan usage card's script and its section on the board.
+        Assert.True(index.Remove("  <script src=\"/usage.js\" defer></script>"));
+        int card = index.IndexOf(UsageCard[0]);
+        Assert.True(card >= 0);
+        Assert.Equal(UsageCard, index.GetRange(card, UsageCard.Length));
+        index.RemoveRange(card, UsageCard.Length);
         Assert.Equal(develop, index);
     }
 

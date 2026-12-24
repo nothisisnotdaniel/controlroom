@@ -60,6 +60,10 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     nothing develop lacks), `status`, `add` and `commit` in the worktree; it never pushes `backlog`. The project repo's own hooks run there as
     they do for a commit on develop (`worktree add`: post-checkout, `merge`: post-merge). The backlog reads
     (`BacklogSource`) run `branch --show-current` and that `rev-list` per project.
+  - Plan usage (#26, `PlanUsageReader`, `docs/usage.md`): `GET /api/usage` reads one file, PRWatch's `status.json`
+    (config key `PRWATCH_STATUS_FILE`, never a request), as a regular file (no link, no FIFO) of at most 16 MiB, and
+    answers only the `planUsage` fields; it starts no process, no `claude` call and no network call, and reads no
+    credential.
   - This week (#192, `WeekPlans`, `WeekResolver`): `GET /api/week` starts no Python and no `job.py`; it works the
     week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`). It reads, never writes:
     the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
@@ -355,13 +359,13 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
     `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
     `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
-    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekPlans`, `WeekResolver`, `WeekEndpoint`, and in
-    `wwwroot/`
+    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekPlans`, `WeekResolver`, `WeekEndpoint`,
+    `PlanUsageReader`, `UsageEndpoint`, and in `wwwroot/`
     `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
-    `week.js`, `room.js` and `room.css`.
+    `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v38`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v39`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -527,7 +531,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     pending, and at once on becoming visible; refetches only the board, the changed backlog sections (kept while a form
     is open or focus is inside) and the open story (in place, never while Edit story or Add note is open); a failed check shows
     the fixed `Connection lost. Reconnecting…` notice under the header, or in the `board-status` line on the board;
-    script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`, `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `week.js`, `live.js`, `app.js`; a changed `claims`
+    script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`, `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `week.js`, `usage.js`, `live.js`, `app.js`; a changed `claims`
     fingerprint refetches that backlog section; a changed
     `backlog` fingerprint (or a recovered connection) refetches the Backlogs counts; a changed `jobs` fingerprint (or a recovered connection) sets `jobCountsStale` and refetches the Jobs tab counts on every view (`refreshStaleJobCounts`, retried after a failure; skipped when `pollBoard` succeeded in the same check); a changed `backlog` or `stories` fingerprint re-runs the current search;
     a changed `jobs` fingerprint refetches the history while it is shown; a changed `jobs`, `backlog` or `stories`
@@ -697,7 +701,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
     `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`;
     `RestoreScriptTests` runs a temp copy of `scripts/restore.sh` with fake `security` and `dotnet` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
-    and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
+    and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); `PrwatchStatusFile` (default a missing file under the root, so no test reads PRWatch's real `status.json`); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
     `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`), `JobPy` fake job.py runner (`FakeJobPy`),
     `Time` fixed clock whose timers fire only on `Advance` (it records their due time and period; `Zone` sets its
     `LocalTimeZone`, default UTC), `Logs`) are the shared fixtures; `PushFakes` holds `FakeTime`, `FakePushHandler`, `FakeUpdateHandler`, `PushReceiver` (test-side
@@ -711,6 +715,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 ## Docs
 - `docs/backlog.md`: GitHub backlogs (#193): what is read from RoomKit's watcher, when job.py runs, the failure
   states and texts, which writes go through job.py and which are refused.
+- `docs/usage.md`: the plan usage card on the Jobs board (#26): where `/api/usage` reads PRWatch's report, the
+  answer's fields, the rounding and age rules, the card's texts and when it refreshes.
 - `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
   `design/make-icons.swift`, and the cache bump every icon change needs.
 - `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
