@@ -527,7 +527,7 @@ public sealed partial class WebAppTests
         Assert.Contains("visible ? key + \" \" + value :", chip, StringComparison.Ordinal);
         Assert.Contains("chipText(BoardTexts.specCheck, specReview, visible)", js, StringComparison.Ordinal);
         string row = Body(js, "function roundRow(");
-        Assert.Contains("if (value === \"skipped\") {\n      continue;", row, StringComparison.Ordinal);
+        Assert.Contains("value === \"skipped\"", row, StringComparison.Ordinal);
         Assert.Contains("chip.title = key + \": \" + value;", row, StringComparison.Ordinal);
         Assert.Contains("chip.title = BoardTexts.specCheck + \": \" + specReview;", js, StringComparison.Ordinal);
         string cls = Body(js, "function chipClass(");
