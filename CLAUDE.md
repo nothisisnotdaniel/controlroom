@@ -713,6 +713,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   states and texts, which writes go through job.py and which are refused.
 - `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
   `design/make-icons.swift`, and the cache bump every icon change needs.
+- `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
