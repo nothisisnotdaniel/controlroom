@@ -105,7 +105,7 @@ public sealed class BacklogPickerWebAppTests
 
         Assert.Contains(
             "if (next === \"story\") {\n    window.scrollTo(0, 0);\n    const target = parseStoryHash(location.hash);\n"
-            + "    if (target !== null) {\n      chooseBacklogProject(target.project);\n    }\n    loadStory(target);",
+            + "    if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);\n    }\n    loadStory(target);",
             route, StringComparison.Ordinal);
         int check = choose.IndexOf("if (!readableProjects.includes(name)) {\n    return;", StringComparison.Ordinal);
         int store = choose.IndexOf("storeBacklogProject(name);", StringComparison.Ordinal);
@@ -173,6 +173,59 @@ public sealed class BacklogPickerWebAppTests
             count += 1;
         }
         return count;
+    }
+
+    [Fact]
+    public async Task AppJs_StoryRouteSetsTheChoiceOnlyWhenNotOpenedFromTheList()
+    {
+        string app = await Fetch("/app.js");
+        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+
+        Assert.Contains("if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);", route,
+            StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(route, "chooseBacklogProject("));
+        Assert.Equal(1, CountOf(app, "chooseBacklogProject(target.project)"));
+    }
+
+    [Fact]
+    public async Task AppJs_BackFromAListStoryTakesHistoryBackAndTheBrowserBackTakesTheSameRoute()
+    {
+        string app = await Fetch("/app.js");
+        string back = Between(app, "function goBack() {", "\n}\n");
+        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+
+        Assert.Contains("if (openedFromList) {\n    history.back();\n    return;", back, StringComparison.Ordinal);
+        Assert.DoesNotContain("chooseBacklogProject(", back, StringComparison.Ordinal);
+        Assert.Contains("window.scrollTo(0, listScroll);", route, StringComparison.Ordinal);
+        Assert.Contains("window.addEventListener(\"hashchange\", route);", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AppJs_OpenedFromListResetsOnlyWhenLeavingTheStoryView()
+    {
+        string app = await Fetch("/app.js");
+        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+
+        Assert.Contains("if (next !== \"story\") {\n    storyRequest += 1;\n    openedFromList = false;", route,
+            StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(route, "openedFromList = false;"));
+    }
+
+    [Fact]
+    public async Task AppJs_ChoiceFallsBackToTheFirstReadableBacklog()
+    {
+        string app = await Fetch("/app.js");
+        string chosen = Between(app, "function chosenBacklogProject() {", "\n}\n");
+
+        Assert.Contains("if (stored !== null && readableProjects.includes(stored)) {\n    return stored;", chosen,
+            StringComparison.Ordinal);
+        Assert.Contains("return readableProjects.length > 0 ? readableProjects[0] : null;", chosen,
+            StringComparison.Ordinal);
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        return text.Split(part).Length - 1;
     }
 
     private static string Between(string text, string start, string end)
