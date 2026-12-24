@@ -141,6 +141,9 @@ public sealed class WebAssetSplitTests
         ],
         ["board.js"] =
         [
+            // #31: a card chip reads "<reviewer> · <state>" in lower case.
+            ("// On the card a chip reads \"<reviewer> · <state>\" in lower case, so pending, pass, changes and unknown values differ\n// without colour; on the job page it reads \"<reviewer> <value>\" as the value is.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key + \" · \" + String(value).toLowerCase();\n",
+                "// On the card a chip shows only its reviewer (the value is in title); on the job page it also shows the value.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key;\n"),
             // #472: the open job page follows every board answer, with one bounded detail GET per board entry.
             ("  pollBoard();\n  await opening.loaded;\n  opening.loaded = null;\n}\n",
                 "  pollBoard();\n}\n"),
@@ -413,12 +416,12 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v36\";";
+        block[0] = "const CacheVersion = \"v37\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v36\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v37\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
