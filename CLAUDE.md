@@ -436,7 +436,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     metadata only: `jobs` over each `state.json` and `human.json` of `JobReader.ListFolders`, per project `backlog` over `backlog.md`
     and `stories` over `backlog/*.md`, each also over the worktree's copies when its folder exists; a symlink adds only a `link` marker, a missing path `missing`; `NoFollowStat`:
     `lstat`, `O_NOFOLLOW` folder listing and `fstatat` via P/Invoke, never a file opened or a target followed),
-    `ChangesEndpoint` (`GET /api/changes`: `{"jobs":…,"projects":{"<name>":{"backlog":…,"stories":…,"claims":…}}}`, `no-store`; `claims` hashes the project's claim state, the checked time only while stale), `JobEndpoint` (`GET /api/job?id=`:
+    `ChangesEndpoint` (`GET /api/changes`: `{"jobs":…,"projects":{"<name>":{"backlog":…,"stories":…,"claims":…}}}`, `no-store`; `claims` hashes the project's claim state, the checked time only while stale; plus a claims-only `factory` entry last (`docs/live-changes.md`)), `JobEndpoint` (`GET /api/job?id=`:
     a job and its records from a fixed list, `agents` (the job's `Agents`), and `request`: `null`, the parsed `human.json` or `{"action":"unreadable"}`
     for a bad, symlinked or oversized file, read only through `SafeFileReader`), `JobAction` (the `human.json` schema:
     `Parse` (exact keys, at most 4 KiB), `Render`, no-follow `Read`), `JobActEndpoint` (`POST /api/job/act`), `PushCrypto` (RFC 8291 `aes128gcm`, RFC 8292 VAPID ES256 JWT, P-256
@@ -719,6 +719,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   answer's fields, the rounding and age rules, the card's texts and when it refreshes.
 - `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
   `design/make-icons.swift`, and the cache bump every icon change needs.
+- `docs/live-changes.md`: what `GET /api/changes` sends (#908): RoomKit's prints, the claims-only `factory` entry with
+  its constant `backlog`/`stories` prints and why, and how live.js uses it.
 - `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
   when it changes.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.

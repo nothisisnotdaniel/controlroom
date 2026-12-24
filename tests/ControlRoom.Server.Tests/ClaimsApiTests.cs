@@ -167,6 +167,127 @@ public sealed class ClaimsApiTests
         Assert.Equal(first.beta, stale.beta);
     }
 
+    [Fact]
+    public async Task Changes_FactoryClaimsPrintFollowsTheRootsOriginAndLeavesProjectPrintsAlone()
+    {
+        using TempFactoryRoot root = new();
+        (string develop, string rootRemote) = FactoryWithOrigin(root);
+        ClaimFixture.Project(root, "Beta", Backlog);
+        using ServerFactory factory = new(root.Path) { FactoryDevelopDir = develop };
+        using HttpClient client = factory.CreateTokenClient();
+        ClaimWatcher watcher = factory.Services.GetRequiredService<ClaimWatcher>();
+        await Rescan(factory, watcher);
+        using JsonDocument first = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        ClaimFixture.Push(rootRemote, "2", ClaimFixture.Message("2-two", "studio", "factory", "2026-03-01T08:00:00Z"));
+        await Rescan(factory, watcher);
+        using JsonDocument claimed = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        Assert.NotEqual(FactoryPrint(first, "claims"), FactoryPrint(claimed, "claims"));
+        AssertProjectPrintsEqual(first, claimed);
+
+        TempFactoryRoot.Git(rootRemote, "update-ref", "-d", "refs/factory/claims/2");
+        await Rescan(factory, watcher);
+        using JsonDocument released = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        Assert.NotEqual(FactoryPrint(claimed, "claims"), FactoryPrint(released, "claims"));
+        Assert.Equal(FactoryPrint(first, "claims"), FactoryPrint(released, "claims"));
+        AssertProjectPrintsEqual(first, released);
+    }
+
+    [Fact]
+    public async Task Changes_FactoryBacklogAndStoriesPrintsStayTheConstantsWhenTheFactoryBacklogChanges()
+    {
+        using TempFactoryRoot root = new();
+        (string develop, _) = FactoryWithOrigin(root);
+        using ServerFactory factory = new(root.Path) { FactoryDevelopDir = develop };
+        using HttpClient client = factory.CreateTokenClient();
+        await Rescan(factory, factory.Services.GetRequiredService<ClaimWatcher>());
+        using JsonDocument before = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        foreach (string folder in new[] { root.Path, develop })
+        {
+            string factoryFolder = Path.Combine(folder, "factory");
+            File.WriteAllText(Path.Combine(factoryFolder, "backlog.md"), "- [ ] [#9](backlog/009-new.md) Nine\n");
+            TempFactoryRoot.AddStory(factoryFolder, "009-new.md", "# Nine\n");
+        }
+
+        using JsonDocument after = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        Assert.Equal(FactoryPrint(before, "backlog"), FactoryPrint(after, "backlog"));
+        Assert.Equal(FactoryPrint(before, "stories"), FactoryPrint(after, "stories"));
+        Assert.Equal(ChangesEndpoint.FactoryBacklogPrint, FactoryPrint(after, "backlog"));
+        Assert.Equal(ChangesEndpoint.FactoryStoriesPrint, FactoryPrint(after, "stories"));
+    }
+
+    [Fact]
+    public async Task Changes_FactoryClaimsPrintReadsOnlyMemoryAndChangesOnlyAfterAScan()
+    {
+        using TempFactoryRoot root = new();
+        (string develop, string rootRemote) = FactoryWithOrigin(root);
+        ClaimFixture.Push(rootRemote, "2", ClaimFixture.Message("2-two", "studio", "factory", "2026-03-01T08:00:00Z"));
+        using ServerFactory factory = new(root.Path) { FactoryDevelopDir = develop };
+        using HttpClient client = factory.CreateTokenClient();
+        ClaimWatcher watcher = factory.Services.GetRequiredService<ClaimWatcher>();
+        await Rescan(factory, watcher);
+        using JsonDocument scanned = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        ClaimFixture.Push(rootRemote, "5", ClaimFixture.Message("5-five", "studio", "factory", "2026-03-01T08:00:00Z"));
+        for (int read = 0; read < 3; read++)
+        {
+            using JsonDocument again = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+            Assert.Equal(FactoryPrint(scanned, "claims"), FactoryPrint(again, "claims"));
+        }
+
+        await Rescan(factory, watcher);
+        using JsonDocument rescanned = JsonDocument.Parse(await client.GetStringAsync("/api/changes"));
+
+        Assert.NotEqual(FactoryPrint(scanned, "claims"), FactoryPrint(rescanned, "claims"));
+    }
+
+    /// <summary>A root repo on <c>main</c> with <c>factory/backlog.md</c>, a <c>develop</c> worktree (the factory's
+    /// develop folder), a bare origin and project Alpha with its own origin; returns (develop folder, root remote).</summary>
+    private static (string Develop, string Remote) FactoryWithOrigin(TempFactoryRoot root)
+    {
+        string factoryFolder = Path.Combine(root.Path, "factory");
+        Directory.CreateDirectory(factoryFolder);
+        File.WriteAllText(
+            Path.Combine(factoryFolder, "backlog.md"), "- [ ] [#2](backlog/002-a.md) Two\n- [ ] [#5](backlog/005-b.md) Five\n");
+        TempFactoryRoot.InitGit(root.Path, "main");
+        TempFactoryRoot.Git(root.Path, "branch", "develop");
+        string develop = Path.Combine(root.Path, ".develop");
+        TempFactoryRoot.Git(root.Path, "worktree", "add", "-q", develop, "develop");
+        string remote = root.AddBareRemote(root.Path);
+        ClaimFixture.Project(root, "Alpha", Backlog);
+        return (develop, remote);
+    }
+
+    /// <summary>Moves the clock 60 s and awaits a claim scan (scans run one at a time).</summary>
+    private static async Task Rescan(ServerFactory factory, ClaimWatcher watcher)
+    {
+        factory.Time.Now += TimeSpan.FromSeconds(60);
+        await watcher.Scan();
+    }
+
+    private static string FactoryPrint(JsonDocument changes, string print)
+    {
+        return changes.RootElement.GetProperty("projects").GetProperty("factory").GetProperty(print).GetString()!;
+    }
+
+    /// <summary>The jobs print and the Alpha and Beta entries (all three prints) are the same in both answers.</summary>
+    private static void AssertProjectPrintsEqual(JsonDocument expected, JsonDocument actual)
+    {
+        Assert.Equal(expected.RootElement.GetProperty("jobs").GetString(), actual.RootElement.GetProperty("jobs").GetString());
+        Assert.Equal(["Alpha", "Beta"], ProjectEntries(expected).Select(entry => entry.Name).ToArray());
+        Assert.Equal(ProjectEntries(expected), ProjectEntries(actual));
+    }
+
+    private static (string Name, string Prints)[] ProjectEntries(JsonDocument changes)
+    {
+        return [.. changes.RootElement.GetProperty("projects").EnumerateObject()
+            .Where(project => project.Name != "factory").Select(project => (project.Name, project.Value.GetRawText()))];
+    }
+
     /// <summary>Creates the client (the host's start scan begins), moves the clock 60 s, awaits a scan and returns
     /// <c>GET /api/backlogs</c>.</summary>
     private static async Task<JsonDocument> Scanned(ServerFactory factory)
