@@ -141,6 +141,9 @@ public sealed class WebAssetSplitTests
         ],
         ["board.js"] =
         [
+            // #31: a card chip reads "<reviewer> · <state>" in lower case.
+            ("// On the card a chip reads \"<reviewer> · <state>\" in lower case, so pending, pass, changes and unknown values differ\n// without colour; on the job page it reads \"<reviewer> <value>\" as the value is.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key + \" · \" + String(value).toLowerCase();\n",
+                "// On the card a chip shows only its reviewer (the value is in title); on the job page it also shows the value.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key;\n"),
             // #472: the open job page follows every board answer, with one bounded detail GET per board entry.
             ("  pollBoard();\n  await opening.loaded;\n  opening.loaded = null;\n}\n",
                 "  pollBoard();\n}\n"),
