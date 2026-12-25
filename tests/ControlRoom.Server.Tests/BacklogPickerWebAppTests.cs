@@ -240,7 +240,9 @@ public sealed class BacklogPickerWebAppTests
     }
 
     /// <summary>The function in <paramref name="text"/> whose header is <paramref name="start"/> (ending in its opening
-    /// brace), up to and including the brace that closes it.</summary>
+    /// brace), up to and including the brace that closes it. It counts every <c>{</c> and <c>}</c>, those in string,
+    /// template and regex literals and in comments too, so a function read this way must hold no unbalanced brace in a
+    /// literal or comment; one would fail the test or widen the text it checks.</summary>
     private static string FunctionText(string text, string start)
     {
         int from = text.IndexOf(start, StringComparison.Ordinal);
