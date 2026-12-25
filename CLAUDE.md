@@ -728,6 +728,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
   when it changes.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
+- `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 
 ## Lessons
 - Only use RoomKit types that are public in the pinned package; if a change needs an internal one, add a RoomKit item and release first.
