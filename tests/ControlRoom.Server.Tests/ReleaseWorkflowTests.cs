@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -130,10 +131,11 @@ public sealed partial class ReleaseWorkflowTests
             "if [ \"$(git rev-parse HEAD)\" != \"$MERGE_SHA\" ]; then",
             "if ! git merge-base --is-ancestor \"$MERGE_SHA\" origin/main; then",
             "          else\n            echo \"Only a push to develop or a merged release pull request makes a release\" >&2\n            exit 1\n",
+            "if ! TAGS=\"$(git tag --list 'v*')\"; then echo \"Could not list the tags\" >&2; exit 1; fi\n",
             "if [ \"$GITHUB_EVENT_NAME\" = \"push\" ]; then",
-            "RELEASE_VERSION=\"$(git tag --list 'v*' | sh .github/scripts/develop-version.sh \"$GITHUB_RUN_NUMBER\")\"",
+            "RELEASE_VERSION=\"$(printf '%s\\n' \"$TAGS\" | sh .github/scripts/develop-version.sh \"$GITHUB_RUN_NUMBER\")\"",
             "RELEASE_TARGET=\"$GITHUB_SHA\"",
-            "RELEASE_VERSION=\"$(git tag --list 'v*' | sh .github/scripts/release-version.sh \"$PR_TITLE\")\"",
+            "RELEASE_VERSION=\"$(printf '%s\\n' \"$TAGS\" | sh .github/scripts/release-version.sh \"$PR_TITLE\")\"",
             "RELEASE_TARGET=\"$MERGE_SHA\"",
             "echo \"RELEASE_VERSION=$RELEASE_VERSION\" >> \"$GITHUB_OUTPUT\"",
             "echo \"RELEASE_TARGET=$RELEASE_TARGET\" >> \"$GITHUB_OUTPUT\"",
@@ -155,8 +157,9 @@ public sealed partial class ReleaseWorkflowTests
             "- name: Prune old prereleases\n        continue-on-error: true\n",
             "case \"$RELEASE_VERSION\" in\n",
             "*-*)\n              echo \"Version $RELEASE_VERSION is a prerelease; nothing to prune\"\n              exit 0\n",
+            "if ! TAGS=\"$(gh release list --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName')\"; then echo \"Could not list the prereleases\" >&2; exit 1; fi\n",
             "set -o pipefail\n",
-            "gh release list --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName' |",
+            "printf '%s\\n' \"$TAGS\" |\n",
             "sh .github/scripts/old-prereleases.sh \"$RELEASE_VERSION\" |",
             "while IFS= read -r tag; do",
             "gh release delete \"$tag\" --cleanup-tag --yes || echo \"::warning::Could not delete prerelease $tag\"",
@@ -771,10 +774,11 @@ public sealed partial class ReleaseWorkflowTests
             JobBlock(yaml, "version"), StringComparison.Ordinal);
 
         // Everything from there on (the rest of version and all later jobs, steps and permissions) is byte for byte
-        // what it was before #471. Update this hash only with a deliberate change to those jobs.
+        // what it was before #471, apart from the deliberate #195 change (tags and prerelease listing read before the
+        // pipes). Update this hash only with a deliberate change to those jobs.
         int start = yaml.IndexOf("    # macos-15 is an Apple silicon (arm64) runner", StringComparison.Ordinal);
         Assert.True(start > 0);
-        Assert.Equal("ede9890c2fdb68a4b47f6d8ddd4485446ef173fc36f2596627141f18a3c854aa", Sha256(yaml[start..]));
+        Assert.Equal("b73cbbfd59b18bc5a39ae03cf4ba72d9e13b284ba9a7895514b0af6f8f333fde", Sha256(yaml[start..]));
     }
 
     [Fact]
@@ -1130,6 +1134,215 @@ public sealed partial class ReleaseWorkflowTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    private const string PushSha = "1111111111111111111111111111111111111111";
+    private const string MergeSha = "2222222222222222222222222222222222222222";
+
+    /// <summary>The Version step (#195): a failing <c>git tag</c>, with or without output, fails the step with a fixed
+    /// line and no output; no tags or two tags still give the version and commit.</summary>
+    [Theory]
+    [InlineData("push", "no tags", 0, "RELEASE_VERSION=0.0.1-develop.7\nRELEASE_TARGET=" + PushSha + "\n", "")]
+    [InlineData("push", "two tags", 0, "RELEASE_VERSION=0.2.1-develop.7\nRELEASE_TARGET=" + PushSha + "\n", "")]
+    [InlineData("push", "fails after a tag", 1, "", "Could not list the tags\n")]
+    [InlineData("push", "fails silently", 1, "", "Could not list the tags\n")]
+    [InlineData("pull_request", "no tags", 0, "RELEASE_VERSION=0.2.0\nRELEASE_TARGET=" + MergeSha + "\n", "")]
+    [InlineData("pull_request", "fails after a tag", 1, "", "Could not list the tags\n")]
+    [InlineData("pull_request", "fails silently", 1, "", "Could not list the tags\n")]
+    public async Task VersionStep_FailsWhenGitFailsAndStillWorksWithOrWithoutTags(string eventName, string git, int exit,
+        string output, string error)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string script = Assert.Single(RunBlocks(Step(JobBlock(Workflow(), "version"), "Version")));
+        string folder = Path.Combine(Path.GetTempPath(), "controlroom-version-" + Guid.NewGuid().ToString("N"));
+        string scripts = Path.Combine(folder, ".github", "scripts");
+        Directory.CreateDirectory(scripts);
+        try
+        {
+            foreach (string name in new[] { "develop-version.sh", "release-version.sh" })
+            {
+                File.Copy(Path.Combine(RepoFolder(), ".github", "scripts", name), Path.Combine(scripts, name));
+            }
+
+            string bin = FakeBin(folder,
+                ("git",
+                    "#!/bin/sh\n"
+                    + "if [ \"$1 $2\" = \"rev-parse HEAD\" ]; then echo \"$FAKE_HEAD\"; exit 0; fi\n"
+                    + "if [ \"$1 $2 $4\" = \"merge-base --is-ancestor origin/main\" ]; then exit 0; fi\n"
+                    + "if [ \"$1 $2 $3 $#\" = \"tag --list v* 3\" ]; then\n"
+                    + "  if [ -n \"$FAKE_TAGS\" ]; then printf '%s\\n' $FAKE_TAGS; fi\n"
+                    + "  exit \"$FAKE_TAG_EXIT\"\n"
+                    + "fi\n"
+                    + "exit 2\n"),
+                ("uname", "#!/bin/sh\nif [ \"$1\" = \"-m\" ]; then echo arm64; exit 0; fi\nexit 2\n"));
+            string outputFile = Path.Combine(folder, "github-output");
+            File.WriteAllText(outputFile, "");
+            (string tags, string tagExit) = git switch
+            {
+                "no tags" => ("", "0"),
+                "two tags" => ("v0.1.0 v0.2.0", "0"),
+                "fails after a tag" => ("v0.1.0", "128"),
+                _ => ("", "128"),
+            };
+            Dictionary<string, string> env = new()
+            {
+                ["GITHUB_EVENT_NAME"] = eventName,
+                ["GITHUB_REF"] = "refs/heads/develop",
+                ["GITHUB_SHA"] = PushSha,
+                ["GITHUB_RUN_NUMBER"] = "7",
+                ["GITHUB_REPOSITORY"] = Slug,
+                ["PR_MERGED"] = "true",
+                ["PR_HEAD_REF"] = "develop",
+                ["PR_HEAD_REPO"] = Slug,
+                ["MERGE_SHA"] = MergeSha,
+                ["PR_TITLE"] = "release v0.2.0",
+                ["GITHUB_OUTPUT"] = outputFile,
+                ["FAKE_HEAD"] = eventName == "push" ? PushSha : MergeSha,
+                ["FAKE_TAGS"] = tags,
+                ["FAKE_TAG_EXIT"] = tagExit,
+            };
+
+            (int code, string _, string errors) = await RunBash(folder, bin, script, env);
+
+            Assert.Equal(exit, code);
+            Assert.Equal(error, errors);
+            Assert.Equal(output, File.ReadAllText(outputFile));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The prune step (#195): a failing <c>gh release list</c>, with or without output, fails the step
+    /// before any delete; a good listing deletes exactly the old develop prereleases; a prerelease lists nothing.</summary>
+    [Theory]
+    [InlineData("0.2.1", "0", 0)]
+    [InlineData("0.2.1", "list", 1)]
+    [InlineData("0.2.1", "list-after-tags", 1)]
+    [InlineData("0.2.1-develop.7", "0", 0)]
+    public async Task PruneStep_DeletesOnlyAfterACompleteListing(string version, string list, int exit)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string script = Assert.Single(RunBlocks(Step(JobBlock(Workflow(), "release"), "Prune old prereleases")));
+        string folder = Path.Combine(Path.GetTempPath(), "controlroom-prune-" + Guid.NewGuid().ToString("N"));
+        string scripts = Path.Combine(folder, ".github", "scripts");
+        Directory.CreateDirectory(scripts);
+        try
+        {
+            File.Copy(Path.Combine(RepoFolder(), ".github", "scripts", "old-prereleases.sh"),
+                Path.Combine(scripts, "old-prereleases.sh"));
+            string tagFile = Path.Combine(folder, "tags.txt");
+            File.WriteAllText(tagFile, "v0.2.1-develop.7\nv0.1.9-develop.12\nv0.3.0-develop.1\nv0.2.0\n");
+            string log = Path.Combine(folder, "gh.log");
+            string bin = FakeBin(folder,
+                ("gh",
+                    "#!/bin/sh\n"
+                    + "printf '%s\\n' \"$*\" >> \"$GH_LOG\"\n"
+                    + "if [ \"$1 $2\" = \"release list\" ]; then\n"
+                    + "  case \"$FAKE_LIST\" in\n"
+                    + "    0) cat \"$FAKE_TAG_FILE\"; exit 0 ;;\n"
+                    + "    list) exit 1 ;;\n"
+                    + "    *) cat \"$FAKE_TAG_FILE\"; exit 1 ;;\n"
+                    + "  esac\n"
+                    + "fi\n"
+                    + "if [ \"$1 $2\" = \"release delete\" ]; then exit 0; fi\n"
+                    + "exit 2\n"));
+            Dictionary<string, string> env = new()
+            {
+                ["RELEASE_VERSION"] = version,
+                ["GH_LOG"] = log,
+                ["FAKE_LIST"] = list,
+                ["FAKE_TAG_FILE"] = tagFile,
+            };
+
+            (int code, string output, string errors) = await RunBash(folder, bin, script, env);
+            string calls = File.Exists(log) ? File.ReadAllText(log) : "";
+
+            Assert.Equal(exit, code);
+            if (version.Contains('-', StringComparison.Ordinal))
+            {
+                Assert.Equal("", calls);
+                Assert.Equal("", errors);
+                Assert.Equal("Version 0.2.1-develop.7 is a prerelease; nothing to prune\n", output);
+            }
+            else if (exit == 0)
+            {
+                Assert.Equal("", errors);
+                Assert.Equal(
+                    "release list --limit 1000 --json tagName,isPrerelease --jq .[] | select(.isPrerelease) | .tagName\n"
+                    + "release delete v0.2.1-develop.7 --cleanup-tag --yes\n"
+                    + "release delete v0.1.9-develop.12 --cleanup-tag --yes\n",
+                    calls);
+                Assert.Equal("Deleting prerelease v0.2.1-develop.7\nDeleting prerelease v0.1.9-develop.12\n", output);
+            }
+            else
+            {
+                Assert.Equal("Could not list the prereleases\n", errors);
+                Assert.DoesNotContain("delete", calls, StringComparison.Ordinal);
+                Assert.Equal("", output);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Writes each fake program into <c>bin/</c> of the test's folder, executable, and returns that folder.</summary>
+    [UnsupportedOSPlatform("windows")]
+    private static string FakeBin(string folder, params (string Name, string Body)[] programs)
+    {
+        string bin = Path.Combine(folder, "bin");
+        Directory.CreateDirectory(bin);
+        foreach ((string name, string body) in programs)
+        {
+            string file = Path.Combine(bin, name);
+            File.WriteAllText(file, body);
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        return bin;
+    }
+
+    /// <summary>Runs a step's script as GitHub's default <c>run:</c> shell does (<c>bash -e</c>) in the folder, with
+    /// only the given variables, HOME and a PATH that finds the fakes first.</summary>
+    private static async Task<(int Code, string Output, string Errors)> RunBash(string folder, string bin, string script,
+        Dictionary<string, string> env)
+    {
+        string scriptFile = Path.Combine(folder, "step.sh");
+        File.WriteAllText(scriptFile, script + "\n");
+        ProcessStartInfo start = new("/bin/bash")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            WorkingDirectory = folder,
+        };
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add(scriptFile);
+        start.Environment.Clear();
+        start.Environment["PATH"] = bin + ":/usr/bin:/bin";
+        start.Environment["HOME"] = folder;
+        foreach ((string name, string value) in env)
+        {
+            start.Environment[name] = value;
+        }
+
+        using Process process = Process.Start(start)!;
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        Assert.True(process.WaitForExit(TimeSpan.FromSeconds(30)), "the step script did not exit within 30 s");
+        process.WaitForExit();
+        return (process.ExitCode, await stdout, await stderr);
     }
 
     [Fact]
