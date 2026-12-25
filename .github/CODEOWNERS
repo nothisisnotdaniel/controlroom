@@ -1,0 +1,6 @@
+# Code owners for ControlRoom (#196).
+# Every change under .github/ (the workflows, their scripts and this file) needs the owner's review once
+# "Require review from Code Owners" is on for develop in branch protection (the owner's step).
+# CodeOwnersTests checks that this file holds exactly the one rule below.
+
+/.github/ @nothisisnotdaniel

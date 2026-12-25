@@ -320,7 +320,10 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `<changes-result> <tests-output> <windows-result> <macos-result>`, the needs results only through `env:`), which
   passes only for `success true success success` or `success false skipped skipped` and otherwise exits 1 with a
   fixed stderr line. No ZIP or tarball builds on pull requests. A fork PR gets a read-only token and may fail the
-  RoomKit restore (the check fails closed).
+  RoomKit restore (the check fails closed). `.github/CODEOWNERS` (#196) holds the one rule `/.github/
+  @nothisisnotdaniel` (it covers the workflows, `pr-tests-result.sh` and the file itself; `CodeOwnersTests` keeps it);
+  it only requests review until the owner turns on "Require review from Code Owners" for `develop` in branch
+  protection, which is the owner's step, never a job's.
 - **Windows releases:** CI tests the same release commit on `windows-latest` and macOS, each OS in two parallel
   parts (`windows-tests`, `macos-tests`); the `windows` job runs after `windows-tests` and in parallel with `macos`. The Windows ZIP contains
   the self-contained single-file `controlroom.exe`, both PowerShell scripts and `wwwroot`. CI runs the extracted
@@ -698,6 +701,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `ReleaseWorkflowTests` reads `release.yml` as text and runs `.github/scripts/signing-cert.sh`;
     `PullRequestWorkflowTests` reads `pull-request.yml` as text and compares its test jobs with release.yml's (both use
     the shared YAML helpers in `WorkflowYaml`); `PrTestsResultScriptTests` runs `pr-tests-result.sh` (`CiScript.RunWithError`);
+    `CodeOwnersTests` reads `.github/CODEOWNERS` and checks its one rule;
     `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
     `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`;
     `RestoreScriptTests` runs a temp copy of `scripts/restore.sh` with fake `security` and `dotnet` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
