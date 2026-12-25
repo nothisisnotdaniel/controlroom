@@ -20,7 +20,7 @@ public sealed partial class WeekNoPythonTests
     public void ServerCodeAndWeekFiles_HoldNoRunnerOrJobPyCall()
     {
         List<string> files = [.. SourceFiles(Path.Combine(Repo, "src", "ControlRoom.Server"))];
-        Assert.Contains(files, file => file.EndsWith("WeekResolver.cs", StringComparison.Ordinal));
+        Assert.Contains(files, file => file.EndsWith("WeekEndpoint.cs", StringComparison.Ordinal));
         Assert.Contains(files, file => file.EndsWith("week.js", StringComparison.Ordinal));
         files.AddRange(WeekTests.Select(name => Path.Combine(Repo, "tests", "ControlRoom.Server.Tests", name)));
         files.Add(Path.Combine(Repo, "README.md"));

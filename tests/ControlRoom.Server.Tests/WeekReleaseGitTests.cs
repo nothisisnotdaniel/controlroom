@@ -99,9 +99,6 @@ public sealed class WeekReleaseGitTests
         Assert.Null(release["lastTag"]);
         Assert.Null(release["mergesSince"]);
         Assert.Equal("missing", (string)release["status"]!);
-        Assert.False(WeekResolver.IsSafeTag("v1.0.0;x"));
-        Assert.False(WeekResolver.IsSafeTag("v" + new string('1', 101)));
-        Assert.True(WeekResolver.IsSafeTag("v1.2.3-rc.1+b_2"));
     }
 
     [Fact]
@@ -151,9 +148,17 @@ public sealed class WeekReleaseGitTests
         TempFactoryRoot.Git(repo, "merge", "-q", "--no-ff", "-m", "merge " + name, name);
     }
 
+    /// <summary>The release line resolved by RoomKit's <see cref="WeekPlanReader"/>: a plan of week 202649 with only
+    /// this release, read as <c>releases[0]</c> of the resolved plan.</summary>
     private static async Task<JsonObject> Resolve(TempFactoryRoot root, string release)
     {
-        WeekResolver resolver = new(root.Path, Path.Combine(root.Path, "no-develop"));
-        return await resolver.ResolveRelease((JsonObject)JsonNode.Parse(release)!);
+        WeekApiTests.AddPlan(root.Path, WeekApiTests.WeekTwo,
+            "{\"format\":1,\"week\":{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\"},\"goals\":[],\"tasks\":[],"
+            + "\"releases\":[" + release + "]}");
+        WeekPlanReader reader = new(root.Path, null, Path.Combine(root.Path, "no-develop"),
+            new WeekJobFiles("factory/jobs", "state.json"));
+        JsonObject? plan = await reader.ResolveJson("202649");
+        Assert.NotNull(plan);
+        return (JsonObject)plan["releases"]![0]!.DeepClone();
     }
 }

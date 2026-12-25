@@ -1,11 +1,14 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>AC-1, AC-3, AC-4, AC-6: the C# week code against what the factory's job.py printed for the same files
-/// (<c>WeekCases/README.md</c>). Each case's <c>root/</c> is copied to its own temp root outside any git repo, its
-/// <c>develop/</c> to a second one, and the result must equal the expected JSON exactly.</summary>
+/// <summary>AC-1, AC-3, AC-4, AC-6 (#202 AC-5): RoomKit's <see cref="WeekPlanReader"/> against what the factory's
+/// job.py printed for the same files (<c>WeekCases/README.md</c>). Each case's <c>root/</c> is copied to its own temp
+/// root outside any git repo, its <c>develop/</c> to a second one, and the result must equal the expected JSON
+/// exactly. A case with <c>github/</c> goes through <see cref="WeekPlanReader.Answer(string, DateOnly,
+/// GithubBacklogs, CancellationToken)"/> over the snapshot of a host whose fake job.py prints those files.</summary>
 public sealed class WeekParityTests
 {
     /// <summary>The cases the spec asks for at least.</summary>
@@ -14,6 +17,15 @@ public sealed class WeekParityTests
         "tasks", "jobs", "refs-missing", "releases-no-repo", "list", "invalid-unknown-key", "invalid-format-float",
         "invalid-monday", "invalid-name-mismatch", "invalid-done-with-ref", "invalid-ref-long", "github",
     ];
+
+    /// <summary>The day the cases are read on: Thursday of week 202649.</summary>
+    internal static readonly DateOnly Today = new(2026, 12, 3);
+
+    /// <summary>The job files of the factory's own layout, as in the cases.</summary>
+    internal static readonly WeekJobFiles FactoryJobs = new("factory/jobs", "state.json");
+
+    /// <summary>The options the endpoint's <c>Results.Json</c> writes with.</summary>
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static string CasesFolder => Path.Combine(AppContext.BaseDirectory, "WeekCases");
 
@@ -50,56 +62,59 @@ public sealed class WeekParityTests
         }
 
         JsonObject spec = (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "case.json")))!;
-        string plans = WeekPlans.PlansDir(root.Path, null);
+        WeekPlanReader reader = new(root.Path, null, developRoot, FactoryJobs);
 
-        JsonArray rows = WeekPlans.ListPlans(plans, new DateOnly(2026, 12, 3))!;
-        foreach (JsonNode? row in rows)
+        // job.py's rows without the file name, which WeekEntry drops.
+        JsonArray rows = [.. reader.ListWeeks(Today)!.Select(entry => (JsonNode?)new JsonObject
         {
-            Assert.True(((JsonObject)row!).Remove("current"));
+            ["week"] = entry.Week,
+            ["from"] = entry.From,
+            ["to"] = entry.To,
+        })];
+        JsonArray expectedList = (JsonArray)JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "expected-list.json")))!;
+        foreach (JsonNode? row in expectedList)
+        {
+            Assert.True(((JsonObject)row!).Remove("file"));
         }
 
-        AssertSame(Path.Combine(folder, "expected-list.json"), rows);
+        AssertSame(expectedList, rows);
 
         string week = (string)spec["week"]!;
-        string? path = WeekPlans.WeekPlan(plans, week);
-        JsonObject? plan = path is null ? null : WeekPlans.LoadPlan(path);
-        if (spec["fails"]?.GetValue<bool>() == true)
+        string expectedFile = Path.Combine(folder, "expected.json");
+        GithubBacklogs? github = await Github(folder, root.Path);
+        if (github is null)
         {
-            Assert.Null(plan);
-            Assert.False(File.Exists(Path.Combine(folder, "expected.json")));
+            JsonObject? resolved = await reader.ResolveJson(week);
+            if (spec["fails"]?.GetValue<bool>() == true)
+            {
+                Assert.Null(resolved);
+                Assert.False(File.Exists(expectedFile));
+                return;
+            }
+
+            Assert.NotNull(resolved);
+            AssertSame(JsonNode.Parse(File.ReadAllText(expectedFile))!, resolved);
             return;
         }
 
-        Assert.NotNull(path);
-        Assert.NotNull(plan);
-        JsonObject resolved = await new WeekResolver(root.Path, developRoot, await Github(folder, root.Path))
-            .ResolvePlan(plan, path);
-        AssertSame(Path.Combine(folder, "expected.json"), resolved);
+        // A GitHub case resolves only over the snapshot: the answer is 200 with expected.json's typed plan.
+        Assert.NotEqual(true, spec["fails"]?.GetValue<bool>());
+        WeekAnswer answer = await reader.Answer(week, Today, github);
+        Assert.Equal(200, answer.StatusCode);
+        Assert.Null(answer.ErrorBody);
+        WeekPlan expected = JsonSerializer.Deserialize<WeekPlan>(File.ReadAllText(expectedFile), JsonOptions)!;
+        Assert.Equal(JsonSerializer.Serialize(expected, JsonOptions), JsonSerializer.Serialize(answer.Response!.Plan, JsonOptions));
     }
 
-    /// <summary>The release lines of a case run git in the temp root, which is in no repo: all <c>missing</c>.
-    /// </summary>
-    [Fact]
-    public void TempRootsAreOutsideAnyGitRepo()
-    {
-        using TempFactoryRoot root = new();
-        DirectoryInfo? current = new(root.Path);
-        while (current is not null)
-        {
-            Assert.False(Path.Exists(Path.Combine(current.FullName, ".git")), current.FullName);
-            current = current.Parent;
-        }
-    }
-
-    /// <summary>The GitHub backlogs of a case (#193): none without a <c>github/</c> folder; else a host over the
-    /// case's root whose fake job.py prints <c>github/&lt;P&gt;.json</c> for <c>backlog show --project=P</c>, once
+    /// <summary>The GitHub backlogs of a case (#193): <c>null</c> without a <c>github/</c> folder; else a host over
+    /// the case's root whose fake job.py prints <c>github/&lt;P&gt;.json</c> for <c>backlog show --project=P</c>, once
     /// every one of those projects is read.</summary>
-    private static async Task<GithubBacklogs> Github(string folder, string root)
+    private static async Task<GithubBacklogs?> Github(string folder, string root)
     {
         string shows = Path.Combine(folder, "github");
         if (!Directory.Exists(shows))
         {
-            return GithubBacklogs.None;
+            return null;
         }
 
         Dictionary<string, string> outputs = Directory.GetFiles(shows, "*.json")
@@ -120,10 +135,23 @@ public sealed class WeekParityTests
         return reader.Snapshot();
     }
 
-    private static void AssertSame(string expectedFile, JsonNode actual)
+    /// <summary>The release lines of a case run git in the temp root, which is in no repo: all <c>missing</c>.
+    /// </summary>
+    [Fact]
+    public void TempRootsAreOutsideAnyGitRepo()
     {
-        JsonNode? expected = JsonNode.Parse(File.ReadAllText(expectedFile));
+        using TempFactoryRoot root = new();
+        DirectoryInfo? current = new(root.Path);
+        while (current is not null)
+        {
+            Assert.False(Path.Exists(Path.Combine(current.FullName, ".git")), current.FullName);
+            current = current.Parent;
+        }
+    }
+
+    private static void AssertSame(JsonNode expected, JsonNode actual)
+    {
         JsonNode? reparsed = JsonNode.Parse(actual.ToJsonString());
-        Assert.True(JsonNode.DeepEquals(expected, reparsed), expectedFile + "\n" + reparsed!.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(expected, reparsed), expected.ToJsonString() + "\n" + reparsed!.ToJsonString());
     }
 }

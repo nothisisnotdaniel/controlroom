@@ -1,8 +1,9 @@
 # This week parity cases (#192)
 
-ControlRoom works the weekly plan out in C# (`WeekPlans.cs`, `WeekResolver.cs`) with the rules of the
-factory's `job.py week` (factory #102, #129). These cases keep the two in step: `WeekParityTests` runs the C#
-code on each case and expects exactly what `job.py` printed for it. ControlRoom never runs Python; the
+ControlRoom works the weekly plan out in C# through RoomKit's public `WeekPlanReader` (#202; RoomKit's own
+`WeekPlans` and `WeekResolver` hold the rules) with the rules of the factory's `job.py week` (factory #102, #129).
+These cases keep the two in step: `WeekParityTests` runs RoomKit's reader on each case (`ListWeeks`, `ResolveJson`,
+and for `github` `Answer` over a GitHub snapshot) and expects exactly what `job.py` printed for it. ControlRoom never runs Python; the
 expected files were made once by hand with the recipe below.
 
 ## One folder per case
@@ -46,23 +47,12 @@ The temp folder must be outside any git repo, so the releases find no repo.
 
 ## What the C# code copies
 
-| job.py | C# |
-|--------|----|
-| `plans_dir`, `plan_names`, `current_plan`, `week_plan`, `list_plans` | `WeekPlans.PlansDir`, `PlanNames`, `CurrentPlan`, `WeekPlan`, `ListPlans` |
-| `load_plan`, `small_bytes`, `small_file` | `WeekPlans.LoadPlan`, `SmallBytes`, `SmallFile` |
-| `check_plan`, `check_week`, `check_goal`, `check_task`, `check_release` | `WeekPlans.CheckPlan`, `CheckWeek`, `CheckGoal`, `CheckTask`, `CheckRelease` |
-| `plan_keys`, `plan_list`, `plan_line`, `plan_ref`, `plan_day` | `WeekPlans.PlanKeys`, `CheckPlan`, `PlanLine`, `PlanRef`, `PlanDay` |
-| `PLAN_*`, `GOAL_STATUSES`, `TASK_OWNERS`, `WEEK_START`, `DAILY_DATE`, `DAILY_PROJECT` | `WeekPlans` constants and regexes |
-| `resolve_plan`, `resolve_task`, `resolve_release` | `WeekResolver.ResolvePlan`, `ResolveTask`, `ResolveRelease` |
-| `plan_item`, `ref_done`, `item_status`, `story_stages`, `story_parts`, `qualified` | `WeekResolver` members of the same names |
-| `waits_for` (with `bad`), `met`, `job_stage` | `WeekResolver.WaitsFor`, `Met`, `JobStage` |
-| `local_items`, `items`, `read_dir`, `develop_dir`, `github_row` | `WeekResolver.Backlog`, `Items`, `ReadDir`, `DevelopDir`, `IsGithubBacklog` |
-| `ghbacklog.lines`, `item_line`, `story_path` (a GitHub backlog's item lines) | `WeekResolver.GithubItems` |
-| `find_project`, `is_project`, `ref`, `title` | `WeekResolver.FindProject`, `IsProject`, `Ref`, `Title` |
-| `job_states`, `job_folders`, `read_job_state` | `WeekResolver.JobStates`, `ReadJobState` (the root's `factory/jobs` only) |
-| `ITEM`, `REF`, `AFTER`, `DEP`, `DONE_BY`, `DEVELOP_TAG`, `ACTIVE`, `state.WAIT` | `WeekResolver` regexes and constants |
+The job.py functions and the RoomKit members that copy them (each marked `/// job.py: <name>`) are listed in
+RoomKit's own `tests/RoomKit.Tests/WeekCases/README.md`; ControlRoom has no week code of its own beyond
+`WeekEndpoint`, which wires the reader.
 
 By choice, unlike job.py (see the This week rule in `CLAUDE.md`): a GitHub backlog's items come from RoomKit's
 watcher memory (`GithubBacklogReader.Snapshot()`), never from running job.py, and a GitHub backlog that is still
-loading or failed makes the whole answer `week_failed`; jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, and a last tag outside
-`^v[0-9A-Za-z._+-]{0,100}$` gives `missing`.
+loading or failed makes the whole answer `week_failed`; jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a last tag outside
+`^v[0-9A-Za-z._+-]{0,100}$` gives `missing`, and a project folder or `CLAUDE.md` that is a link is no project
+(RoomKit's job 564 fix; `WeekApiTests.Links`).

@@ -112,7 +112,7 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting(AccessToken.ConfigKey, TokenFile);
         builder.UseSetting(
             FactoryBacklog.ConfigKey, FactoryDevelopDir ?? factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
-        builder.UseSetting(WeekPlans.ConfigKey, PlansDir ?? Path.Combine(factoryRoot, "plans"));
+        builder.UseSetting(WeekPlanReader.PlansConfigKey, PlansDir ?? Path.Combine(factoryRoot, "plans"));
         builder.UseSetting(
             PlanUsageReader.ConfigKey, PrwatchStatusFile ?? Path.Combine(factoryRoot, "prwatch-missing", "status.json"));
         if (tailnetHost is not null)
