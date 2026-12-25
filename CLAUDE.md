@@ -194,7 +194,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     array only non-draft `vX.Y.Z` or `vX.Y.Z-develop.N` tags, the highest by SemVer); no redirects, 10 s timeout.
     The banner shows a result only for the channel it was found on. Endpoints, keys and the token are never logged (status codes
     only). A payload holds only `kind`, `project`, `job`, `stage`, `version`, a fixed `reason` and `count`, never
-    record or backlog text; an `update` payload is exactly `kind`, `version` and `reason`, sent once per version;
+    record or backlog text; an `update` payload is exactly `kind`, `version`, `reason` and `badge`, sent once per version;
     an `updated` payload is exactly `kind`, `version`, `previous`, `reason`, an `update_failed` payload exactly
     `kind`, `version` and the result's fixed code as `reason`, each sent once per updater run. Apart from these, git
     runs `push -q origin develop` after a backlog edit on develop (a project's checkout or the factory's develop
