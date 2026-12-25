@@ -243,7 +243,11 @@ security add-generic-password -s roomkit-nuget -a "$USER" -w
 
 Then run `scripts/restore.sh` once, and again after each RoomKit bump. It reads the token from the Keychain item
 `roomkit-nuget` (account `$USER`) and sets it only for that one `dotnet restore`, so no shell or other program
-inherits it; it also works in shells that do not read your shell profile, such as the factory's agents. When macOS
+inherits it; it also works in shells that do not read your shell profile, such as the factory's agents. The restore
+runs with `--disable-build-servers -nodeReuse:false`, so no MSBuild node or build server that holds the token in its
+environment outlives it. The script refuses every argument that would send the token to another NuGet config or feed
+(`--configfile`, `--source` and `-s` in any form, `@` response files and the `RestoreConfigFile`, `RestoreSources` and
+`RestoreAdditionalProjectSources` properties) before it reads the Keychain. When macOS
 asks whether `security` may read the item, choose "Allow". Once RoomKit is in `~/.nuget/packages`, `dotnet build` and
 `dotnet test` need no token. The environment variable and the user-level source above stay as options for your own
 terminals and for Windows.
