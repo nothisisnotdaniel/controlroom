@@ -84,7 +84,7 @@ public sealed partial class ServiceWorkerTests
         string js = await Fetch();
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v40\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v41\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/edit.js\",\n", room, StringComparison.Ordinal);
         Assert.Contains("  \"/counts.js\",\n", room, StringComparison.Ordinal);
         Assert.Contains("  \"/live.js\",\n", room, StringComparison.Ordinal);
@@ -137,12 +137,16 @@ public sealed partial class ServiceWorkerTests
         // cache.match is read only inside the rejection branch, which returns before any ok/put code.
         Assert.True(rejected < match && match < fallback && fallback < ok, "cache only when the fetch rejects");
         Assert.True(ok < put && put < answer, "only ok responses are stored, every answer is returned");
-        Assert.Single(CacheMatch().Matches(js));
+        // RoomKit 0.8.0: a refused address (421) is never stored; the cached shell answers when there is one.
+        int refused = body.IndexOf("if (response.status === 421) {", StringComparison.Ordinal);
+        int refusedFallback = body.IndexOf("return cached || response;", StringComparison.Ordinal);
+        Assert.True(fallback < refused && refused < refusedFallback && refusedFallback < ok, "421 answers before any put");
+        Assert.Equal(2, CacheMatch().Matches(js).Count);
         Assert.Single(Put().Matches(js));
         Assert.Single(FetchCall().Matches(js));
         Assert.DoesNotContain("return cached;", js, StringComparison.Ordinal);
-        Assert.Equal(1, CountOf(body, "return cached"));
-        Assert.Equal(2, CountOf(body, "return "));
+        Assert.Equal(2, CountOf(body, "return cached"));
+        Assert.Equal(3, CountOf(body, "return "));
     }
 
     [Fact]

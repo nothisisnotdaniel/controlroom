@@ -723,6 +723,7 @@ function renderBacklogPicker() {
   select.addEventListener("change", () => {
     storeBacklogProject(select.value);
     applyBacklogChoice();
+    syncSearchProject();
   });
   picker.append(label, select);
   return picker;
@@ -747,6 +748,20 @@ function chooseBacklogProject(name) {
   }
   storeBacklogProject(name);
   applyBacklogChoice();
+  syncSearchProject();
+}
+
+// Search (RoomKit's search.js) uses the project the Backlogs picker shows; "" (no readable project) means all
+// projects. Passed only when it changed, so a live refresh or a new show does not search again for nothing.
+let searchProjectPassed = null;
+
+function syncSearchProject() {
+  const project = chosenBacklogProject() ?? "";
+  if (project === searchProjectPassed) {
+    return;
+  }
+  searchProjectPassed = project;
+  setRoomKitSearchProject(project);
 }
 
 // After a live refresh: the picker follows the readable list. Its options are rebuilt only when the names changed,
@@ -778,6 +793,7 @@ function showProjects(projects) {
   readableProjects = readableNames(projects);
   const sections = projects.map(renderProject);
   show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);
+  syncSearchProject();
 }
 
 // The backlogs response; throws on a network error or an error status.
@@ -878,6 +894,7 @@ async function refreshBacklogs(names) {
   } else {
     updateBacklogPicker(main);
     applyBacklogChoice();
+    syncSearchProject();
   }
   restoreListScroll(main, scroll);
   return left;

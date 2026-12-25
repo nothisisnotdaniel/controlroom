@@ -34,12 +34,12 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - **Safety rules:**
   - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
     (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
-    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project <P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
+    on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project=<P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
     `/api/backlog/change` (order, stop line, approve, done, drop, add, capture, title, story, note and category, with the
     story text on job.py's stdin). Requests read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per
     request), never run job.py and never read such a project's `backlog.md`; file projects never run it. Since
     RoomKit 0.7.1 the `factory` row counts too (#211): with `"backlog": "github"` the factory is read the same way
-    (`--project factory`); without it the factory keeps its file backlog and never runs job.py. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
+    (`--project=factory`); without it the factory keeps its file backlog and never runs job.py. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so `FACTORY_PYTHON` and
     that environment are trusted operator input.
   - The server never runs a shell command, `claude` or any program built from request input. Git is called
     with a fixed argument list (`ProcessStartInfo.ArgumentList`), never through a shell. Besides the project repos,
@@ -223,7 +223,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.7.1" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.8.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
   the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
@@ -372,16 +372,17 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v40`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v41`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
     the blocked (`needs-human`) count over every project (`appBadgeCount`: RoomKit's `countJobs`, the same count as
     `#blocked-count`, capped at 999, `null` while unknown, then nothing is set) through RoomKit's `setRoomKitBadge`
     (`push.js`), which clears it at 0; no app file calls the Badging API itself. iOS shows the badge only for the
-    Home Screen web app with notification permission. The badge changes only while the app is open and loads the job counts:
-    server pushes do not carry `badge` yet (RoomKit 0.2.0 has no server-side badge), so it can be stale while the app is
-    closed.
+    Home Screen web app with notification permission. While the app is closed, every server push carries `badge` =
+    the blocked count (#185, RoomKit 0.8.0's `FactoryModule` default source: jobs in `BlockedStages`, the in-app rule,
+    read fresh at each push, capped at 999, 0 when none is blocked; test and update pushes too), and the service worker
+    sets it; ControlRoom registers no badge source of its own (no `IPushBadgeSource`, no `SetPushBadge`).
   - Scripts: every app value of `launch-agent.sh` and `updater.sh` is in the block between `# roomkit:app-begin`
     and `# roomkit:app-end` (assignments only); outside it `scripts/launch-agent.sh` and `scripts/updater.sh` are
     byte-identical to the restored package's copies (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
@@ -576,7 +577,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `, N task(s)` / `, N unapproved`; fixed texts in `CountTexts`; fetched at page load, after a token is saved, after every
     committed change and on a live backlog change; `#inbox` and `#tasks` route to Backlogs, replaced by `#backlogs` with
     `history.replaceState`, scrolled to the top; #138: the two badges on the Jobs tab icon, `countJobs` over every job of one `/api/board` answer (`fetchBoard`, ignoring the board's project filter): `running` stages in `RunningStages`, `blocked` `needs-human`, `null` without a `jobs` array; `jobCounts` `null` while unknown, its own request counter, `, N running` / `, N blocked` through `showCountBadge`; fetched at page load and after a token is saved), `search.js` (search at the top of Backlogs (#133),
-    read-only: the form (field `Search backlogs`, mark, project and category selects, the project list from the first answer) is
+    read-only: the form (field `Search backlogs`, mark and category selects; the project is the Backlogs picker's (`docs/search.md`)) is
     built once into `div#backlog-search` and kept, so Back finds it as it was; while the field or a filter is set `#backlogs` has
     the class `searching` and CSS hides every child but the box (results in place of the backlog), cleared it shows the backlog again; one `/api/search` per change through `authFetch`, older answers
     dropped by a request counter, nothing sent with an empty field and no filter; only the results are replaced; fixed
@@ -733,6 +734,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   when it changes.
 - `docs/server-port.md`: running a second server on a free loopback port (#925): what `--urls`/`ASPNETCORE_URLS`
   accept, what is refused, what follows the port and how the tests keep `RoomContext` safe.
+- `docs/search.md`: where search gets its project (#222): RoomKit 0.8.0's `setRoomKitSearchProject`, fed by the
+  Backlogs picker through `syncSearchProject`, when it runs, and that `""` means all projects.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 

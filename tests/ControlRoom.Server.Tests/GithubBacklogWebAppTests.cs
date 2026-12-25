@@ -289,15 +289,15 @@ public sealed class GithubBacklogWebAppTests
         Assert.DoesNotContain("github_backlog\"}", doc, StringComparison.Ordinal);
         foreach (string row in new[]
         {
-            "| `approve` | `backlog approve --project P N` |",
-            "| `done` | `backlog done --project P N` |",
-            "| `drop` | `backlog drop --project P N` |",
-            "| `title` | `backlog title --project P N -- <title>` |",
-            "| `note` | `backlog note --project P N -- <note>` |",
-            "| `category` | `category --project P N <name>` |",
-            "| `capture` | `backlog capture --project P --title=<title> --text=<text> --note=<CaptureNote>` |",
-            "| `add` | `add --project P [--top] -- <json>` |",
-            "| `story` | `backlog story --project P --expect-story=<storyVersion> N`, the markdown on stdin |",
+            "| `approve` | `backlog approve --project=P N` |",
+            "| `done` | `backlog done --project=P N` |",
+            "| `drop` | `backlog drop --project=P N` |",
+            "| `title` | `backlog title --project=P N -- <title>` |",
+            "| `note` | `backlog note --project=P N -- <note>` |",
+            "| `category` | `category --project=P N <name>` |",
+            "| `capture` | `backlog capture --project=P --title=<title> --text=<text> --note=<CaptureNote>` |",
+            "| `add` | `add --project=P [--top] -- <json>` |",
+            "| `story` | `backlog story --project=P --expect-story=<storyVersion> N`, the markdown on stdin |",
         })
         {
             Assert.Contains(row, doc, StringComparison.Ordinal);
@@ -309,9 +309,9 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v40\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v41\";", room, StringComparison.Ordinal);
         string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
-        Assert.Contains("`CacheVersion` (`v40`)", claude, StringComparison.Ordinal);
+        Assert.Contains("`CacheVersion` (`v41`)", claude, StringComparison.Ordinal);
         // The old version, built from its number so no test file holds its text (only older ledger lines do).
         Assert.DoesNotContain("`v" + (38 - 1) + "`", claude, StringComparison.Ordinal);
     }

@@ -116,7 +116,7 @@ public sealed partial class SearchWebAppTests
             "function showSearching(searching) {\n  document.getElementById(\"backlogs\").classList.toggle(SearchingClass, searching);\n}",
             js, StringComparison.Ordinal);
         Assert.Contains(
-            "if (text === \"\" && mark === \"\" && project === \"\" && category === \"\") {\n    showSearchStatus(\"\");\n    showSearchResults([]);\n    showSearching(false);\n    return true;\n  }\n  showSearching(true);\n",
+            "if (text === \"\" && mark === \"\" && category === \"\") {\n    showSearchStatus(\"\");\n    showSearchResults([]);\n    showSearching(false);\n    return true;\n  }\n  showSearching(true);\n",
             js, StringComparison.Ordinal);
         Assert.Contains("field.placeholder = SearchTexts.hint;", js, StringComparison.Ordinal);
     }
@@ -132,7 +132,7 @@ public sealed partial class SearchWebAppTests
     }
 
     [Fact]
-    public async Task SearchJs_HasALabelledSearchFieldAndTheMarkAndProjectSelects()
+    public async Task SearchJs_HasALabelledSearchFieldAndTheMarkSelect_AndNoProjectSelect()
     {
         string js = await Fetch("/search.js");
 
@@ -143,14 +143,32 @@ public sealed partial class SearchWebAppTests
         Assert.Contains("field.setAttribute(\"autocapitalize\", \"off\");", js, StringComparison.Ordinal);
         Assert.Contains("field.spellcheck = false;", js, StringComparison.Ordinal);
         Assert.Contains("allMarks: \"All marks\",", js, StringComparison.Ordinal);
-        Assert.Contains("allProjects: \"All projects\",", js, StringComparison.Ordinal);
         Assert.Contains(
             "  [\"\", SearchTexts.allMarks],\n  [\"open\", \"Open\"],\n  [\"approval\", \"Proposed\"],\n  [\"task\", \"Tasks\"],\n  [\"done\", \"Done\"],\n",
             js, StringComparison.Ordinal);
-        Assert.Contains("project.appendChild(searchOption(\"\", SearchTexts.allProjects));", js, StringComparison.Ordinal);
-        Assert.Contains("fillSearchProjects(result.projects);", js, StringComparison.Ordinal);
         Assert.Contains("searchLabel(SearchTexts.markLabel, \"search-mark\")", js, StringComparison.Ordinal);
-        Assert.Contains("searchLabel(SearchTexts.projectLabel, \"search-project\")", js, StringComparison.Ordinal);
+        // RoomKit 0.8.0: the project comes from the host (setRoomKitSearchProject), never from a select of its own.
+        Assert.DoesNotContain("\"search-project\")", js, StringComparison.Ordinal);
+        Assert.DoesNotContain("project.id = \"search-project\";", js, StringComparison.Ordinal);
+        Assert.DoesNotContain("allProjects", js, StringComparison.Ordinal);
+        Assert.DoesNotContain("fillSearchProjects", js, StringComparison.Ordinal);
+    }
+
+    /// <summary>#222 AC-9: RoomKit 0.8.0's served search.js takes the project from the host: it defines
+    /// setRoomKitSearchProject, keeps the name it is given ("" for all projects) and has no project select. Matched with
+    /// whitespace collapsed.</summary>
+    [Fact]
+    public async Task SearchJs_TakesTheProjectFromTheHost_WithNoProjectSelect()
+    {
+        string js = string.Join(' ', (await Fetch("/search.js")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Contains("function setRoomKitSearchProject(name) {", js, StringComparison.Ordinal);
+        Assert.Contains("if (name === \"\" || name === null || name === undefined) { searchProjectName = \"\"; }", js,
+            StringComparison.Ordinal);
+        Assert.Contains("} else if (typeof name === \"string\") { searchProjectName = name; }", js, StringComparison.Ordinal);
+        Assert.Contains("const project = searchProjectName;", js, StringComparison.Ordinal);
+        Assert.DoesNotContain("project.id = \"search-project\";", js, StringComparison.Ordinal);
+        Assert.DoesNotContain("document.getElementById(\"search-project\")", js, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -165,12 +183,12 @@ public sealed partial class SearchWebAppTests
         Assert.DoesNotContain(" fetch(", js, StringComparison.Ordinal);
         Assert.Contains("field.addEventListener(\"input\", () => runSearch(true));", js, StringComparison.Ordinal);
         Assert.Contains("mark.addEventListener(\"change\", () => runSearch(true));", js, StringComparison.Ordinal);
-        Assert.Contains("project.addEventListener(\"change\", () => runSearch(true));", js, StringComparison.Ordinal);
+        Assert.Contains("const project = searchProjectName;", js, StringComparison.Ordinal);
         Assert.Contains("searchRequest += 1;\n  const request = searchRequest;", js, StringComparison.Ordinal);
-        Assert.Contains("if (request !== searchRequest) {\n    return true;\n  }\n  fillSearchProjects", js,
+        Assert.Contains("if (request !== searchRequest) {\n    return true;\n  }\n  const scroll = window.scrollY;", js,
             StringComparison.Ordinal);
         Assert.Contains("hint: \"Type a number, title or word.\",", js, StringComparison.Ordinal);
-        int empty = js.IndexOf("if (text === \"\" && mark === \"\" && project === \"\" && category === \"\") {", StringComparison.Ordinal);
+        int empty = js.IndexOf("if (text === \"\" && mark === \"\" && category === \"\") {", StringComparison.Ordinal);
         int fetch = js.IndexOf("await authFetch(", StringComparison.Ordinal);
         Assert.True(empty >= 0 && empty < fetch);
         Assert.DoesNotContain("setTimeout", js, StringComparison.Ordinal);
@@ -274,7 +292,7 @@ public sealed partial class SearchWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v40\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v41\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", room, StringComparison.Ordinal);

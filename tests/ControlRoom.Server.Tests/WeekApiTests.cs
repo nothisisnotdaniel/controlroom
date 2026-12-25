@@ -723,7 +723,7 @@ public static class WeekApiTests
 
         private static bool IsFactoryShow(IReadOnlyList<string> arguments)
         {
-            return FakeJobPy.IsShow(arguments) && arguments.Contains("factory");
+            return FakeJobPy.IsShow(arguments) && arguments.Contains("--project=factory");
         }
 
         /// <summary>A <see cref="GithubFixture"/> over <see cref="FactoryPlan"/> whose root has the factory's
@@ -844,7 +844,7 @@ public static class WeekApiTests
             Assert.Equal(" ", tasks[0].GetProperty("item").GetProperty("mark").GetString());
             Assert.Equal("File only", tasks[1].GetProperty("item").GetProperty("title").GetString());
             Assert.Equal("h", tasks[1].GetProperty("item").GetProperty("mark").GetString());
-            Assert.DoesNotContain(fixture.JobPy.Calls, call => call.Contains("factory"));
+            Assert.DoesNotContain(fixture.JobPy.Calls, call => call.Contains("--project=factory"));
         }
     }
 }

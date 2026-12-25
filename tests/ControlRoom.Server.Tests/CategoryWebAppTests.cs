@@ -166,7 +166,7 @@ public sealed class CategoryWebAppTests
     }
 
     [Fact]
-    public async Task SearchJs_CategorySelectBesideMarkAndProject_BuiltOnceWithTheForm()
+    public async Task SearchJs_CategorySelectBesideMark_BuiltOnceWithTheForm()
     {
         string search = await Fetch("/search.js");
         string texts = Between(search, "const SearchTexts = {", "};");
@@ -181,7 +181,8 @@ public sealed class CategoryWebAppTests
         Assert.Contains("category.id = \"search-category\";", build, StringComparison.Ordinal);
         Assert.Contains("category.addEventListener(\"change\", () => runSearch(true));", build, StringComparison.Ordinal);
         Assert.Contains("searchLabel(SearchTexts.categoryLabel, \"search-category\")", build, StringComparison.Ordinal);
-        Assert.Contains("filters.append(markBox, projectBox, categoryBox);", build, StringComparison.Ordinal);
+        // RoomKit 0.8.0: no project select; the host passes the project.
+        Assert.Contains("filters.append(markBox, categoryBox);", build, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,7 +197,7 @@ public sealed class CategoryWebAppTests
         Assert.Contains("if (category !== \"\") {\n    url += \"&category=\" + encodeURIComponent(category);\n  }", url,
             StringComparison.Ordinal);
         Assert.Contains("const category = searchCategory().value;", run, StringComparison.Ordinal);
-        Assert.Contains("if (text === \"\" && mark === \"\" && project === \"\" && category === \"\") {", run,
+        Assert.Contains("if (text === \"\" && mark === \"\" && category === \"\") {", run,
             StringComparison.Ordinal);
         Assert.Contains("authFetch(searchUrl(text, mark, project, category),", run, StringComparison.Ordinal);
         Assert.Contains("Categories.includes(item.category) ? item.category : null", read, StringComparison.Ordinal);

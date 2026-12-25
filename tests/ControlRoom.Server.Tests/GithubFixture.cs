@@ -82,17 +82,17 @@ internal sealed class GithubFixture : IDisposable
     /// <summary>The argument list RoomKit's watcher runs for a read of <paramref name="project"/>.</summary>
     public static string[] ShowArguments(string project)
     {
-        return ["backlog", "show", "--project", project, "--stories"];
+        return ["backlog", "show", "--project=" + project, "--stories"];
     }
 
-    /// <summary>The JSON <c>backlog show --project Gh</c> prints for the current items; with
+    /// <summary>The JSON <c>backlog show --project=Gh</c> prints for the current items; with
     /// <paramref name="stories"/> (<c>--stories</c>) each item has its <c>story</c> (a string or <c>null</c>).</summary>
     public string ShowJson(bool stories = true)
     {
         return ShowJsonFor(Project, Items, Stop, stories);
     }
 
-    /// <summary>The JSON <c>backlog show --project <paramref name="project"/></c> prints for <paramref name="rows"/>
+    /// <summary>The JSON <c>backlog show --project=<paramref name="project"/></c> prints for <paramref name="rows"/>
     /// and the stop row <paramref name="stop"/> (for example the factory's own row, #211).</summary>
     public static string ShowJsonFor(string project, IEnumerable<GithubItem> rows, int? stop, bool stories = true)
     {
