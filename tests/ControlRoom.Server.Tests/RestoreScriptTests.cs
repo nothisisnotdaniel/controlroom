@@ -15,6 +15,8 @@ public sealed class RestoreScriptTests
     private const string User = "tester";
     private const string Variable = "NuGetPackageSourceCredentials_github";
     private const string Credential = "Username=nothisisnotdaniel;Password=" + Token;
+    private const string RefusedLine = "scripts/restore.sh refuses --configfile, --source, -s, response files and "
+        + "restore source properties: the token may only go to the github source of nuget.config.\n";
 
     [Fact]
     public void Success_RunsDotnetRestoreOnceFromTheRepoRootWithTheKeychainToken()
@@ -249,6 +251,86 @@ public sealed class RestoreScriptTests
         Assert.Contains("roomkit-nuget", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("--configfile", "x")]
+    [InlineData("--configfile=x")]
+    [InlineData("--configfile:x")]
+    [InlineData("--source", "x")]
+    [InlineData("--source=x")]
+    [InlineData("--source:x")]
+    [InlineData("-s", "x")]
+    [InlineData("-s=x")]
+    [InlineData("-s:x")]
+    [InlineData("-sx")]
+    [InlineData("--SOURCE", "x")]
+    [InlineData("--ConfigFile=x")]
+    [InlineData("-S", "x")]
+    [InlineData("--locked-mode", "--source", "x")]
+    [InlineData("--", "-s", "x")]
+    [InlineData("@restore.rsp")]
+    [InlineData("-p:RestoreSources=x")]
+    [InlineData("/p:restoreconfigfile=x")]
+    [InlineData("-property:RestoreAdditionalProjectSources=x")]
+    public void RefusedArgument_ExitsOneBeforeTheKeychainAndDotnet(params string[] arguments)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using Fake fake = new();
+
+        Result result = fake.Run(arguments);
+
+        Assert.Equal(1, result.Exit);
+        Assert.Equal(RefusedLine, result.Stderr);
+        Assert.Equal("", result.Stdout);
+        Assert.Empty(fake.DotnetArgs());
+        Assert.Empty(fake.SecurityCalls());
+    }
+
+    [Fact]
+    public void AllowedArguments_PassThroughUnchanged()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using Fake fake = new();
+
+        Result result = fake.Run("--locked-mode", "-v", "q", "--no-cache", "--sources-ignored", "x--source");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Equal(
+            ["restore", "--disable-build-servers", "-nodeReuse:false", "--locked-mode", "-v", "q", "--no-cache", "--sources-ignored", "x--source"],
+            fake.DotnetArgs());
+    }
+
+    [Fact]
+    public void ScriptText_EndsWithTheDotnetRestoreLineAndNoExitStatusLine()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string[] lines = File.ReadAllText(Path.Combine(Fake.RepoFolder(), "scripts", "restore.sh")).Split('\n');
+
+        string last = lines.Last(l => l.Trim().Length > 0);
+        Assert.StartsWith(Variable + "=", last, StringComparison.Ordinal);
+        Assert.Contains(" dotnet restore --disable-build-servers -nodeReuse:false \"$@\"", last, StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Trim() == "exit $?");
+    }
+
+    [Fact]
+    public void Readme_SaysTheRestoreRunsWithoutLastingBuildServers()
+    {
+        string text = File.ReadAllText(Path.Combine(Fake.RepoFolder(), "README.md"));
+
+        Assert.Contains("--disable-build-servers -nodeReuse:false", text, StringComparison.Ordinal);
+    }
+
     private sealed record Result(int Exit, string Stdout, string Stderr);
 
     /// <summary>A temp folder with a copy of the script at <c>scripts/restore.sh</c>, and <c>bin/</c> with the fake
@@ -313,7 +395,7 @@ public sealed class RestoreScriptTests
             string bin = Path.Combine(Folder, "nosec-bin");
             Directory.CreateDirectory(bin);
             WriteExecutable(Path.Combine(bin, "dotnet"), DotnetFake());
-            foreach (string tool in new[] { "dirname", "id" })
+            foreach (string tool in new[] { "dirname", "id", "tr" })
             {
                 string target = File.Exists("/usr/bin/" + tool) ? "/usr/bin/" + tool : "/bin/" + tool;
                 File.CreateSymbolicLink(Path.Combine(bin, tool), target);

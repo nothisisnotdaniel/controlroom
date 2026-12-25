@@ -16,15 +16,32 @@
 # environment is ignored (with a warning) and is not passed on to `security`.
 # The restore runs with --disable-build-servers -nodeReuse:false, so no MSBuild node or build server that holds
 # the token in its environment stays alive after it.
+# Arguments that would point the restore at another NuGet config or feed are refused before the Keychain is read:
+# --configfile, --source and -s in any form and letter case (spaced, =, :, joined such as -sx), response files
+# (@file) and the RestoreConfigFile, RestoreSources and RestoreAdditionalProjectSources properties. Every other
+# argument is passed on to `dotnet restore` unchanged.
 # Run it only in a checkout you trust (never in a pull request's worktree): `dotnet restore` sends the token to the
-# `github` source of the repo's nuget.config and passes on your arguments (such as --configfile or --source).
-# Exit codes: 1 no `security` on PATH, no Keychain item, or the Keychain did not hand out the token (prompt denied
-# or cancelled), 2 the token is refused, else dotnet's.
+# `github` source of the repo's nuget.config.
+# Exit codes: 1 a refused argument, no `security` on PATH, no Keychain item, or the Keychain did not hand out the
+# token (prompt denied or cancelled), 2 the token is refused, else dotnet's.
 
 set -u
 SERVICE="roomkit-nuget"
 
 cd "$(dirname "$0")/.." || exit 1
+
+for arg in "$@"; do
+    if ! lower=$(printf '%s' "$arg" | LC_ALL=C tr '[:upper:]' '[:lower:]'); then
+        lower="--source" # no lower-cased copy: refuse rather than pass an unchecked argument on
+    fi
+    case $lower in
+        --configfile | --configfile=* | --configfile:* | --source | --source=* | --source:* | -s | -s=* | -s:* | -s?* \
+            | @* | *restoreconfigfile* | *restoresources* | *restoreadditionalprojectsources*)
+            echo "scripts/restore.sh refuses --configfile, --source, -s, response files and restore source properties: the token may only go to the github source of nuget.config." >&2
+            exit 1
+            ;;
+    esac
+done
 
 if [ -n "${NuGetPackageSourceCredentials_github:-}" ]; then
     echo "NuGetPackageSourceCredentials_github is set in this shell; it is ignored, the Keychain token is used instead." >&2
@@ -67,4 +84,3 @@ if [ ${#token} -gt 255 ]; then
 fi
 
 NuGetPackageSourceCredentials_github="Username=nothisisnotdaniel;Password=$token" dotnet restore --disable-build-servers -nodeReuse:false "$@"
-exit $?
