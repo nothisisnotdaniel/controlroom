@@ -65,16 +65,18 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     (config key `PRWATCH_STATUS_FILE`, never a request), as a regular file (no link, no FIFO) of at most 16 MiB, and
     answers only the `planUsage` fields; it starts no process, no `claude` call and no network call, and reads no
     credential.
-  - This week (#192, `WeekPlans`, `WeekResolver`): `GET /api/week` starts no Python and no `job.py`; it works the
-    week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`). It reads, never writes:
+  - This week (#192, #202, RoomKit's `WeekPlanReader`): `GET /api/week` starts no Python and no `job.py`; RoomKit's
+    reader works the week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`), and
+    ControlRoom has no week code of its own beyond `WeekEndpoint`. It reads, never writes:
     the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
     plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
     referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from
     `<develop dir>/factory/` (config key `FACTORY_DEVELOP_DIR`, default `<parent>/<root name>-factory-develop`) when
     that folder exists, else `<root>/factory/`, each a regular file (not a link, no FIFO) of at most 4 MiB
-    (`BacklogFileMax`; anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
+    (anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
     not a link); and each `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and
-    linked folders skipped). Every file is checked with `lstat` and read only through `SafeFileReader`.
+    linked folders skipped; `WeekJobFiles(JobsFolderPath, JobReader.StateFileName)`). Every file is checked with
+    `lstat` and read only through `SafeFileReader` (backlogs and job states through `ReadBytesAt`).
     Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
     factory root for `factory`): `tag --list v* --sort=-version:refname`, then
     `rev-list --count --merges --first-parent refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a
@@ -85,7 +87,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     factory's file above is read) is read from RoomKit's watcher memory (one
     `GithubBacklogReader.Snapshot()` per request, never job.py); when it is loading or failed and nothing else fails, the answer is
     `502 {"error":"week_failed","reason":"loading"}` or `…"reason":"github_failed"}` (failed wins; see `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a
-    last tag outside that pattern gives `missing`, and a linked, non-regular or over-cap file is never followed.
+    last tag outside that pattern gives `missing`, a linked, non-regular or over-cap file is never followed, and a
+    project folder or `CLAUDE.md` that is a link is no project (its refs and release `missing`).
   - Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
     project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
     minute) the read-only `ls-remote origin refs/factory/claims/*`, then (only when a ref is new or changed)
@@ -376,7 +379,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
     `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
     `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
-    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekPlans`, `WeekResolver`, `WeekEndpoint`,
+    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekEndpoint`,
     `PlanUsageReader`, `UsageEndpoint`, and in `wwwroot/`
     `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
     `week.js`, `usage.js`, `room.js` and `room.css`.
@@ -492,12 +495,13 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `JobReader.IdPattern` id, not `backlog`, else `null`)}`; `bump` over every merged job of the log (up to 1000): `minor`
     when any is `feature` or has no category found (state title `#N …`, backlog item N through `BacklogSource`, its story's
     `Category:`), else `patch`, `null` without merged jobs; `suggested` `X.(Y+1).0` / `X.Y.(Z+1)` from the tag (`0.0.0`
-    without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls), `WeekEndpoint` (#192, `GET|HEAD /api/week`, `no-store`: the
-    plans list (`WeekPlans.ListPlans`, `current` from the injected `TimeProvider`'s local date), then the plan of the
-    `current:true` week or of `?week=<YYYYWW>` (the only query parameter, once, matching
-    `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before anything is read; a week not in the list `404
-    no_plan`), loaded and checked by `WeekPlans` and resolved by `WeekResolver` (job.py's rules, each member marked
-    `/// job.py: <name>`; `tests/.../WeekCases/` holds job.py's own output for the parity tests);
+    without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls), `WeekEndpoint` (#192, #202, `GET|HEAD /api/week`, `no-store`:
+    RoomKit's `WeekPlanReader` wired as PlayRoom does it: `TryReadQuery` (`?week=<YYYYWW>`, the only query parameter,
+    once, matching `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before anything is read), `Reader(root,
+    config)` (`FACTORY_PLANS_DIR`, `FACTORY_DEVELOP_DIR`, `WeekJobFiles`), `Today` (the injected `TimeProvider`'s local
+    date), then `Answer(week, today, github.Snapshot())`, sent as `Results.Json(answer.Response)` or RoomKit's fixed
+    error body with its status; the plans list, then the plan of the `current:true` week or the asked one (a week not
+    in the list `404 no_plan`); `tests/.../WeekCases/` holds job.py's own output for the parity tests);
     `{weeks:[{week,from,to,current}], week, plan}` with `week`/`plan` `null` when no listed week is current;
     the plan holds only `week{from,to}`, `file`, `goals[{title,status,note}]`,
     `tasks[{text,owner,ref?,after?,status,waitsFor[],item?{title,mark}}]` and

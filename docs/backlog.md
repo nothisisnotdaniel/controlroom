@@ -54,6 +54,9 @@ from the develop worktree (else the root) exactly as before, and job.py is never
   matching fixed text of the table below. Any other failure (a broken plan, another unreadable backlog) keeps the
   plain `{"error":"week_failed"}` and the view's "This week is unavailable." The reason is one of the two fixed
   strings, never job.py or exception text.
+  Since #202 the reader is RoomKit's (`WeekPlanReader`, RoomKit 0.8.0): `WeekEndpoint` passes it one
+  `GithubBacklogReader.Snapshot()` per request (`Answer(week, today, snapshot)`), and the reasons and bodies above are
+  RoomKit's (`WeekPlanReader.LoadingBody`, `GithubFailedBody`, `FailedBody`).
 - **Jobs:** the board's `[h]` tasks of a GitHub project come from its items. A GitHub backlog that is not ready adds
   no tasks.
 - **Releases:** a merged job titled `#N …` takes item N's category from the GitHub item (`bug`, `tidy-up` and the

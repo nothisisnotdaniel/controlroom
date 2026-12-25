@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlRoom.Server.Tests;
 
@@ -333,8 +335,8 @@ public static class WeekApiTests
         {
             using TempFactoryRoot root = TwoWeeks();
             string plan = Plan("2026-12-01", "2026-12-07");
-            string file = AddPlan(root.Path, WeekTwo, plan + new string(' ', WeekPlans.PlanFileMax - plan.Length));
-            Assert.Equal(WeekPlans.PlanFileMax, new FileInfo(file).Length);
+            string file = AddPlan(root.Path, WeekTwo, plan + new string(' ', 1024 * 1024 - plan.Length));
+            Assert.Equal(1024 * 1024, new FileInfo(file).Length);
             using ServerFactory factory = Server(root, InWeekTwo);
 
             (HttpStatusCode status, _, HttpResponseMessage response) = await Get(factory, Route);
@@ -421,9 +423,9 @@ public static class WeekApiTests
         {
             using TempFactoryRoot root = TwoWeeks();
             string backlog = Path.Combine(root.Path, "Times", "backlog.md");
-            int padding = WeekResolver.BacklogFileMax - Encoding.UTF8.GetByteCount(Backlog);
+            int padding = 4 * 1024 * 1024 - Encoding.UTF8.GetByteCount(Backlog);
             File.WriteAllText(backlog, Backlog + new string('\n', padding));
-            Assert.Equal(WeekResolver.BacklogFileMax, new FileInfo(backlog).Length);
+            Assert.Equal(4 * 1024 * 1024, new FileInfo(backlog).Length);
             using ServerFactory factory = Server(root, InWeekTwo);
 
             (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(factory, Route);
@@ -433,6 +435,122 @@ public static class WeekApiTests
 
             File.AppendAllText(backlog, "\n");
             await AssertFailed(factory, Route);
+        }
+    }
+
+    /// <summary>#202 AC-3, AC-7, AC-8: links are handled the way RoomKit's <see cref="WeekPlanReader"/> handles them
+    /// (job 564): the answer equals the reader's own over the same root and config, a linked plans folder gives the
+    /// status recorded here, and a linked project folder or <c>CLAUDE.md</c> is no project.</summary>
+    public sealed class Links
+    {
+        private const string KessaBacklog = "# Backlog\n- [ ] [#1](backlog/001-kessa.md) Kessa item\n";
+
+        /// <summary>The <c>/api/week</c> status and body, after checking both equal what
+        /// <see cref="WeekEndpoint.Reader"/> answers for the same root, config, day and GitHub snapshot.</summary>
+        private static async Task<(HttpStatusCode Status, string Body)> GetAndCompare(ServerFactory factory, string root)
+        {
+            (HttpStatusCode status, string body, HttpResponseMessage response) = await Get(factory, Route);
+            response.Dispose();
+            IConfiguration config = factory.Services.GetRequiredService<IConfiguration>();
+            GithubBacklogReader github = factory.Services.GetRequiredService<GithubBacklogReader>();
+            WeekAnswer answer = await WeekEndpoint.Reader(new FactoryRoot(root), config)
+                .Answer(null, WeekEndpoint.Today(factory.Time), github.Snapshot());
+            Assert.Equal(answer.StatusCode, (int)status);
+            string expected = answer.Response is null
+                ? answer.ErrorBody!
+                : JsonSerializer.Serialize(answer.Response, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            Assert.Equal(expected, body);
+            return (status, body);
+        }
+
+        private static JsonElement TaskAt(string body, int index)
+        {
+            using JsonDocument json = JsonDocument.Parse(body);
+            return json.RootElement.GetProperty("plan").GetProperty("tasks")[index].Clone();
+        }
+
+        private static JsonElement ReleaseAt(string body, int index)
+        {
+            using JsonDocument json = JsonDocument.Parse(body);
+            return json.RootElement.GetProperty("plan").GetProperty("releases")[index].Clone();
+        }
+
+        [Fact]
+        public async Task LinkedPlansFolder_AnswersAsRoomKitsReader()
+        {
+            using TempFactoryRoot root = new();
+            root.AddProject("Times", Backlog);
+            using TempFactoryRoot outside = new();
+            AddPlan(outside.Path, WeekTwo, Plan("2026-12-01", "2026-12-07"), "real-plans");
+            string link = Path.Combine(root.Path, "linked-plans");
+            Directory.CreateSymbolicLink(link, Path.Combine(outside.Path, "real-plans"));
+            using ServerFactory factory = Server(root, InWeekTwo);
+            factory.PlansDir = link;
+
+            (HttpStatusCode status, string body) = await GetAndCompare(factory, root.Path);
+
+            Assert.Equal(LinkedPlansStatus, status);
+            Assert.DoesNotContain(outside.Path, body, StringComparison.Ordinal);
+        }
+
+        /// <summary>The status RoomKit 0.8.0 gives for a plans folder that is a directory link (recorded in
+        /// <c>build.md</c>).</summary>
+        private const HttpStatusCode LinkedPlansStatus = HttpStatusCode.OK;
+
+        [Fact]
+        public async Task RealKessaFolder_ResolvesKessa1()
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            root.AddProject("Kessa", KessaBacklog);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            (HttpStatusCode status, string body) = await GetAndCompare(factory, root.Path);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            JsonElement lost = TaskAt(body, 2);
+            Assert.Equal("Kessa#1", lost.GetProperty("ref").GetString());
+            Assert.Equal("open", lost.GetProperty("status").GetString());
+            Assert.Equal("Kessa item", lost.GetProperty("item").GetProperty("title").GetString());
+        }
+
+        [Fact]
+        public async Task LinkedKessaFolder_IsNoProject()
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            using TempFactoryRoot outside = new();
+            string real = outside.AddProject("Kessa", KessaBacklog);
+            Directory.CreateSymbolicLink(Path.Combine(root.Path, "Kessa"), real);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            (HttpStatusCode status, string body) = await GetAndCompare(factory, root.Path);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            JsonElement lost = TaskAt(body, 2);
+            Assert.Equal("Kessa#1", lost.GetProperty("ref").GetString());
+            Assert.Equal("missing", lost.GetProperty("status").GetString());
+            Assert.False(lost.TryGetProperty("item", out _));
+            Assert.Equal("missing", ReleaseAt(body, 1).GetProperty("status").GetString());
+            Assert.DoesNotContain("Kessa item", body, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task LinkedClaudeMd_IsNoProject()
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            string kessa = root.AddProject("Kessa", KessaBacklog);
+            string claude = Path.Combine(kessa, "CLAUDE.md");
+            string target = Path.Combine(root.Path, "kessa-claude.md");
+            File.Move(claude, target);
+            File.CreateSymbolicLink(claude, target);
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            (HttpStatusCode status, string body) = await GetAndCompare(factory, root.Path);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            JsonElement lost = TaskAt(body, 2);
+            Assert.Equal("missing", lost.GetProperty("status").GetString());
+            Assert.False(lost.TryGetProperty("item", out _));
+            Assert.DoesNotContain("Kessa item", body, StringComparison.Ordinal);
         }
     }
 
@@ -599,17 +717,6 @@ public static class WeekApiTests
             fixture.JobPy.Hold();
 
             await AssertFailed(fixture.Server, Route);
-        }
-
-        [Theory]
-        [InlineData(null, "loading", "loading")]
-        [InlineData("loading", "loading", "loading")]
-        [InlineData(null, "github_failed", "github_failed")]
-        [InlineData("loading", "github_failed", "github_failed")]
-        [InlineData("github_failed", "loading", "github_failed")]
-        public void BothReasons_GiveGithubFailed(string? current, string next, string expected)
-        {
-            Assert.Equal(expected, WeekResolver.StrongerReason(current, next));
         }
 
         private static string Plan()
