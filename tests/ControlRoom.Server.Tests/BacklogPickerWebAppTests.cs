@@ -4,18 +4,20 @@ namespace ControlRoom.Server.Tests;
 
 /// <summary>Checks the Project picker on Backlogs in <c>app.js</c> and <c>app.css</c> as text (there is no JS test
 /// runtime): the picker's markup, the stored choice and its fallback, the hidden state of each section, the change
-/// listener, the story route hook and the live refresh rule. The layout is checked by hand.</summary>
+/// listener, the story route hook and the live refresh rule. The app.js checks match statements with whitespace
+/// collapsed to one space (<see cref="FetchAppJs"/>), never its line breaks or indentation. The layout is checked by
+/// hand.</summary>
 public sealed class BacklogPickerWebAppTests
 {
     [Fact]
     public async Task AppJs_PickerIsALabelledSelectOfReadableProjectsWithoutAnAllOption()
     {
-        string app = await Fetch("/app.js");
-        string picker = Between(app, "function renderBacklogPicker() {", "\n}\n");
-        string fill = Between(app, "function fillBacklogPicker(select) {", "\n}\n");
-        string names = Between(app, "function readableNames(projects) {", "\n}\n");
+        string app = await FetchAppJs();
+        string picker = FunctionText(app, "function renderBacklogPicker() {");
+        string fill = FunctionText(app, "function fillBacklogPicker(select) {");
+        string names = FunctionText(app, "function readableNames(projects) {");
 
-        Assert.Contains("  project: \"Project\",\n", app, StringComparison.Ordinal);
+        Assert.Contains("project: \"Project\",", app, StringComparison.Ordinal);
         Assert.Contains("const picker = element(\"div\", \"backlog-picker\");", picker, StringComparison.Ordinal);
         Assert.Contains("const label = element(\"label\", null, Texts.project);", picker, StringComparison.Ordinal);
         Assert.Contains("label.htmlFor = \"backlog-project\";", picker, StringComparison.Ordinal);
@@ -31,9 +33,9 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_PickerComesFirstOnlyWhenAProjectIsReadable()
     {
-        string app = await Fetch("/app.js");
-        string showProjects = Between(app, "function showProjects(projects) {", "\n}\n");
-        string load = Between(app, "async function load() {", "\n}\n");
+        string app = await FetchAppJs();
+        string showProjects = FunctionText(app, "function showProjects(projects) {");
+        string load = FunctionText(app, "async function load() {");
 
         Assert.Contains("readableProjects = readableNames(projects);", showProjects, StringComparison.Ordinal);
         Assert.Contains(
@@ -45,9 +47,9 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_RenderProjectHidesAllButTheChosenSection()
     {
-        string app = await Fetch("/app.js");
-        string render = Between(app, "function renderProject(project) {", "\nfunction show(");
-        string hidden = Between(app, "function backlogSectionHidden(name) {", "\n}\n");
+        string app = await FetchAppJs();
+        string render = FunctionText(app, "function renderProject(project) {");
+        string hidden = FunctionText(app, "function backlogSectionHidden(name) {");
 
         int set = render.IndexOf("section.hidden = backlogSectionHidden(name);", StringComparison.Ordinal);
         int unreadable = render.IndexOf("Texts.unreadable", StringComparison.Ordinal);
@@ -59,15 +61,15 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_ChoiceIsStoredSafelyAndFallsBackWithoutStoring()
     {
-        string app = await Fetch("/app.js");
-        string read = Between(app, "function storedBacklogProject() {", "\n}\n");
-        string write = Between(app, "function storeBacklogProject(name) {", "\n}\n");
-        string chosen = Between(app, "function chosenBacklogProject() {", "\n}\n");
+        string app = await FetchAppJs();
+        string read = FunctionText(app, "function storedBacklogProject() {");
+        string write = FunctionText(app, "function storeBacklogProject(name) {");
+        string chosen = FunctionText(app, "function chosenBacklogProject() {");
 
         Assert.Contains("const BacklogProjectKey = \"controlroom-backlog-project\";", app, StringComparison.Ordinal);
-        Assert.Contains("try {\n    return localStorage.getItem(BacklogProjectKey);\n  } catch {\n    return null;",
+        Assert.Contains("try { return localStorage.getItem(BacklogProjectKey); } catch { return null;",
             read, StringComparison.Ordinal);
-        Assert.Contains("try {\n    localStorage.setItem(BacklogProjectKey, name);\n  } catch {", write,
+        Assert.Contains("try { localStorage.setItem(BacklogProjectKey, name); } catch {", write,
             StringComparison.Ordinal);
         Assert.Equal(1, Count(read, "localStorage."));
         Assert.Equal(1, Count(write, "localStorage."));
@@ -82,9 +84,9 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_ChangeStoresTheNameAndTogglesSectionsWithoutAFetch()
     {
-        string app = await Fetch("/app.js");
+        string app = await FetchAppJs();
         string listener = Between(app, "select.addEventListener(\"change\", () => {", "});");
-        string apply = Between(app, "function applyBacklogChoice() {", "\n}\n");
+        string apply = FunctionText(app, "function applyBacklogChoice() {");
 
         Assert.Contains("storeBacklogProject(select.value);", listener, StringComparison.Ordinal);
         Assert.Contains("applyBacklogChoice();", listener, StringComparison.Ordinal);
@@ -99,15 +101,15 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_StoryRouteChoosesItsProjectWhenReadable()
     {
-        string app = await Fetch("/app.js");
-        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
-        string choose = Between(app, "function chooseBacklogProject(name) {", "\n}\n");
+        string app = await FetchAppJs();
+        string route = FunctionText(app, "function route() {");
+        string choose = FunctionText(app, "function chooseBacklogProject(name) {");
 
         Assert.Contains(
-            "if (next === \"story\") {\n    window.scrollTo(0, 0);\n    const target = parseStoryHash(location.hash);\n"
-            + "    if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);\n    }\n    loadStory(target);",
+            "if (next === \"story\") { window.scrollTo(0, 0); const target = parseStoryHash(location.hash); "
+            + "if (target !== null && !openedFromList) { chooseBacklogProject(target.project); } loadStory(target);",
             route, StringComparison.Ordinal);
-        int check = choose.IndexOf("if (!readableProjects.includes(name)) {\n    return;", StringComparison.Ordinal);
+        int check = choose.IndexOf("if (!readableProjects.includes(name)) { return;", StringComparison.Ordinal);
         int store = choose.IndexOf("storeBacklogProject(name);", StringComparison.Ordinal);
         Assert.True(check >= 0 && store > check);
         Assert.Contains("applyBacklogChoice();", choose, StringComparison.Ordinal);
@@ -116,30 +118,30 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_LiveRefreshKeepsTheChoiceAndRebuildsOptionsOnlyWhenNamesChangeAndNotWhileFocused()
     {
-        string app = await Fetch("/app.js");
-        string refresh = Between(app, "async function refreshBacklogs(names) {", "\nfunction restoreListScroll(");
-        string update = Between(app, "function updateBacklogPicker(main) {", "\n}\n");
+        string app = await FetchAppJs();
+        string refresh = FunctionText(app, "async function refreshBacklogs(names) {");
+        string update = FunctionText(app, "function updateBacklogPicker(main) {");
 
         Assert.Contains("readableProjects = readableNames(projects);", refresh, StringComparison.Ordinal);
-        Assert.Contains("updateBacklogPicker(main);\n    applyBacklogChoice();", refresh, StringComparison.Ordinal);
+        Assert.Contains("updateBacklogPicker(main); applyBacklogChoice();", refresh, StringComparison.Ordinal);
         Assert.Contains("const picker = main.querySelector(\":scope > div.backlog-picker\");", refresh,
             StringComparison.Ordinal);
-        Assert.Contains("} else if (picker !== null) {\n      picker.after(next);", refresh, StringComparison.Ordinal);
-        int focus = update.IndexOf("if (document.activeElement === select) {\n    return;", StringComparison.Ordinal);
+        Assert.Contains("} else if (picker !== null) { picker.after(next);", refresh, StringComparison.Ordinal);
+        int focus = update.IndexOf("if (document.activeElement === select) { return;", StringComparison.Ordinal);
         int compare = update.IndexOf("if (JSON.stringify(names) !== JSON.stringify(readableProjects)) {",
             StringComparison.Ordinal);
         int fill = update.IndexOf("fillBacklogPicker(select);", StringComparison.Ordinal);
         Assert.True(focus >= 0 && compare > focus && fill > compare);
-        Assert.Contains("document.activeElement !== select", Between(app, "function applyBacklogChoice() {", "\n}\n"),
+        Assert.Contains("document.activeElement !== select", FunctionText(app, "function applyBacklogChoice() {"),
             StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task AppJs_StoryLinksStayBuiltWithStoryHash()
     {
-        string app = await Fetch("/app.js");
+        string app = await FetchAppJs();
 
-        Assert.Contains("function storyHash(project, number) {\n  return StoryRoute + encodeURIComponent(project) + \"/\" + number;",
+        Assert.Contains("function storyHash(project, number) { return StoryRoute + encodeURIComponent(project) + \"/\" + number;",
             app, StringComparison.Ordinal);
         Assert.Contains("link.href = storyHash(projectName, number);", app, StringComparison.Ordinal);
     }
@@ -178,10 +180,10 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_StoryRouteSetsTheChoiceOnlyWhenNotOpenedFromTheList()
     {
-        string app = await Fetch("/app.js");
-        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+        string app = await FetchAppJs();
+        string route = FunctionText(app, "function route() {");
 
-        Assert.Contains("if (target !== null && !openedFromList) {\n      chooseBacklogProject(target.project);", route,
+        Assert.Contains("if (target !== null && !openedFromList) { chooseBacklogProject(target.project);", route,
             StringComparison.Ordinal);
         Assert.Equal(1, CountOf(route, "chooseBacklogProject("));
         Assert.Equal(1, CountOf(app, "chooseBacklogProject(target.project)"));
@@ -190,11 +192,11 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_BackFromAListStoryTakesHistoryBackAndTheBrowserBackTakesTheSameRoute()
     {
-        string app = await Fetch("/app.js");
-        string back = Between(app, "function goBack() {", "\n}\n");
-        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+        string app = await FetchAppJs();
+        string back = FunctionText(app, "function goBack() {");
+        string route = FunctionText(app, "function route() {");
 
-        Assert.Contains("if (openedFromList) {\n    history.back();\n    return;", back, StringComparison.Ordinal);
+        Assert.Contains("if (openedFromList) { history.back(); return;", back, StringComparison.Ordinal);
         Assert.DoesNotContain("chooseBacklogProject(", back, StringComparison.Ordinal);
         Assert.Contains("window.scrollTo(0, listScroll);", route, StringComparison.Ordinal);
         Assert.Contains("window.addEventListener(\"hashchange\", route);", app, StringComparison.Ordinal);
@@ -203,10 +205,10 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_OpenedFromListResetsOnlyWhenLeavingTheStoryView()
     {
-        string app = await Fetch("/app.js");
-        string route = Between(app, "function route() {", "\nfunction registerServiceWorker(");
+        string app = await FetchAppJs();
+        string route = FunctionText(app, "function route() {");
 
-        Assert.Contains("if (next !== \"story\") {\n    storyRequest += 1;\n    openedFromList = false;", route,
+        Assert.Contains("if (next !== \"story\") { storyRequest += 1; openedFromList = false;", route,
             StringComparison.Ordinal);
         Assert.Equal(1, CountOf(route, "openedFromList = false;"));
     }
@@ -214,10 +216,10 @@ public sealed class BacklogPickerWebAppTests
     [Fact]
     public async Task AppJs_ChoiceFallsBackToTheFirstReadableBacklog()
     {
-        string app = await Fetch("/app.js");
-        string chosen = Between(app, "function chosenBacklogProject() {", "\n}\n");
+        string app = await FetchAppJs();
+        string chosen = FunctionText(app, "function chosenBacklogProject() {");
 
-        Assert.Contains("if (stored !== null && readableProjects.includes(stored)) {\n    return stored;", chosen,
+        Assert.Contains("if (stored !== null && readableProjects.includes(stored)) { return stored;", chosen,
             StringComparison.Ordinal);
         Assert.Contains("return readableProjects.length > 0 ? readableProjects[0] : null;", chosen,
             StringComparison.Ordinal);
@@ -237,11 +239,40 @@ public sealed class BacklogPickerWebAppTests
         return text[from..to];
     }
 
-    private static async Task<string> Fetch(string path)
+    /// <summary>The function in <paramref name="text"/> whose header is <paramref name="start"/> (ending in its opening
+    /// brace), up to and including the brace that closes it.</summary>
+    private static string FunctionText(string text, string start)
+    {
+        int from = text.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(from >= 0, start);
+        int depth = 0;
+        for (int at = from + start.Length - 1; at < text.Length; at++)
+        {
+            if (text[at] == '{')
+            {
+                depth += 1;
+            }
+            else if (text[at] == '}')
+            {
+                depth -= 1;
+                if (depth == 0)
+                {
+                    return text[from..(at + 1)];
+                }
+            }
+        }
+        Assert.Fail("no closing brace for " + start);
+        return "";
+    }
+
+    /// <summary>The served <c>app.js</c> with every run of whitespace (line breaks and indentation included) collapsed
+    /// to one space, so the tests pin statements, not the file's layout.</summary>
+    private static async Task<string> FetchAppJs()
     {
         using TempFactoryRoot root = new();
         using ServerFactory factory = new(root.Path);
         using HttpClient client = factory.CreateClient();
-        return await client.GetStringAsync(path);
+        string app = await client.GetStringAsync("/app.js");
+        return string.Join(' ', app.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 }
