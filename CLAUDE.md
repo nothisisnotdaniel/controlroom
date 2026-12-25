@@ -204,6 +204,16 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     latest-release redirect (`stable`) or the release list `GET` above (`develop`, `curl --proto =https --tlsv1.2
     -fsS --max-time 30 --max-filesize 1048576`, no `-L`), the release download (as `install --release`) and
     `GET http://127.0.0.1:8100/health`, without `Authorization`.
+    On Windows (#154) `scripts/launch-agent.ps1` and `scripts/updater.ps1` never read the token either. The
+    updater's only network calls, all through `HttpWebRequest` with the system proxy, `AllowAutoRedirect` off and no
+    `Authorization`: the release list
+    `GET https://api.github.com/repos/nothisisnotdaniel/controlroom/releases?per_page=100&page=N` (up to 10 pages, on
+    both channels, 1 MiB, 30 s); the `SHA256SUMS` and ZIP downloads from
+    `https://github.com/nothisisnotdaniel/controlroom/releases/download/<tag>/` (4 KiB and 200 MiB, 30 s), following
+    at most 6 redirects, only `https` on port 443 without userinfo, to `github.com` (same path only),
+    `release-assets.githubusercontent.com` and `objects.githubusercontent.com`; and
+    `GET http://127.0.0.1:8100/health` (4 KiB, 2 s). `launch-agent.ps1` makes only these calls, through the updater's
+    functions it dot-sources (`install` without `-Release` reads the list), and none of its own.
   - Release signing (self-signed certificate, no Developer ID or notarization) is off until `signing-cert.sha1` (the
     certificate's SHA-1 fingerprint) is committed at the repo root. The rule everywhere: a regular file (not a
     symlink) of exactly 40 hex characters plus at most one trailing line break; missing is off, present but invalid
@@ -372,7 +382,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v41`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v42`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to

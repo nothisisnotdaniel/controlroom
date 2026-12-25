@@ -459,15 +459,21 @@ public sealed class WebAssetSplitTests
             byte[] bytes = File.ReadAllBytes(Path.Combine(folder, path));
             if (path == "board.js")
             {
-                // The Windows install hint is the only addition since the asset split.
+                // The Windows install hint (its text in BoardTexts since #154) is the only addition since the asset split.
                 const string WindowsHint = """
                       if (command.startsWith(".\\launch-agent.ps1 ")) {
-                        text.append(" Run this command in PowerShell from the extracted release folder.");
+                        text.append(BoardTexts.windowsUpdateHint);
                       }
+                    """;
+                const string WindowsHintText = """
+                      windowsUpdateHint: " Open PowerShell in the extracted release folder, run Set-ExecutionPolicy -Scope Process RemoteSigned"
+                        + " first, then run this command.",
                     """;
                 string script = Encoding.UTF8.GetString(bytes);
                 Assert.Contains(WindowsHint, script, StringComparison.Ordinal);
-                bytes = Encoding.UTF8.GetBytes(script.Replace(WindowsHint + "\n", "", StringComparison.Ordinal));
+                Assert.Contains(WindowsHintText, script, StringComparison.Ordinal);
+                script = script.Replace(WindowsHint + "\n", "", StringComparison.Ordinal);
+                bytes = Encoding.UTF8.GetBytes(script.Replace(WindowsHintText + "\n", "", StringComparison.Ordinal));
             }
 
             if (LaterEdits.TryGetValue(path, out (string Now, string Develop)[]? edits))
@@ -535,14 +541,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v41\";";
+        block[0] = "const CacheVersion = \"v42\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v41\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v42\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
