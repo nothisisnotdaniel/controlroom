@@ -13,10 +13,11 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   (`JobReader.IdPattern`, and the same rule in `board.js`, `releases.js` and `sw.js`) is
   `[0-9]{1,6}-[a-z0-9-]{1,80}`, optionally followed by `.` and exactly 32 lower-case hex characters (job.py's
   `<n>-<slug>.<uuid>` since factory #40).
-- **Access:** the server listens on `127.0.0.1` only, never on `0.0.0.0` or a LAN address. The user reaches
+- **Access:** the server listens on `127.0.0.1` only, never on `0.0.0.0` or a LAN address (port 8100, or the one
+  loopback port of `--urls`/`ASPNETCORE_URLS`, `docs/server-port.md`; any other value stops it). The user reaches
   it from the iPhone through Tailscale (`tailscale serve` gives HTTPS on the user's own tailnet and proxies to
   the local port), so nothing is reachable from the internet. Every request is first checked by `HostCheck`
-  (DNS-rebinding defence): the whole `Host` must be exactly `127.0.0.1:8100`, `localhost:8100` or the
+  (DNS-rebinding defence): the whole `Host` must be exactly `127.0.0.1:8100`, `localhost:8100` (the given port instead with `--urls`) or the
   `--TailnetHost <mac>.<tailnet>.ts.net` name (no port, ignoring case), or with `--TailnetPort <port>` (1–65535,
   only with `TailnetHost`) that name with exactly `:<port>` too, else `421 {"error":"bad_host"}` before the
   method check and token gate; an invalid `TailnetHost` or `TailnetPort` stops the server; the request log category
@@ -241,6 +242,9 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   public API only (the package's `InternalsVisibleTo ControlRoom.Server.Tests` lets the tests reach internals).
   Run: `dotnet run --project src/ControlRoom.Server` (listens on `127.0.0.1:8100` only; the factory root is the
   parent of the folder holding `ControlRoom.slnx`, or `--FactoryRoot <path>`).
+  Browser check on a free port (8100 is the user's): `dotnet run --project src/ControlRoom.Server -- --urls
+  http://127.0.0.1:<free port> --FactoryRoot <temp root> --TokenFile <temp folder>/access-token`, then open that
+  port; only one `http://127.0.0.1|localhost:<port>` is accepted (`docs/server-port.md`).
   `--PushSubject <mailto:…>` sets the VAPID `sub` (default `mailto:controlroom@localhost`).
   `--TailnetHost <mac>.<tailnet>.ts.net` is needed before the iPhone works through Tailscale.
   Start at login: `scripts/launch-agent.sh install [--tailnet-host <name> [--tailnet-port <port>]] [--factory-root <path>] [--push-subject <subject>]|status|uninstall`
@@ -727,6 +731,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   its constant `backlog`/`stories` prints and why, and how live.js uses it.
 - `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
   when it changes.
+- `docs/server-port.md`: running a second server on a free loopback port (#925): what `--urls`/`ASPNETCORE_URLS`
+  accept, what is refused, what follows the port and how the tests keep `RoomContext` safe.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 
