@@ -71,6 +71,16 @@ from the develop worktree (else the root) exactly as before, and job.py is never
   | `503` with `reason: "github_failed"` | Couldn't read this backlog from GitHub. It will try again shortly. |
   | anything else | Can't load this story. |
 
+  A page that shows the loading or failed text waits for the backlog (#922): `loadStory` marks that `p.error` with
+  `data-story-retry`, and the next live check (live.js calls `refreshStory` when the project's `backlog` or
+  `stories` fingerprint changes, and again on its next check while `refreshStory` returns `false`) fetches the story
+  once more. A `200` shows the story exactly as a direct load does (`showLoadedStory`: the article, Edit story, Add
+  note, status chip, position and decision buttons; focus moves to the title only when it was on the page or
+  nowhere); a `404` shows its text above and the page stops waiting; any other answer (`503`, a network failure,
+  another status) keeps the same text and is tried again on the next check. No timer is added and no new text is
+  shown. A page with any other error text, or a story already shown, makes no extra `/api/story` call. The rare
+  case where the backlog becomes ready before live.js's first (baseline) check leaves the text until a reload.
+
   The story page of a GitHub item shows the edit buttons, and its story edits (Edit story, Add note, Category,
   Approve, Drop, Done) apply through job.py (see Writes). Search matches and links GitHub items with a story: a word
   found only in the story text gives `match: "story"`, and such an item has `story: true`; an item without a story
@@ -148,3 +158,9 @@ the file `missing`, the develop file never read, the loading and failed reasons,
 item's `story`, and `FakeTime.Advance`. `FakeJobPy` also implements the input overload `Run(arguments, input,
 cancellation)` that RoomKit calls for `backlog story`, and records each run's input in `Inputs` (`null` for a run
 without one), so `GithubBacklogApiTests.Writes` checks the story that goes to stdin. So no test starts Python, `gh` or the network, and none waits for real time.
+
+`StoryRetryWebAppTests` checks the story page retry (#922) in the served `app.js` as text. The behaviour is checked by
+hand with `Browser/story-retry.html` (after any change to the story functions in `app.js`): open the file in a
+browser and wait until `#result` no longer shows `Running` (it must show `PASS`). It loads the real `app.js` with
+stand-ins for the RoomKit globals and a fake `authFetch` that serves queued `/api/story` answers and counts calls;
+each step calls `loadStory` or `refreshStory` directly, as live.js does, and waits on its promise, never on a timer.

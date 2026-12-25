@@ -45,6 +45,23 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #922: the story page retries a GitHub loading or failed text on the next live check.
+            ("    const failure = new Error(\"status\");\n    failure.status = response.status;\n    throw failure;\n",
+                "    throw new Error(\"status\");\n"),
+            ("// Set on the error text of a story page that waits for its GitHub backlog (#922: 503 loading or github_failed), so\n// the next live check (refreshStory) loads the story again. Never a new text.\nconst StoryRetryAttribute = \"data-story-retry\";\n\n// True for a story error that only waits for the GitHub backlog to be read (loading, or a failed read retried).\nfunction storyWaitsForBacklog(error) {\n  return error instanceof GithubStoryError\n    && (error.reason === \"loading\" || error.reason === \"github_failed\");\n}\n\n// True for a story error that is a 404: the item has no story on GitHub, or no story at all.\nfunction storyNotFound(error) {\n  return error instanceof GithubStoryError ? error.reason === \"github_backlog\" : error.status === 404;\n}\n\n",
+                ""),
+            ("      const text = element(\"p\", \"error\", storyErrorText(error));\n      if (storyWaitsForBacklog(error)) {\n        text.setAttribute(StoryRetryAttribute, \"\");\n      }\n      showStoryContent([text]);\n",
+                "      showStoryContent([element(\"p\", \"error\", storyErrorText(error))]);\n"),
+            ("  // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.\n  showLoadedStory(target, data, true);\n}\n\n// Shows a loaded story (a 200 of /api/story): the article, Edit story and Add note, then the status chip, position\n// and decision buttons. loadStory and a retry of a waiting page (#922) both render through here, so they match.\nfunction showLoadedStory(target, data, focusTitle) {\n",
+                ""),
+            ("  if (focusTitle) {\n    title.focus({ preventScroll: true });\n  }\n",
+                "  // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.\n  title.focus({ preventScroll: true });\n"),
+            ("}\n\n// A story page that waits for its GitHub backlog (#922, the data-story-retry text): one fetch on a live check. A 200\n// shows the story as loadStory does, a 404 its fixed text (and the page stops waiting); anything else keeps the text\n// as it is and returns false, so the next live check tries again. Any other page without a story is left alone.\nasync function retryStory(target) {\n  const waiting = document.querySelector(\"#story p.error[\" + StoryRetryAttribute + \"]\");\n  if (waiting === null) {\n    return true;\n  }\n  const request = storyRequest;\n  let data;\n  try {\n    data = await fetchStory(target);\n  } catch (error) {\n    if (request !== storyRequest || currentView !== \"story\" || !waiting.isConnected) {\n      return true;\n    }\n    if (storyNotFound(error)) {\n      waiting.removeAttribute(StoryRetryAttribute);\n      waiting.textContent = storyErrorText(error);\n      return true;\n    }\n    return false;\n  }\n  if (request !== storyRequest || currentView !== \"story\" || !waiting.isConnected) {\n    return true;\n  }\n  // Focus moves to the title only from the page itself (the Back button loadStory focused) or from nowhere.\n  const active = document.activeElement;\n  const focusTitle = active === null || active === document.body\n    || document.getElementById(\"story\").contains(active);\n  showLoadedStory(target, data, focusTitle);\n  return true;\n",
+                ""),
+            ("// focus kept on the same element. Left alone while the Edit story form is open. A page that waits for its GitHub\n// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open or request\n// failed).\n",
+                "// focus kept on the same element. Left alone while the Edit story form is open. Returns false when it should be\n// tried again (form open or request failed).\n"),
+            ("    return retryStory(target);\n",
+                "    return true;\n"),
             ("  noWorktree: \"The factory's develop worktree is missing. Run any job.py backlog command once to create it.\",\n  notDevelop: \"The factory's develop folder is not its develop worktree. Move it away or set FACTORY_DEVELOP_DIR, then reload.\",\n",
                 ""),
             ("// Readable project names of the last backlogs answer, in response order (plus the factory when it has a reason, so\n// its fixed text can be chosen and read).\n",
@@ -427,14 +444,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v39\";";
+        block[0] = "const CacheVersion = \"v40\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v39\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v40\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

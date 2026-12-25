@@ -112,7 +112,10 @@ public sealed class StoryStatusWebAppTests
         // Since #128 Approve closes the story view; the chip is built again when the story is opened next.
         Assert.Contains("if (!ok) {\n    return;\n  }\n  leaveDecidedStory();", decide, StringComparison.Ordinal);
         Assert.DoesNotContain("location.reload", edit, StringComparison.Ordinal);
-        Assert.Contains("showStoryDecision(target, data);", load, StringComparison.Ordinal);
+        // Since #922 loadStory renders a 200 through showLoadedStory, which builds the decision bar.
+        Assert.Contains("showLoadedStory(target, data, true);", load, StringComparison.Ordinal);
+        Assert.Contains("showStoryDecision(target, data);", Between(app, "function showLoadedStory(target, data, focusTitle) {", "\n}\n"),
+            StringComparison.Ordinal);
     }
 
     [Fact]

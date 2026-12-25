@@ -1028,7 +1028,9 @@ async function fetchStory(target) {
     if (reason !== null && reasons.includes(reason)) {
       throw new GithubStoryError(reason);
     }
-    throw new Error("status");
+    const failure = new Error("status");
+    failure.status = response.status;
+    throw failure;
   }
   return response.json();
 }
@@ -1060,6 +1062,21 @@ function storyErrorText(error) {
   return Texts.storyFailed;
 }
 
+// Set on the error text of a story page that waits for its GitHub backlog (#922: 503 loading or github_failed), so
+// the next live check (refreshStory) loads the story again. Never a new text.
+const StoryRetryAttribute = "data-story-retry";
+
+// True for a story error that only waits for the GitHub backlog to be read (loading, or a failed read retried).
+function storyWaitsForBacklog(error) {
+  return error instanceof GithubStoryError
+    && (error.reason === "loading" || error.reason === "github_failed");
+}
+
+// True for a story error that is a 404: the item has no story on GitHub, or no story at all.
+function storyNotFound(error) {
+  return error instanceof GithubStoryError ? error.reason === "github_backlog" : error.status === 404;
+}
+
 async function loadStory(target) {
   storyRequest += 1;
   const request = storyRequest;
@@ -1069,7 +1086,11 @@ async function loadStory(target) {
     data = await fetchStory(target);
   } catch (error) {
     if (request === storyRequest) {
-      showStoryContent([element("p", "error", storyErrorText(error))]);
+      const text = element("p", "error", storyErrorText(error));
+      if (storyWaitsForBacklog(error)) {
+        text.setAttribute(StoryRetryAttribute, "");
+      }
+      showStoryContent([text]);
       document.querySelector("#story .back").focus({ preventScroll: true });
     }
     return;
@@ -1077,15 +1098,57 @@ async function loadStory(target) {
   if (request !== storyRequest) {
     return;
   }
+  // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.
+  showLoadedStory(target, data, true);
+}
+
+// Shows a loaded story (a 200 of /api/story): the article, Edit story and Add note, then the status chip, position
+// and decision buttons. loadStory and a retry of a waiting page (#922) both render through here, so they match.
+function showLoadedStory(target, data, focusTitle) {
   const article = renderStoryArticle(data);
   const title = article.querySelector(".story-title");
   showStoryContent([article], [
     storyEditButton(target, data, () => loadStory(target)),
     storyNoteButton(target, data, () => loadStory(target)),
   ]);
-  // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.
-  title.focus({ preventScroll: true });
+  if (focusTitle) {
+    title.focus({ preventScroll: true });
+  }
   showStoryDecision(target, data);
+}
+
+// A story page that waits for its GitHub backlog (#922, the data-story-retry text): one fetch on a live check. A 200
+// shows the story as loadStory does, a 404 its fixed text (and the page stops waiting); anything else keeps the text
+// as it is and returns false, so the next live check tries again. Any other page without a story is left alone.
+async function retryStory(target) {
+  const waiting = document.querySelector("#story p.error[" + StoryRetryAttribute + "]");
+  if (waiting === null) {
+    return true;
+  }
+  const request = storyRequest;
+  let data;
+  try {
+    data = await fetchStory(target);
+  } catch (error) {
+    if (request !== storyRequest || currentView !== "story" || !waiting.isConnected) {
+      return true;
+    }
+    if (storyNotFound(error)) {
+      waiting.removeAttribute(StoryRetryAttribute);
+      waiting.textContent = storyErrorText(error);
+      return true;
+    }
+    return false;
+  }
+  if (request !== storyRequest || currentView !== "story" || !waiting.isConnected) {
+    return true;
+  }
+  // Focus moves to the title only from the page itself (the Back button loadStory focused) or from nowhere.
+  const active = document.activeElement;
+  const focusTitle = active === null || active === document.body
+    || document.getElementById("story").contains(active);
+  showLoadedStory(target, data, focusTitle);
+  return true;
 }
 
 function renderStoryArticle(data) {
@@ -1111,8 +1174,9 @@ function openStoryProject() {
 }
 
 // Live refresh (live.js): the open story is rendered again in place, with no Loading… text, the same scroll and
-// focus kept on the same element. Left alone while the Edit story form is open. Returns false when it should be
-// tried again (form open or request failed).
+// focus kept on the same element. Left alone while the Edit story form is open. A page that waits for its GitHub
+// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open or request
+// failed).
 async function refreshStory() {
   const target = parseStoryHash(location.hash);
   const editing = () => document.querySelector("#story .edit-story-form") !== null
@@ -1125,7 +1189,7 @@ async function refreshStory() {
   }
   const old = document.querySelector("#story .story");
   if (old === null) {
-    return true;
+    return retryStory(target);
   }
   const request = storyRequest;
   let data;

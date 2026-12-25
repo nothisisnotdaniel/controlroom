@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Story page retry regression test</title>
+<!-- Run by hand after any change to the story functions in app.js (#922): open this file in a browser and wait until
+     #result no longer shows Running (PASS or FAIL: <reason>). It loads the real app.js; the RoomKit and other app
+     scripts it calls are replaced by the small stand-ins below, and /api/story by a queue of canned answers. Each step
+     calls loadStory or refreshStory directly, the way live.js does, and waits on the promise it returns: no network,
+     no clock, no timer. -->
+<output id="result">Running</output>
+<header class="top" id="top"><h1 id="top-title">Backlogs</h1></header>
+<nav class="nav tab-bar">
+  <a href="#backlogs" data-view="backlogs">Backlogs</a>
+  <a href="#board" data-view="board">Jobs</a>
+  <button type="button" id="tab-more" aria-expanded="false">More</button>
+</nav>
+<div id="tab-more-menu" hidden><a href="#history" data-view="history">History</a></div>
+<main id="backlogs"><div id="backlog-search"></div></main>
+<main id="board" hidden></main>
+<main id="capture" hidden></main>
+<main id="history" hidden></main>
+<main id="doctor" hidden></main>
+<main id="week" hidden></main>
+<main id="job" hidden></main>
+<main id="story" hidden></main>
+<button type="button" id="outside">Outside the story</button>
+<script>
+"use strict";
+
+// Stand-ins for the globals of the RoomKit scripts and the other app scripts that app.js calls.
+const roomKitHooks = { on() {} };
+function onTokenSaved() {}
+function hasToken() { return true; }
+function showTokenView() {}
+function tokenViewShown() { return false; }
+function loadBacklogCounts() {}
+function loadJobCounts() {}
+function startLiveChecks() {}
+function liveRouteChanged() {}
+function routeEditNotice() {}
+function leaveJob() {}
+function rememberBoardScroll() {}
+function showStatus() {}
+function showReleases() {}
+function showSearch() {}
+function focusSearch() {}
+function showBoard() {}
+function showUsage() {}
+function showCapture() {}
+function showHistory() {}
+function showDoctor() {}
+function showWeek() {}
+function showJob() {}
+function backlogSearchBox() { return document.getElementById("backlog-search"); }
+function parseJobHash() { return null; }
+function parseWeekHash() { return null; }
+const SearchRoute = "#search";
+const CaptureRoute = "#capture";
+const HistoryRoute = "#history";
+const DoctorRoute = "#doctor";
+const BoardRoute = "#board";
+
+// edit.js: the two story bar buttons and the decision bar (status chip, position, decision buttons).
+let decisions = 0;
+function storyEditButton() {
+  const button = document.createElement("button");
+  button.className = "edit-story-button";
+  return button;
+}
+function storyNoteButton() {
+  const button = document.createElement("button");
+  button.className = "add-note-button";
+  return button;
+}
+function showStoryDecision(target, data) {
+  decisions += 1;
+  const chip = document.createElement("span");
+  chip.className = "status-chip";
+  document.querySelector("#story .story").appendChild(chip);
+}
+
+// Stand-in for authFetch: /api/story answers come from the queue (each one call), /api/backlogs is an empty list.
+const answers = [];
+let storyCalls = 0;
+function json(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+async function authFetch(url) {
+  if (url === "/api/backlogs") {
+    return json(200, { projects: [] });
+  }
+  if (!url.startsWith("/api/story?")) {
+    throw new Error("unexpected " + url);
+  }
+  storyCalls += 1;
+  if (answers.length === 0) {
+    throw new Error("no canned answer for call " + storyCalls);
+  }
+  const answer = answers.shift();
+  if (answer === "network") {
+    throw new TypeError("Failed to fetch");
+  }
+  return answer;
+}
+
+const Story = { project: "Test", number: 5, title: "Retry me", blocks: [], storyVersion: "v1", category: null };
+const Title = "Test #5 Retry me";
+const Loading = json(503, { error: "loading", reason: "loading" });
+const Failed = json(503, { error: "github_failed", reason: "github_failed" });
+const NoStory = json(404, { error: "not found", reason: "github_backlog" });
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
+<script>
+"use strict";
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function errorText() {
+  return document.querySelector("#story p.error");
+}
+
+// Opens the story view on #story/Test/5 the way route() does, then awaits loadStory.
+async function openStory(answer) {
+  history.replaceState(null, "", "#story/Test/5");
+  route();
+  // route() started loadStory with the first queued answer; load it again so this step can await it.
+  answers.unshift(answer);
+  await loadStory(parseStoryHash(location.hash));
+}
+
+function resetCounts() {
+  storyCalls = 0;
+  decisions = 0;
+  answers.length = 0;
+}
+
+async function waitingShows(answer, text, label) {
+  resetCounts();
+  answers.push(answer);
+  await openStory(answer);
+  const error = errorText();
+  check(error !== null && error.textContent === text, label + ": text " + (error && error.textContent));
+  check(error.hasAttribute("data-story-retry"), label + ": no waiting marker");
+  check(document.activeElement === document.querySelector("#story .back"), label + ": focus not on Back");
+  return error;
+}
+
+async function retryShowsTheStory(answer, text, label) {
+  await waitingShows(answer, text, label);
+  const calls = storyCalls;
+  answers.push(json(200, Story));
+  check(await refreshStory() === true, label + ": refreshStory did not return true on 200");
+  check(storyCalls === calls + 1, label + ": not one /api/story call");
+  const title = document.querySelector("#story .story .story-title");
+  check(title !== null && title.textContent === Title, label + ": no story title");
+  check(errorText() === null, label + ": error text still shown");
+  check(document.querySelector("#story .edit-story-button") !== null, label + ": no Edit story");
+  check(document.querySelector("#story .add-note-button") !== null, label + ": no Add note");
+  check(document.querySelector("#story .story .status-chip") !== null && decisions === 1, label + ": no decision");
+  check(document.activeElement === title, label + ": focus not on the title");
+  // The story is shown: a check with no change makes no call, a stale one exactly one (the existing refresh).
+  check(storyCalls === calls + 1, label + ": extra call");
+  answers.push(json(200, Story));
+  check(await refreshStory() === true, label + ": shown story refresh failed");
+  check(storyCalls === calls + 2, label + ": shown story refresh not one call");
+}
+
+async function run() {
+  // AC-1, AC-3, AC-6: loading, then the story; the failed text, then the story.
+  await retryShowsTheStory(Loading, "Loading the backlog…", "loading");
+  await retryShowsTheStory(Failed, "Couldn't read this backlog from GitHub. It will try again shortly.", "failed");
+
+  // AC-5: a 503, a network failure and a 500 keep the same element and text and return false.
+  const waiting = await waitingShows(Loading, "Loading the backlog…", "503 then 503");
+  for (const [answer, label] of [[Failed, "503 failed"], [Loading, "503 loading"], ["network", "network"],
+    [json(500, {}), "500"]]) {
+    const calls = storyCalls;
+    answers.push(answer);
+    check(await refreshStory() === false, label + ": refreshStory did not return false");
+    check(storyCalls === calls + 1, label + ": not one call");
+    check(errorText() === waiting && waiting.isConnected, label + ": element replaced");
+    check(waiting.textContent === "Loading the backlog…", label + ": text changed to " + waiting.textContent);
+    check(waiting.hasAttribute("data-story-retry"), label + ": marker dropped");
+    check(document.querySelector("#story .status") === null, label + ": Loading… shown");
+  }
+
+  // AC-2, AC-7: a 404 github_backlog shows the no-story text, then no more calls.
+  await waitingShows(Failed, "Couldn't read this backlog from GitHub. It will try again shortly.", "404");
+  let calls = storyCalls;
+  answers.push(NoStory);
+  check(await refreshStory() === true, "404: refreshStory did not return true");
+  check(errorText().textContent === "This item has no story on GitHub.", "404: text " + errorText().textContent);
+  check(!errorText().hasAttribute("data-story-retry"), "404: marker kept");
+  check(await refreshStory() === true && storyCalls === calls + 1, "404: a later check made a call");
+
+  // AC-7: a plain 404 shows Can't load this story.
+  await waitingShows(Loading, "Loading the backlog…", "plain 404");
+  calls = storyCalls;
+  answers.push(json(404, { error: "not found" }));
+  check(await refreshStory() === true, "plain 404: refreshStory did not return true");
+  check(errorText().textContent === "Can't load this story.", "plain 404: text " + errorText().textContent);
+  check(await refreshStory() === true && storyCalls === calls + 1, "plain 404: a later check made a call");
+
+  // AC-8: a page with another error text makes no call.
+  for (const [answer, text] of [[json(500, {}), "Can't load this story."], [NoStory, "This item has no story on GitHub."]]) {
+    resetCounts();
+    answers.push(answer);
+    await openStory(answer);
+    check(errorText().textContent === text && !errorText().hasAttribute("data-story-retry"), text + ": marked");
+    calls = storyCalls;
+    check(await refreshStory() === true && storyCalls === calls, text + ": refreshStory made a call");
+  }
+
+  // AC-6: focus outside the story stays there after a retry.
+  await waitingShows(Loading, "Loading the backlog…", "focus outside");
+  document.getElementById("outside").focus();
+  answers.push(json(200, Story));
+  check(await refreshStory() === true, "focus outside: refreshStory failed");
+  check(document.querySelector("#story .story-title") !== null, "focus outside: no story");
+  check(document.activeElement === document.getElementById("outside"), "focus outside: focus moved");
+
+  // AC-8: an answer that arrives after the user opened another story or view changes nothing.
+  // The other story's own load gets an answer that is held until the end, so nothing else changes the page meanwhile.
+  let releaseOther;
+  const other = new Promise((resolve) => { releaseOther = resolve; });
+  for (const [leave, label] of [
+    [() => { history.replaceState(null, "", "#story/Test/6"); answers.push(other); route(); }, "other story"],
+    [() => { history.replaceState(null, "", "#backlogs"); route(); }, "other view"],
+  ]) {
+    const old = await waitingShows(Loading, "Loading the backlog…", label);
+    let release;
+    answers.push(new Promise((resolve) => { release = resolve; }));
+    const pending = refreshStory();
+    leave();
+    const after = document.getElementById("story").innerHTML;
+    release(json(200, Story));
+    check(await pending === true, label + ": late answer not dropped");
+    check(document.getElementById("story").innerHTML === after, label + ": late answer changed the page");
+    check(document.querySelector("#story .story") === null, label + ": late story shown");
+    check(!old.isConnected, label + ": old page kept");
+    history.replaceState(null, "", "#backlogs");
+    route();
+  }
+  // Story 6's load is stale now (another view was opened), so its answer changes nothing either.
+  releaseOther(Loading);
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
