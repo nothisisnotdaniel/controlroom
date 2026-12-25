@@ -171,15 +171,17 @@ jobs:
       - name: Version
         id: version
         run: |
+          # run: is bash -e without pipefail: read the tags first, so a failed git fails the step.
+          if ! TAGS="$(git tag --list 'v*')"; then echo "Could not list the tags" >&2; exit 1; fi
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             # Push to develop: one patch above the highest release tag, as a prerelease.
-            if ! RELEASE_VERSION="$(git tag --list 'v*' | sh .github/scripts/develop-version.sh "$GITHUB_RUN_NUMBER")"; then
+            if ! RELEASE_VERSION="$(printf '%s\n' "$TAGS" | sh .github/scripts/develop-version.sh "$GITHUB_RUN_NUMBER")"; then
               echo "The run number does not make a develop version" >&2
               exit 1
             fi
             RELEASE_TARGET="$GITHUB_SHA"
           else
-            if ! RELEASE_VERSION="$(git tag --list 'v*' | sh .github/scripts/release-version.sh "$PR_TITLE")"; then
+            if ! RELEASE_VERSION="$(printf '%s\n' "$TAGS" | sh .github/scripts/release-version.sh "$PR_TITLE")"; then
               echo "The release pull request title must be exactly 'release vX.Y.Z' for a new version" >&2
               exit 1
             fi
@@ -610,11 +612,13 @@ jobs:
               exit 0
               ;;
           esac
-          # run: is bash -e without pipefail: a failed listing must fail the step (a warning).
+          # run: is bash -e without pipefail: read the whole listing first, so a failed listing fails the step
+          # (a warning) before any delete; pipefail then fails it when the filter fails.
+          if ! TAGS="$(gh release list --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName')"; then echo "Could not list the prereleases" >&2; exit 1; fi
           set -o pipefail
           # Tag names are external text: they reach the shell only as data, and only exact
           # v<X.Y.Z>-develop.<n> tags at or below the release come out of the filter.
-          gh release list --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName' |
+          printf '%s\n' "$TAGS" |
             sh .github/scripts/old-prereleases.sh "$RELEASE_VERSION" |
             while IFS= read -r tag; do
               echo "Deleting prerelease $tag"
