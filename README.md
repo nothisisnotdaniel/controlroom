@@ -83,6 +83,17 @@ dotnet run --project src/ControlRoom.Server
 Then open http://127.0.0.1:8100. The factory root is the parent of the folder that holds `ControlRoom.slnx`.
 To use another one, add `-- --FactoryRoot <path>`.
 
+To run a second server next to the one on 8100 (for example to check a change in a browser), give it a free
+loopback port with `--urls`:
+
+```sh
+dotnet run --project src/ControlRoom.Server -- --urls http://127.0.0.1:8123 --FactoryRoot <path> --TokenFile <file>
+```
+
+Only one `http://127.0.0.1:<port>` or `http://localhost:<port>` address is accepted (also from `ASPNETCORE_URLS`;
+`--urls` wins). Any other value, such as `0.0.0.0`, a LAN address or `https`, stops the server with an error, so it
+still answers only this Mac. Details: [docs/server-port.md](docs/server-port.md).
+
 A project whose backlog is on GitHub (`"backlog": "github"` in the factory's `factory/projects.json`) is read
 through the factory's `job.py`, which calls `gh`: log `gh` in on the Mac first (`gh auth login`), or its section
 shows "Couldn't read this backlog from GitHub." The Python it uses and the rest are in
