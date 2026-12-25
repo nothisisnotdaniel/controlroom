@@ -31,6 +31,9 @@ public sealed partial class ChangesApiTests
         Assert.Matches(Shape(), body);
         Assert.Contains("\"Alpha\":{", body, StringComparison.Ordinal);
         Assert.Contains("\"Beta\":{", body, StringComparison.Ordinal);
+        Assert.True(
+            body.IndexOf("\"Beta\":{", StringComparison.Ordinal) < body.IndexOf("\"factory\":{", StringComparison.Ordinal));
+        Assert.EndsWith("\"claims\":\"" + ChangeFingerprint.Claims(ClaimState.None) + "\"}}}", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -42,11 +45,29 @@ public sealed partial class ChangesApiTests
 
         using JsonDocument document = await Get(client);
 
-        string[] names = document.RootElement.GetProperty("projects").EnumerateObject().Select(p => p.Name).ToArray();
-        string[] expected = ProjectFinder.Find(root.Path).Select(p => p.Name).ToArray();
+        JsonElement projects = document.RootElement.GetProperty("projects");
+        string[] names = projects.EnumerateObject().Select(p => p.Name).ToArray();
+        string[] expected = [.. ProjectFinder.Find(root.Path).Select(p => p.Name), FactoryBacklog.Name];
         Assert.Equal(expected, names);
-        Assert.DoesNotContain("factory", names);
+        Assert.Single(names, name => name == "factory");
         Assert.DoesNotContain("LinkedFolder", names);
+        JsonElement factoryEntry = projects.GetProperty("factory");
+        Assert.Equal(ChangesEndpoint.FactoryBacklogPrint, factoryEntry.GetProperty("backlog").GetString());
+        Assert.Equal(ChangesEndpoint.FactoryStoriesPrint, factoryEntry.GetProperty("stories").GetString());
+        Assert.Equal(ChangeFingerprint.Claims(ClaimState.None), factoryEntry.GetProperty("claims").GetString());
+    }
+
+    [Fact]
+    public void FactoryPrints_AreTheFixedHashesOfTheirTexts()
+    {
+        Assert.Equal(Hash("factory\0backlog\0claims-only"), ChangesEndpoint.FactoryBacklogPrint);
+        Assert.Equal(Hash("factory\0stories\0claims-only"), ChangesEndpoint.FactoryStoriesPrint);
+        Assert.NotEqual(ChangesEndpoint.FactoryBacklogPrint, ChangesEndpoint.FactoryStoriesPrint);
+
+        static string Hash(string text)
+        {
+            return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        }
     }
 
     [Fact]
