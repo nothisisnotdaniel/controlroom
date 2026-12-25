@@ -8,7 +8,7 @@ backlog. File projects work as before and never run job.py.
 ## The factory's own backlog (#211)
 
 The `factory` row counts too, with RoomKit 0.7.1 or later (RoomKit#35): when it says `"backlog": "github"`, RoomKit's
-watcher also runs `backlog show --project factory --stories`, and the factory's backlog is read from that memory
+watcher also runs `backlog show --project=factory --stories`, and the factory's backlog is read from that memory
 like a GitHub project's, as job.py's `local_items` does (`github_row("factory")`). Its develop worktree, the root's
 `factory/backlog.md` and the `backlog` branch are then neither read nor written.
 
@@ -24,7 +24,7 @@ from the develop worktree (else the root) exactly as before, and job.py is never
 
 ## Reading
 
-- RoomKit's watcher runs `<root>/factory/tools/job.py backlog show --project <P> --stories` for each GitHub project
+- RoomKit's watcher runs `<root>/factory/tools/job.py backlog show --project=<P> --stories` for each GitHub project
   once at start and then every 30 s (job.py's `CACHE_AGE`), one at a time, with a 60 s limit, and keeps the last result in
   memory. `--stories` (RoomKit 0.6.0, RoomKit#27) adds each item's `story`: its GitHub issue text, or `null` when it
   has none. The text is untrusted; RoomKit cleans it (control characters dropped, capped) and keeps it in memory only.
@@ -108,20 +108,20 @@ are never touched:
 
 | Action | job.py |
 |--------|--------|
-| `top` | `backlog move --project P N --top` |
-| `place` | before item M: `backlog move --project P N --before M`; after item M: `--before` the item that follows M, or `--bottom` when M is the last; before the stop line that move, then `backlog stop --project P --after N` |
-| `stop_add` | `backlog stop --project P --after N` |
-| `stop_move` | `backlog stop --project P --before N` or `--after N` |
-| `stop_remove` | `unstop --project P` |
-| `approve` | `backlog approve --project P N` |
-| `done` | `backlog done --project P N` |
-| `drop` | `backlog drop --project P N` |
-| `title` | `backlog title --project P N -- <title>` |
-| `note` | `backlog note --project P N -- <note>` |
-| `category` | `category --project P N <name>` |
-| `capture` | `backlog capture --project P --title=<title> --text=<text> --note=<CaptureNote>` |
-| `add` | `add --project P [--top] -- <json>` |
-| `story` | `backlog story --project P --expect-story=<storyVersion> N`, the markdown on stdin |
+| `top` | `backlog move --project=P N --top` |
+| `place` | before item M: `backlog move --project=P N --before M`; after item M: `--before` the item that follows M, or `--bottom` when M is the last; before the stop line that move, then `backlog stop --project=P --after N` |
+| `stop_add` | `backlog stop --project=P --after N` |
+| `stop_move` | `backlog stop --project=P --before N` or `--after N` |
+| `stop_remove` | `unstop --project=P` |
+| `approve` | `backlog approve --project=P N` |
+| `done` | `backlog done --project=P N` |
+| `drop` | `backlog drop --project=P N` |
+| `title` | `backlog title --project=P N -- <title>` |
+| `note` | `backlog note --project=P N -- <note>` |
+| `category` | `category --project=P N <name>` |
+| `capture` | `backlog capture --project=P --title=<title> --text=<text> --note=<CaptureNote>` |
+| `add` | `add --project=P [--top] -- <json>` |
+| `story` | `backlog story --project=P --expect-story=<storyVersion> N`, the markdown on stdin |
 
 N is the item number at the request's `line`, taken from the watcher's backlog. Request text goes only after `--` or
 as `--opt=value`, and the story text only on job.py's stdin. `approve` needs a `[?]` item, `done` a `[h]` item and
@@ -154,7 +154,7 @@ the file `missing`, the develop file never read, the loading and failed reasons,
 `factory` key, or a row that is not github) that reads the file and runs no job.py for the factory.
 
 `GithubBacklogApiTests` (stories in its nested class `Stories`), `WeekApiTests.Github` and `WeekCases/github` use
-`FakeJobPy`, registered as RoomKit's `IJobPyRunner`, which answers `backlog show --project P --stories` with each
+`FakeJobPy`, registered as RoomKit's `IJobPyRunner`, which answers `backlog show --project=P --stories` with each
 item's `story`, and `FakeTime.Advance`. `FakeJobPy` also implements the input overload `Run(arguments, input,
 cancellation)` that RoomKit calls for `backlog story`, and records each run's input in `Inputs` (`null` for a run
 without one), so `GithubBacklogApiTests.Writes` checks the story that goes to stdin. So no test starts Python, `gh` or the network, and none waits for real time.

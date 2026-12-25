@@ -88,7 +88,7 @@ public sealed class AppBadgeWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheBadgeItsIosLimitsAndThatPushesCarryNoBadge()
+    public void ClaudeMd_DescribesTheBadgeItsIosLimitsAndThatPushesCarryTheBadge()
     {
         string text = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -98,7 +98,10 @@ public sealed class AppBadgeWebAppTests
         Assert.Contains("999", text, StringComparison.Ordinal);
         Assert.Contains("Home Screen", text, StringComparison.Ordinal);
         Assert.Contains("notification permission", text, StringComparison.Ordinal);
-        Assert.Contains("pushes do not carry `badge` yet", text, StringComparison.Ordinal);
+        // #185 (RoomKit 0.8.0): every server push now carries the badge; matched with whitespace collapsed.
+        string flat = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("every server push carries `badge` = the blocked count", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("pushes do not carry `badge` yet", flat, StringComparison.Ordinal);
     }
 
     private static string FunctionBody(string js, string start)

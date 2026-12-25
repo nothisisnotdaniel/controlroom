@@ -257,8 +257,8 @@ public sealed class PushApiTests
         Assert.Equal(2, requests.Count);
         PushRequest toApple = requests.Single(request => request.Uri.Host == "web.push.apple.com");
         PushRequest toGoogle = requests.Single(request => request.Uri.Host == "fcm.googleapis.com");
-        Assert.Equal("{\"kind\":\"test\",\"reason\":\"Test notification\"}", apple.DecryptText(toApple.Body));
-        Assert.Equal("{\"kind\":\"test\",\"reason\":\"Test notification\"}", google.DecryptText(toGoogle.Body));
+        Assert.Equal("{\"kind\":\"test\",\"reason\":\"Test notification\",\"badge\":0}", apple.DecryptText(toApple.Body));
+        Assert.Equal("{\"kind\":\"test\",\"reason\":\"Test notification\",\"badge\":0}", google.DecryptText(toGoogle.Body));
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public sealed class PushApiTests
         await watcher.Scan();
 
         Assert.Equal(
-            "{\"kind\":\"needs-human\",\"project\":\"Times\",\"job\":\"2-b\",\"stage\":\"needs-human\",\"reason\":\"Needs you\"}",
+            "{\"kind\":\"needs-human\",\"project\":\"Times\",\"job\":\"2-b\",\"stage\":\"needs-human\",\"reason\":\"Needs you\",\"badge\":2}",
             receiver.DecryptText(Assert.Single(factory.Push.Requests).Body));
     }
 

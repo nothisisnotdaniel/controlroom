@@ -92,7 +92,7 @@ public sealed class WeekParityTests
     }
 
     /// <summary>The GitHub backlogs of a case (#193): none without a <c>github/</c> folder; else a host over the
-    /// case's root whose fake job.py prints <c>github/&lt;P&gt;.json</c> for <c>backlog show --project P</c>, once
+    /// case's root whose fake job.py prints <c>github/&lt;P&gt;.json</c> for <c>backlog show --project=P</c>, once
     /// every one of those projects is read.</summary>
     private static async Task<GithubBacklogs> Github(string folder, string root)
     {
@@ -107,9 +107,10 @@ public sealed class WeekParityTests
         using ServerFactory factory = new(root);
         factory.JobPy.Respond = arguments =>
         {
-            int at = arguments.ToList().IndexOf("--project");
-            return FakeJobPy.IsShow(arguments) && at >= 0 && at + 1 < arguments.Count
-                && outputs.TryGetValue(arguments[at + 1], out string? output)
+            // RoomKit 0.8.0 passes the project as one --project=<name> argument.
+            string? project = arguments.FirstOrDefault(argument => argument.StartsWith("--project=", StringComparison.Ordinal));
+            return FakeJobPy.IsShow(arguments) && project is not null
+                && outputs.TryGetValue(project["--project=".Length..], out string? output)
                 ? new JobPyResult(0, output, "", false)
                 : new JobPyResult(1, "", "", false);
         };

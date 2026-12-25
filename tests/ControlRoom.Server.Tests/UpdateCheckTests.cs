@@ -515,7 +515,7 @@ public sealed partial class UpdateCheckTests : IDisposable
         }
 
         PushRequest only = Assert.Single(sent);
-        Assert.Equal("{\"kind\":\"update\",\"version\":\"1.2.0\",\"reason\":\"Update available\"}",
+        Assert.Equal("{\"kind\":\"update\",\"version\":\"1.2.0\",\"reason\":\"Update available\",\"badge\":0}",
             device.DecryptText(only.Body));
     }
 

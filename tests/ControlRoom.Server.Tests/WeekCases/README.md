@@ -11,7 +11,7 @@ expected files were made once by hand with the recipe below.
   `factory/jobs/<id>/state.json` (plus `factory/backlog.md` where a case needs it).
 - `develop/factory/backlog.md` (optional): the factory's develop worktree; `FACTORY_DEVELOP_DIR` points at the
   case's `develop/` (a missing folder means the root's `factory/backlog.md` is read).
-- `github/<P>.json` (optional): what `job.py backlog show --project <P>` prints for a project with a
+- `github/<P>.json` (optional): what `job.py backlog show --project=<P>` prints for a project with a
   `"backlog": "github"` row in the root's `factory/projects.json`; `WeekParityTests` hosts the app with a fake job.py
   that prints it and resolves the plan over that GitHub backlog (#193).
 - `case.json`: `{"week": "YYYYWW"}`, plus `"fails": true` when `job.py` refuses the plan.

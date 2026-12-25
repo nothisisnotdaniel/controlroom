@@ -182,7 +182,8 @@ public static class GithubBacklogApiTests
 
             Assert.All(fixture.JobPy.Calls, call =>
                 Assert.Equal(GithubFixture.ShowArguments(GithubFixture.Project), call));
-            Assert.DoesNotContain(fixture.JobPy.Calls, call => call.Contains("factory") || call.Contains("Plain"));
+            Assert.DoesNotContain(fixture.JobPy.Calls,
+                call => call.Contains("--project=factory") || call.Contains("--project=Plain"));
         }
     }
 
@@ -195,13 +196,13 @@ public static class GithubBacklogApiTests
         {
             return new TheoryData<string, string>
             {
-                { "{\"action\":\"top\",\"line\":3}", "backlog move --project Gh 3 --top" },
-                { "{\"action\":\"place\",\"line\":4,\"target\":3,\"where\":\"before\"}", "backlog move --project Gh 4 --before 3" },
-                { "{\"action\":\"place\",\"line\":2,\"target\":3,\"where\":\"after\"}", "backlog move --project Gh 2 --before 4" },
-                { "{\"action\":\"place\",\"line\":2,\"target\":4,\"where\":\"after\"}", "backlog move --project Gh 2 --bottom" },
-                { "{\"action\":\"stop_move\",\"line\":1,\"target\":3,\"where\":\"after\"}", "backlog stop --project Gh --after 3" },
-                { "{\"action\":\"stop_move\",\"line\":1,\"target\":4,\"where\":\"before\"}", "backlog stop --project Gh --before 4" },
-                { "{\"action\":\"stop_remove\",\"line\":1}", "unstop --project Gh" },
+                { "{\"action\":\"top\",\"line\":3}", "backlog move --project=Gh 3 --top" },
+                { "{\"action\":\"place\",\"line\":4,\"target\":3,\"where\":\"before\"}", "backlog move --project=Gh 4 --before 3" },
+                { "{\"action\":\"place\",\"line\":2,\"target\":3,\"where\":\"after\"}", "backlog move --project=Gh 2 --before 4" },
+                { "{\"action\":\"place\",\"line\":2,\"target\":4,\"where\":\"after\"}", "backlog move --project=Gh 2 --bottom" },
+                { "{\"action\":\"stop_move\",\"line\":1,\"target\":3,\"where\":\"after\"}", "backlog stop --project=Gh --after 3" },
+                { "{\"action\":\"stop_move\",\"line\":1,\"target\":4,\"where\":\"before\"}", "backlog stop --project=Gh --before 4" },
+                { "{\"action\":\"stop_remove\",\"line\":1}", "unstop --project=Gh" },
             };
         }
 
@@ -218,7 +219,7 @@ public static class GithubBacklogApiTests
             GithubFixture fixture = Open(new GithubFixture(Git));
             fixture.Stop = null;
             // Rows without a stop line: #1 0, #2 1, #3 2, #4 3.
-            await AssertWrite(fixture, "{\"action\":\"stop_add\",\"line\":1}", "backlog stop --project Gh --after 2");
+            await AssertWrite(fixture, "{\"action\":\"stop_add\",\"line\":1}", "backlog stop --project=Gh --after 2");
         }
 
         [Fact]
@@ -242,30 +243,30 @@ public static class GithubBacklogApiTests
         {
             return new TheoryData<string, string[], string?>
             {
-                { "{\"action\":\"approve\",\"line\":1}", ["backlog", "approve", "--project", "Gh", "2"], null },
-                { "{\"action\":\"done\",\"line\":2}", ["backlog", "done", "--project", "Gh", "3"], null },
-                { "{\"action\":\"drop\",\"line\":3}", ["backlog", "drop", "--project", "Gh", "4"], null },
-                { "{\"action\":\"drop\",\"line\":1}", ["backlog", "drop", "--project", "Gh", "2"], null },
+                { "{\"action\":\"approve\",\"line\":1}", ["backlog", "approve", "--project=Gh", "2"], null },
+                { "{\"action\":\"done\",\"line\":2}", ["backlog", "done", "--project=Gh", "3"], null },
+                { "{\"action\":\"drop\",\"line\":3}", ["backlog", "drop", "--project=Gh", "4"], null },
+                { "{\"action\":\"drop\",\"line\":1}", ["backlog", "drop", "--project=Gh", "2"], null },
                 {
                     "{\"action\":\"title\",\"line\":0,\"title\":\"Renamed item\"}",
-                    ["backlog", "title", "--project", "Gh", "1", "--", "Renamed item"], null
+                    ["backlog", "title", "--project=Gh", "1", "--", "Renamed item"], null
                 },
                 {
                     "{\"action\":\"note\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"note\":\"A short note\"}",
-                    ["backlog", "note", "--project", "Gh", "1", "--", "A short note"], null
+                    ["backlog", "note", "--project=Gh", "1", "--", "A short note"], null
                 },
                 {
                     "{\"action\":\"category\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"category\":\"bug\"}",
-                    ["category", "--project", "Gh", "1", "bug"], null
+                    ["category", "--project=Gh", "1", "bug"], null
                 },
                 {
                     "{\"action\":\"capture\",\"text\":\"An idea for later\"}",
-                    ["backlog", "capture", "--project", "Gh", "--title=An idea for later", "--text=An idea for later",
+                    ["backlog", "capture", "--project=Gh", "--title=An idea for later", "--text=An idea for later",
                         "--note=Draft from ControlRoom"], null
                 },
                 {
                     "{\"action\":\"story\",\"line\":0,\"storyVersion\":\"" + StoryVersion(1) + "\",\"markdown\":\"# New story\\n\\nText\\n\"}",
-                    ["backlog", "story", "--project", "Gh", "--expect-story=" + StoryVersion(1), "1"], "# New story\n\nText\n"
+                    ["backlog", "story", "--project=Gh", "--expect-story=" + StoryVersion(1), "1"], "# New story\n\nText\n"
                 },
             };
         }
@@ -288,7 +289,7 @@ public static class GithubBacklogApiTests
             GithubFixture fixture = Items(new GithubFixture(Git));
             string fields = "{\"action\":\"add\",\"where\":\"" + where
                 + "\",\"title\":\"New thing\",\"what\":\"Do it\",\"why\":\"Because\",\"category\":\"ux\"}";
-            string[] expected = top is null ? ["add", "--project", "Gh", "--"] : ["add", "--project", "Gh", top, "--"];
+            string[] expected = top is null ? ["add", "--project=Gh", "--"] : ["add", "--project=Gh", top, "--"];
 
             IReadOnlyList<string> write = await AssertWrite(fixture, fields, null, null);
 
@@ -382,7 +383,7 @@ public static class GithubBacklogApiTests
                     Assert.Equal("item #2 is not a proposal", body.GetProperty("message").GetString());
                 }
 
-                Assert.Equal(["backlog", "approve", "--project", "Gh", "2"],
+                Assert.Equal(["backlog", "approve", "--project=Gh", "2"],
                     Assert.Single(fixture.JobPy.Calls, call => !FakeJobPy.IsShow(call)));
                 Assert.Equal(files, State(fixture.ProjectPath));
             }

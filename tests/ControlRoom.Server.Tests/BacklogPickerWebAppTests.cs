@@ -225,6 +225,41 @@ public sealed class BacklogPickerWebAppTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>#222 AC-4: search (RoomKit 0.8.0's search.js) follows the picker. syncSearchProject passes the shown
+    /// project (or "" when none is readable) to setRoomKitSearchProject, only when it changed, and it runs on load, on a
+    /// picker change, on a story link's choice and after a live refresh. Statements are matched with whitespace
+    /// collapsed.</summary>
+    [Fact]
+    public async Task AppJs_SearchFollowsThePickerOnLoadChangeStoryLinkAndRefresh()
+    {
+        string app = await FetchAppJs();
+        string sync = FunctionText(app, "function syncSearchProject() {");
+        string picker = FunctionText(app, "function renderBacklogPicker() {");
+        string showProjects = FunctionText(app, "function showProjects(projects) {");
+        string choose = FunctionText(app, "function chooseBacklogProject(name) {");
+        string refresh = FunctionText(app, "async function refreshBacklogs(names) {");
+
+        Assert.Contains("const project = chosenBacklogProject() ?? \"\";", sync, StringComparison.Ordinal);
+        Assert.Contains("if (project === searchProjectPassed) { return; } searchProjectPassed = project; "
+            + "setRoomKitSearchProject(project);", sync, StringComparison.Ordinal);
+        Assert.Contains("let searchProjectPassed = null;", app, StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(app, "setRoomKitSearchProject("));
+        Assert.Contains("show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections); "
+            + "syncSearchProject();", showProjects, StringComparison.Ordinal);
+        Assert.Contains("storeBacklogProject(select.value); applyBacklogChoice(); syncSearchProject(); });", picker,
+            StringComparison.Ordinal);
+        Assert.Contains("storeBacklogProject(name); applyBacklogChoice(); syncSearchProject(); }", choose,
+            StringComparison.Ordinal);
+        Assert.Contains("updateBacklogPicker(main); applyBacklogChoice(); syncSearchProject(); }", refresh,
+            StringComparison.Ordinal);
+
+        using TempFactoryRoot root = new();
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateClient();
+        string search = await client.GetStringAsync("/search.js");
+        Assert.Contains("function setRoomKitSearchProject(name) {", search, StringComparison.Ordinal);
+    }
+
     private static int CountOf(string text, string part)
     {
         return text.Split(part).Length - 1;

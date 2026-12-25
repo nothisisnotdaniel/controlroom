@@ -45,6 +45,15 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #222: search follows the Backlogs picker (setRoomKitSearchProject, RoomKit 0.8.0).
+            ("    applyBacklogChoice();\n    syncSearchProject();\n  });\n",
+                "    applyBacklogChoice();\n  });\n"),
+            ("  applyBacklogChoice();\n  syncSearchProject();\n}\n\n// Search (RoomKit's search.js) uses the project the Backlogs picker shows; \"\" (no readable project) means all\n// projects. Passed only when it changed, so a live refresh or a new show does not search again for nothing.\nlet searchProjectPassed = null;\n\nfunction syncSearchProject() {\n  const project = chosenBacklogProject() ?? \"\";\n  if (project === searchProjectPassed) {\n    return;\n  }\n  searchProjectPassed = project;\n  setRoomKitSearchProject(project);\n}\n",
+                "  applyBacklogChoice();\n}\n"),
+            ("  show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);\n  syncSearchProject();\n}\n",
+                "  show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);\n}\n"),
+            ("    applyBacklogChoice();\n    syncSearchProject();\n  }\n",
+                "    applyBacklogChoice();\n  }\n"),
             // #922: the story page retries a GitHub loading or failed text on the next live check.
             ("    const failure = new Error(\"status\");\n    failure.status = response.status;\n    throw failure;\n",
                 "    throw new Error(\"status\");\n"),
@@ -240,6 +249,11 @@ public sealed class WebAssetSplitTests
         // #409: other machines' item claims.
         ["app.css"] =
         [
+            // RoomKit 0.8.0: the text it ships (applied first, back to the 0.7.1 text).
+            ("\n/* Search: at the top of the Backlogs (#133), a labelled field and two filters above one card list of results; long\n   titles wrap. While a query is entered the results stand in place of the backlog. The form's own margin is the\n",
+                "\n/* Search: at the top of the Backlogs (#133), a labelled field and three filters above one card list of results; long\n   titles wrap. While a query is entered the results stand in place of the backlog. The form's own margin is the\n"),
+            ("\n/* Two filters (Mark and Category) share a row at iPhone width and wrap below each other when it is too narrow. */\n.search-filter {\n",
+                "\n/* Three filters: two share a row at iPhone width and the third wraps below, so no label is cut off. */\n.search-filter {\n"),
             // #405: the unused backlog heading selector.
             ("\n.group summary {\n  font-size: 0.85rem;\n",
                 "\n.group h3,\n.group summary {\n  font-size: 0.85rem;\n"),
@@ -253,6 +267,13 @@ public sealed class WebAssetSplitTests
         // #409: other machines' item claims.
         ["live.js"] =
         [
+            // RoomKit 0.8.0: the text it ships (applied first, back to the 0.7.1 text).
+            ("// the history (history.js), the health view (doctor.js), the project status lines (status.js) and the release blocks\n// (releases.js) while shown. A failed check shows one fixed connection notice. Loaded after releases.js and before\n// app.js; the functions of the other scripts are only called at run time. Fingerprints are compared, never shown;\n// only fixed texts are rendered, with textContent. After every successful check the host hooks run (counts.js):\n// \"liveChecked\" while the board views are shown, then \"backlogChecked\" on every view, with the projects whose backlog\n// changed.\n\nconst LiveTexts = {\n  lost: \"Connection lost. Reconnecting…\",\n",
+                "// the history (history.js), the health view (doctor.js), the project status lines (status.js) and the release blocks\n// (releases.js) while shown. A failed check shows one fixed connection notice. Loaded after releases.js and before\n// app.js; the functions of the other scripts are only called at run time. Fingerprints are compared, never shown;\n// only fixed texts are rendered, with textContent.\n\nconst LiveTexts = {\n  lost: \"Connection lost. Reconnecting…\",\n"),
+            ("    }\n  }\n  return false;\n}\n\n// The names of the projects whose backlog fingerprint differs between the two answers, or that are in only one of\n// them (the rule noteChanges uses), each once and sorted; [] for the first check (no previous answer).\nfunction changedBacklogs(previous, next) {\n  if (previous === null) {\n    return [];\n  }\n  const names = new Set([...next.projects.keys(), ...previous.projects.keys()]);\n  const changed = [];\n  for (const name of names) {\n    const before = previous.projects.get(name);\n    const after = next.projects.get(name);\n    if (!before || !after || before.backlog !== after.backlog) {\n      changed.push(name);\n    }\n  }\n  return changed.sort();\n}\n\n// Marks what changed since the last check. The first check is the baseline; after a lost connection everything\n",
+                "    }\n  }\n  return false;\n}\n\n// Marks what changed since the last check. The first check is the baseline; after a lost connection everything\n"),
+            ("        firstCheck: previous === null,\n      });\n    }\n    // The \"backlogChecked\" host hooks run on every view, after the \"liveChecked\" ones and before the views refresh.\n    // After a lost connection the answer is compared with the last good one.\n    const changedProjects = changedBacklogs(previous, next);\n    await runRoomKitHooks(\"backlogChecked\", {\n      backlogChanged: changedProjects.length > 0,\n      changedProjects: changedProjects,\n      firstCheck: previous === null,\n    });\n    await refreshShownViews();\n  } finally {\n    livePending = false;\n",
+                "        firstCheck: previous === null,\n      });\n    }\n    await refreshShownViews();\n  } finally {\n    livePending = false;\n"),
             ("// The response as { jobs, projects: Map(name -> { backlog, stories, claims }) }, or null when it has another shape.\n// claims (other machines' item claims) is \"\" when the server sends none.\n",
                 "// The response as { jobs, projects: Map(name -> { backlog, stories }) }, or null when it has another shape.\n"),
             ("    if (!value || typeof value.backlog !== \"string\" || typeof value.stories !== \"string\"\n      || (value.claims !== undefined && typeof value.claims !== \"string\")) {\n      return null;\n    }\n    projects.set(name, { backlog: value.backlog, stories: value.stories, claims: value.claims || \"\" });\n",
@@ -268,6 +289,9 @@ public sealed class WebAssetSplitTests
         // RoomKit 0.2.0: the host hook registry and the "jobCounts" hooks.
         ["counts.js"] =
         [
+            // RoomKit 0.8.0: the text it ships (applied first, back to the 0.7.1 text).
+            ("// the board answer's jobs), \"liveChecked\" after each live check while the board views are shown (live.js, given\n// { jobsChanged, recovered, firstCheck }) and \"backlogChecked\" after each live check on every view (live.js, given\n// { backlogChanged, changedProjects, firstCheck }). A name's hooks run in registration order, each awaited; one that\n// throws or rejects is written to console.error and the next one runs. The registry is frozen and its list is closed\n// over, so no script can replace or reach it; runRoomKitHooks is only for counts.js and live.js.\nconst HostHookNames = Object.freeze([\"jobCounts\", \"liveChecked\", \"backlogChecked\"]);\n\n",
+                "// the board answer's jobs), \"liveChecked\" after each live check while the board views are shown (live.js, given\n// { jobsChanged, recovered, firstCheck }). A name's hooks run in registration order, each awaited; one that throws\n// or rejects is written to console.error and the next one runs. The registry is frozen and its list is closed over,\n// so no script can replace or reach it; runRoomKitHooks is only for counts.js and live.js.\nconst HostHookNames = Object.freeze([\"jobCounts\", \"liveChecked\"]);\n\n"),
             ("    jobCounts = counts;\n    showJobCounts();\n    await runRoomKitHooks(\"jobCounts\", jobs);\n",
                 "    jobCounts = counts;\n    showJobCounts();\n"),
             ("    const data = JSON.parse(await fetchBoard());\n    jobs = data && data.jobs;\n    counts = countJobs(jobs);\n",
@@ -278,6 +302,59 @@ public sealed class WebAssetSplitTests
                 "// Fetches the board once for the counts; an older answer than the last request is dropped. Returns false when it\n// failed, so the live check tries again.\n"),
             ("// every board answer it reads.\n\n// Host hooks (RoomKit #5): a host app's script, loaded after this one, registers its own code with\n// roomKitHooks.on(name, fn) for one of HostHookNames: \"jobCounts\" runs after loadJobCounts has set new counts (given\n// the board answer's jobs), \"liveChecked\" after each live check while the board views are shown (live.js, given\n// { jobsChanged, recovered, firstCheck }). A name's hooks run in registration order, each awaited; one that throws\n// or rejects is written to console.error and the next one runs. The registry is frozen and its list is closed over,\n// so no script can replace or reach it; runRoomKitHooks is only for counts.js and live.js.\nconst HostHookNames = Object.freeze([\"jobCounts\", \"liveChecked\"]);\n\nconst [roomKitHooks, runRoomKitHooks] = (() => {\n  const hooks = new Map(HostHookNames.map((name) => [name, []]));\n\n  function on(name, fn) {\n    if (typeof name !== \"string\" || !hooks.has(name)) {\n      throw new TypeError(\"roomKitHooks.on: unknown hook name\");\n    }\n    if (typeof fn !== \"function\") {\n      throw new TypeError(\"roomKitHooks.on: the hook is not a function\");\n    }\n    hooks.get(name).push(fn);\n  }\n\n  async function run(name, argument) {\n    for (const fn of [...hooks.get(name)]) {\n      try {\n        await fn(argument);\n      } catch (error) {\n        console.error(\"roomKitHooks: a \" + name + \" hook failed\", error);\n      }\n    }\n  }\n\n  return [Object.freeze({ on: on }), run];\n})();\n",
                 "// every board answer it reads.\n"),
+        ],
+        // RoomKit 0.8.0: search.js takes its project from the host (setRoomKitSearchProject), with no project select.
+        ["search.js"] =
+        [
+            ("\n// Search at the top of the Backlogs view (#133): finds any backlog item across all projects and the factory through\n// /api/search by number (#12, Times#12), by words in the title or rest, or by words in its story (searched on the\n// server; story text never comes to the page), with a mark and a category filter. The project is the host's: it\n// passes it with setRoomKitSearchProject (all projects until it does). One request per field or filter change, no\n// timer; an answer for an older request is dropped. The form is built once into #backlog-search and kept, so Back\n// from a story finds the same text, filters and results. While a query (field text, mark or category) is entered,\n// #backlogs gets the class \"searching\" and only the search box shows, so the results stand in place of the backlog;\n// with an empty field and no mark or category the backlog shows again as it was (a passed project alone is no\n// query).\n// Loaded after tasks.js and before live.js and app.js; their functions (element, titleText, storyHash, openStory,\n",
+                "\n// Search at the top of the Backlogs view (#133): finds any backlog item across all projects through /api/search by\n// number (#12, Times#12), by words in the title or rest, or by words in its story (searched on the server; story\n// text never comes to the page), with a mark, a project and a category filter. One request per field or filter\n// change, no timer; an answer for an older request is dropped. The form is built once into #backlog-search and\n// kept, so Back from a story finds the same text, filters and results. While a query (field text or a filter) is\n// entered, #backlogs gets the class \"searching\" and only the search box shows, so the results stand in place of\n// the backlog; with an empty field and no filter the backlog shows again as it was.\n// Loaded after tasks.js and before live.js and app.js; their functions (element, titleText, storyHash, openStory,\n"),
+            ("  markLabel: \"Mark\",\n  categoryLabel: \"Category\",\n",
+                "  markLabel: \"Mark\",\n  projectLabel: \"Project\",\n  categoryLabel: \"Category\",\n"),
+            ("  allMarks: \"All marks\",\n  hint: \"Type a number, title or word.\",\n",
+                "  allMarks: \"All marks\",\n  allProjects: \"All projects\",\n  hint: \"Type a number, title or word.\",\n"),
+            ("  failed: \"Can't search right now.\",\n  stale: \"Results may be out of date.\",\n  unreadable: \": backlog can't be read.\",\n",
+                "  failed: \"Can't search right now.\",\n  unreadable: \": backlog can't be read.\",\n"),
+            ("let searchStale = false;\n// The project the host passed (setRoomKitSearchProject), or \"\" for all projects.\nlet searchProjectName = \"\";\n\n",
+                "let searchStale = false;\nlet searchProjectsFilled = false;\n\n"),
+            ("  return document.getElementById(\"search-mark\");\n}\n",
+                "  return document.getElementById(\"search-mark\");\n}\n\nfunction searchProject() {\n  return document.getElementById(\"search-project\");\n}\n"),
+            ("  mark.addEventListener(\"change\", () => runSearch(true));\n  const category = element(\"select\", \"search-select\");\n",
+                "  mark.addEventListener(\"change\", () => runSearch(true));\n  const project = element(\"select\", \"search-select\");\n  project.id = \"search-project\";\n  project.appendChild(searchOption(\"\", SearchTexts.allProjects));\n  project.addEventListener(\"change\", () => runSearch(true));\n  const category = element(\"select\", \"search-select\");\n"),
+            ("  markBox.append(searchLabel(SearchTexts.markLabel, \"search-mark\"), mark);\n  const categoryBox = element(\"div\", \"search-filter\");\n  categoryBox.append(searchLabel(SearchTexts.categoryLabel, \"search-category\"), category);\n  filters.append(markBox, categoryBox);\n  form.appendChild(filters);\n",
+                "  markBox.append(searchLabel(SearchTexts.markLabel, \"search-mark\"), mark);\n  const projectBox = element(\"div\", \"search-filter\");\n  projectBox.append(searchLabel(SearchTexts.projectLabel, \"search-project\"), project);\n  const categoryBox = element(\"div\", \"search-filter\");\n  categoryBox.append(searchLabel(SearchTexts.categoryLabel, \"search-category\"), category);\n  filters.append(markBox, projectBox, categoryBox);\n  form.appendChild(filters);\n"),
+            ("  document.getElementById(\"search-results\").replaceChildren(...nodes);\n}\n",
+                "  document.getElementById(\"search-results\").replaceChildren(...nodes);\n}\n\n// The project filter gets the names of the first answer once; a chosen project stays chosen.\nfunction fillSearchProjects(names) {\n  if (searchProjectsFilled) {\n    return;\n  }\n  searchProjectsFilled = true;\n  const select = searchProject();\n  for (const name of names) {\n    select.appendChild(searchOption(name, name));\n  }\n}\n"),
+            ("\n// One request for the current field, filters and passed project. With an empty field and no mark or category\n// nothing is sent and the backlog shows, whatever project was passed. A newer request (or the hint) makes an older\n// answer count for nothing. Searching… is shown only for a change the user made (progress), not for a live re-run.\n// A failed run the user started shows the fixed error in place of the results; a failed live re-run keeps the\n// results and shows the fixed stale note in the status line, which the next good run clears. Returns false when it\n// failed.\nasync function runSearch(progress) {\n",
+                "\n// One request for the current field and filters. With an empty field and no filter nothing is sent and the hint is\n// shown. A newer request (or the hint) makes an older answer count for nothing. Searching… is shown only for a change\n// the user made (progress), not for a live re-run. Returns false when it failed.\nasync function runSearch(progress) {\n"),
+            ("  const mark = searchMark().value;\n  const project = searchProjectName;\n  const category = searchCategory().value;\n  if (text === \"\" && mark === \"\" && category === \"\") {\n    showSearchStatus(\"\");\n",
+                "  const mark = searchMark().value;\n  const project = searchProject().value;\n  const category = searchCategory().value;\n  if (text === \"\" && mark === \"\" && project === \"\" && category === \"\") {\n    showSearchStatus(\"\");\n"),
+            ("  } catch {\n    // Only the newest request speaks. A failed live re-run keeps the results shown and notes they may be out of date;\n    // live.js tries again on its next check.\n    if (request === searchRequest && progress) {\n",
+                "  } catch {\n    // A failed live re-run keeps the results shown; live.js tries again on its next check.\n    if (request === searchRequest && progress) {\n"),
+            ("      showSearchResults([element(\"p\", \"error\", SearchTexts.failed)]);\n    } else if (request === searchRequest) {\n      showSearchStatus(SearchTexts.stale);\n    }\n",
+                "      showSearchResults([element(\"p\", \"error\", SearchTexts.failed)]);\n    }\n"),
+            ("  }\n  const scroll = window.scrollY;\n",
+                "  }\n  fillSearchProjects(result.projects);\n  const scroll = window.scrollY;\n"),
+            ("\n// Called by the host app with its project choice: a non-empty string searches only that project (\"factory\" too),\n// \"\", null or undefined all projects; any other value changes nothing. It may be called before the view is built\n// (the value is kept). When a query is entered, it searches again at once (with Searching…). Returns the search's\n// promise (true when it did not fail), or a promise of true when nothing was searched.\nfunction setRoomKitSearchProject(name) {\n  if (name === \"\" || name === null || name === undefined) {\n    searchProjectName = \"\";\n  } else if (typeof name === \"string\") {\n    searchProjectName = name;\n  } else {\n    return Promise.resolve(true);\n  }\n  if (searchField() === null) {\n    return Promise.resolve(true);\n  }\n  if (searchField().value.trim() === \"\" && searchMark().value === \"\" && searchCategory().value === \"\") {\n    return Promise.resolve(true);\n  }\n  return runSearch(true);\n}\n\n// Called by app.js for the old #search link: the field gets focus, the page stays at the top.\n",
+                "\n// Called by app.js for the old #search link: the field gets focus, the page stays at the top.\n"),
+        ],
+        // RoomKit 0.8.0: token.js keeps the token in memory without storage and shows the bad_host text;
+        // SimpleFiles_LoseOnlyTheirMovedLine applies it to the develop copy.
+        ["token.js"] =
+        [
+            ("\n// The access token: kept in localStorage on this device, or, when localStorage is not usable (private mode), in\n// memoryToken for the open page only. It is sent only as an Authorization: Bearer header on API calls (never in a\n// URL). Without a token, or when the server refuses it, the token view replaces the data views.\n\n",
+                "\n// The access token: kept in localStorage on this device, sent only as an Authorization: Bearer header on API\n// calls (never in a URL). Without a token, or when the server refuses it, the token view replaces the data views.\n\n"),
+            ("  refused: \"The token was refused. Enter the current token.\",\n  badHost: \"This server doesn't accept this address yet. Set its tailnet name on the server, restart it, then reload.\",\n};\n",
+                "  refused: \"The token was refused. Enter the current token.\",\n};\n"),
+            ("\n// The token of the open page when localStorage refused it; never written anywhere else.\nlet memoryToken = \"\";\n\n// The stored token, else the one kept in memory (also when localStorage throws on read).\nfunction readToken() {\n  try {\n    const stored = localStorage.getItem(TokenKey);\n    if (stored) {\n      return stored;\n    }\n  } catch {\n    // Storage off (private mode): fall back to the token kept in memory.\n  }\n  return memoryToken;\n}\n\n// Stores the token in localStorage and drops any token kept in memory. When localStorage throws (private mode), the\n// token is kept in memoryToken instead, so it works until the page is closed.\nfunction storeToken(token) {\n  try {\n    localStorage.setItem(TokenKey, token);\n    memoryToken = \"\";\n  } catch {\n    memoryToken = token;\n  }\n",
+                "\nfunction readToken() {\n  try {\n    return localStorage.getItem(TokenKey) || \"\";\n  } catch {\n    return \"\";\n  }\n"),
+            ("\n// Clears the token kept in memory, then removes the stored one; a localStorage that throws has nothing stored.\nfunction forgetToken() {\n  memoryToken = \"\";\n  try {\n",
+                "\nfunction storeToken(token) {\n  try {\n    localStorage.setItem(TokenKey, token);\n  } catch {\n    // Storage off (private mode): the token works until the page is closed only.\n  }\n}\n\nfunction forgetToken() {\n  try {\n"),
+            ("  } catch {\n    // Storage off: nothing was stored.\n  }\n",
+                "  } catch {\n    // Nothing stored.\n  }\n"),
+            ("\n// Shows the fixed text for a request refused because of its address (421 bad_host) in one p#host-refused, created\n// once as the first child of body. The token view and the stored token stay as they are.\nfunction showHostRefused() {\n  let note = document.getElementById(\"host-refused\");\n  if (!note) {\n    note = document.createElement(\"p\");\n    note.id = \"host-refused\";\n    note.className = \"error\";\n    note.setAttribute(\"role\", \"alert\");\n    document.body.insertBefore(note, document.body.firstChild);\n  }\n  note.textContent = TokenTexts.badHost;\n  note.hidden = false;\n}\n\n// True when a 421 answer's JSON body is {\"error\":\"bad_host\"}; reads a clone, so the answer itself stays unread.\nasync function isBadHost(response) {\n  try {\n    const body = await response.clone().json();\n    return body !== null && typeof body === \"object\" && body.error === \"bad_host\";\n  } catch {\n    return false;\n  }\n}\n\n// fetch for /api/ paths with the stored token as a Bearer header. With no token, or on 401, the stored token is\n// removed, the token view is shown and the call fails, so callers keep their own fixed error handling. On a 421\n// bad_host refusal the fixed address text is shown and the call fails; any other 421 is returned as it is.\nasync function authFetch(path, options) {\n",
+                "\n// fetch for /api/ paths with the stored token as a Bearer header. With no token, or on 401, the stored token is\n// removed, the token view is shown and the call fails, so callers keep their own fixed error handling.\nasync function authFetch(path, options) {\n"),
+            ("  }\n  if (response.status === 421 && await isBadHost(response)) {\n    showHostRefused();\n    throw new Error(\"bad_host\");\n  }\n  return response;\n",
+                "  }\n  return response;\n"),
         ],
         // RoomKit 0.2.0: setRoomKitBadge; push.js is checked against its develop copy, so Push_ReplacesItsTwoTextsWithTheAppTexts applies it.
         ["push.js"] =
@@ -306,6 +383,11 @@ public sealed class WebAssetSplitTests
             "  };\n}\n\n"),
         ("\n// Push: the payload holds only kind, project, job, stage, version, previous, reason, count and badge. The title comes from this fixed table,\n// never from the payload; the body is built from the payload's names. badge (a whole number 0..999, separate from\n// count) only sets the app icon's badge, 0 clears it, and any other value leaves it as it is. Nothing is fetched here.\n",
             "\n// Push: the payload holds only kind, project, job, stage, version, previous, reason and count. The title comes from this fixed table,\n// never from the payload; the body is built from the payload's names. Nothing is fetched here.\n"),
+        // RoomKit 0.8.0: a 421 answer is never cached and falls back to the cached shell.
+            ("// app's fixed text instead of old data. Shell files load network-first: the cache answers only when the network\n// fails or refuses the address (421, never cached), so an update reaches the app on its next load and a phone that\n// had the app can show its fixed text for a refused address. A new worker takes over at once and drops every older\n// cache. Bump CacheVersion in room.js whenever a shell file changes.\n",
+                "// app's fixed text instead of old data. Shell files load network-first: the cache answers only when the network\n// fails, so an update reaches the app on its next load. A new worker takes over at once and drops every older\n// cache. Bump CacheVersion in room.js whenever a shell file changes.\n"),
+            ("    return cached || Response.error();\n  }\n  if (response.status === 421) {\n    // The server refused this address: the cached shell when there is one, so the app can say what to do.\n    const cached = await cache.match(key);\n    return cached || response;\n  }\n",
+                "    return cached || Response.error();\n  }\n"),
     ];
 
     private static readonly string[] KitGlobals =
@@ -412,8 +494,17 @@ public sealed class WebAssetSplitTests
     {
         List<string> develop = Lines(Path.Combine(DevelopFolder(), file + ".develop"));
         Assert.True(develop.Remove(MovedLines[file][0]));
+        string script = string.Join('\n', develop);
+        if (LaterEdits.TryGetValue(file, out (string Now, string Develop)[]? edits))
+        {
+            foreach ((string now, string before) in edits)
+            {
+                Assert.Contains(before, script, StringComparison.Ordinal);
+                script = script.Replace(before, now, StringComparison.Ordinal);
+            }
+        }
 
-        Assert.Equal(develop, Lines(Path.Combine(KitFolder(), file)));
+        Assert.Equal(script.Split('\n').ToList(), Lines(Path.Combine(KitFolder(), file)));
     }
 
     [Fact]
@@ -444,14 +535,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v40\";";
+        block[0] = "const CacheVersion = \"v41\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v40\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v41\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

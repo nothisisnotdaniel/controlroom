@@ -73,8 +73,9 @@ public sealed class SearchApiTests
 
         JsonElement body = json.RootElement;
         Assert.Equal(["items", "total", "projects", "unreadable"], body.EnumerateObject().Select(p => p.Name).ToArray());
-        Assert.Equal(["Alpha", "beta", "Locked", "Missing"], Names(body.GetProperty("projects")));
-        Assert.Equal(["Locked", "Missing"], Names(body.GetProperty("unreadable")));
+        // RoomKit 0.8.0 searches the factory's own backlog too, named last; a temp root has no develop worktree.
+        Assert.Equal(["Alpha", "beta", "Locked", "Missing", "factory"], Names(body.GetProperty("projects")));
+        Assert.Equal(["Locked", "Missing", "factory"], Names(body.GetProperty("unreadable")));
         foreach (JsonElement item in body.GetProperty("items").EnumerateArray())
         {
             Assert.Equal(
@@ -340,7 +341,7 @@ public sealed class SearchApiTests
 
         Assert.Empty(json.RootElement.GetProperty("items").EnumerateArray());
         Assert.Equal(0, json.RootElement.GetProperty("total").GetInt32());
-        Assert.Equal(["Alpha"], Names(json.RootElement.GetProperty("projects")));
+        Assert.Equal(["Alpha", "factory"], Names(json.RootElement.GetProperty("projects")));
     }
 
     [Fact]
