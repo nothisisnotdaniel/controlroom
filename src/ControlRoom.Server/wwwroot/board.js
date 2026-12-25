@@ -23,6 +23,8 @@ const BoardTexts = {
   updateEnd: ").",
   copy: "Copy",
   copied: "Copied.",
+  windowsUpdateHint: " Open PowerShell in the extracted release folder, run Set-ExecutionPolicy -Scope Process RemoteSigned"
+    + " first, then run this command.",
   releaseNotes: "Release notes",
   autoUpdate: "Install updates automatically",
   autoUpdateUnreadable: "Can't read the update setting.",
@@ -698,7 +700,7 @@ function renderUpdate(section, latest, current, command, url) {
   const text = element("p", "update-text",
     BoardTexts.updateAvailable + latest + BoardTexts.updateThis + current + BoardTexts.updateEnd);
   if (command.startsWith(".\\launch-agent.ps1 ")) {
-    text.append(" Run this command in PowerShell from the extracted release folder.");
+    text.append(BoardTexts.windowsUpdateHint);
   }
   const code = element("code", "update-command", command);
   const copy = element("button", "edit-button", BoardTexts.copy);

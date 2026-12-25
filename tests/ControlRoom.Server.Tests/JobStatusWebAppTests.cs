@@ -8,11 +8,12 @@ namespace ControlRoom.Server.Tests;
 public sealed partial class JobStatusWebAppTests
 {
     // The BoardTexts keys of the develop copy before this job: the job line adds none.
+    // #154 added windowsUpdateHint after copied; the job status line itself adds no entry.
     private static readonly string[] DevelopTextKeys =
     [
         "live", "unreachable", "noJobs", "loading", "jobFailed", "recordUnreadable", "noRecords", "needsYou", "stuck",
         "allProjects", "back", "records", "version", "updateAvailable", "updateThis", "updateEnd", "copy", "copied",
-        "releaseNotes", "autoUpdate", "autoUpdateUnreadable", "autoUpdateFailed", "updateChannel", "channelStable",
+        "windowsUpdateHint", "releaseNotes", "autoUpdate", "autoUpdateUnreadable", "autoUpdateFailed", "updateChannel", "channelStable",
         "channelDevelop", "channelFailed", "updateInterval", "interval30", "interval60", "interval120", "interval360",
         "interval720", "intervalFailed", "lastChecked", "notChecked", "jobState", "jobRound", "specCheck", "ci",
         "approveSent", "reworkSent", "started", "ended", "endedOnly", "took", "running", "underMinute", "minutes",
