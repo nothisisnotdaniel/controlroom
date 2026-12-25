@@ -95,7 +95,8 @@ public sealed class GithubBacklogWebAppTests
             + "    const reasons = Object.hasOwn(GithubStoryReasons, response.status) ? GithubStoryReasons[response.status] : [];\n"
             + "    const reason = reasons.length > 0 ? await storyErrorReason(response) : null;\n"
             + "    if (reason !== null && reasons.includes(reason)) {\n"
-            + "      throw new GithubStoryError(reason);\n    }\n    throw new Error(\"status\");\n  }\n  return response.json();",
+            + "      throw new GithubStoryError(reason);\n    }\n    const failure = new Error(\"status\");\n"
+            + "    failure.status = response.status;\n    throw failure;\n  }\n  return response.json();",
             fetch, StringComparison.Ordinal);
         Assert.Contains("return body && typeof body.reason === \"string\" ? body.reason : null;",
             Between(app, "async function storyErrorReason(response) {", "\n}\n"), StringComparison.Ordinal);
@@ -120,7 +121,10 @@ public sealed class GithubBacklogWebAppTests
         Assert.EndsWith("  return Texts.storyFailed;", text, StringComparison.Ordinal);
         Assert.DoesNotContain(".message", Between(app, "class GithubStoryError extends Error {", "\nasync function loadStory("),
             StringComparison.Ordinal);
-        Assert.Contains("showStoryContent([element(\"p\", \"error\", storyErrorText(error))]);",
+        // Since #922 the text element is kept, so a waiting page can be marked (StoryRetryWebAppTests).
+        Assert.Contains("const text = element(\"p\", \"error\", storyErrorText(error));",
+            Between(app, "async function loadStory(target) {", "\n}\n"), StringComparison.Ordinal);
+        Assert.Contains("showStoryContent([text]);",
             Between(app, "async function loadStory(target) {", "\n}\n"), StringComparison.Ordinal);
     }
 
@@ -132,8 +136,11 @@ public sealed class GithubBacklogWebAppTests
     {
         string app = await Fetch("/app.js");
 
-        Assert.Contains("  const article = renderStoryArticle(data);",
+        // Since #922 loadStory renders a 200 through showLoadedStory.
+        Assert.Contains("showLoadedStory(target, data, true);",
             Between(app, "async function loadStory(target) {", "\n}\n"), StringComparison.Ordinal);
+        Assert.Contains("  const article = renderStoryArticle(data);",
+            Between(app, "function showLoadedStory(target, data, focusTitle) {", "\n}\n"), StringComparison.Ordinal);
         string article = Between(app, "function renderStoryArticle(data) {", "\n}\n");
         Assert.Contains("for (const block of asList(data && data.blocks)) {\n    article.appendChild(renderBlock(block));",
             article, StringComparison.Ordinal);
@@ -302,9 +309,9 @@ public sealed class GithubBacklogWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v39\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v40\";", room, StringComparison.Ordinal);
         string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
-        Assert.Contains("`CacheVersion` (`v39`)", claude, StringComparison.Ordinal);
+        Assert.Contains("`CacheVersion` (`v40`)", claude, StringComparison.Ordinal);
         // The old version, built from its number so no test file holds its text (only older ledger lines do).
         Assert.DoesNotContain("`v" + (38 - 1) + "`", claude, StringComparison.Ordinal);
     }

@@ -52,8 +52,10 @@ public sealed partial class StoryDecisionWebAppTests
         string load = Between(app, "async function loadStory(target) {", "\n}\n");
         string refresh = Between(app, "async function refreshStory() {", "\n}\n");
 
-        Assert.Contains("title.focus({ preventScroll: true });\n  showStoryDecision(target, data);", load,
-            StringComparison.Ordinal);
+        // Since #922 loadStory renders a 200 through showLoadedStory (focus on the title, then the decision bar).
+        Assert.Contains("showLoadedStory(target, data, true);", load, StringComparison.Ordinal);
+        Assert.Contains("    title.focus({ preventScroll: true });\n  }\n  showStoryDecision(target, data);",
+            Between(app, "function showLoadedStory(target, data, focusTitle) {", "\n}\n"), StringComparison.Ordinal);
         Assert.Contains("showStoryDecision(target, data);\n  window.scrollTo(0, scroll);", refresh, StringComparison.Ordinal);
     }
 
