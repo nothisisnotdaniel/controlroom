@@ -33,7 +33,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   The token is never logged, put in a URL or cached by the service worker.
 - **Safety rules:**
   - Estimates (#1030, `docs/estimates.md`): the server never runs job.py for the estimate; RoomKit works it out from
-    the jobs' `state.json` files.
+    the jobs' `state.json` files, in the records clone too, `factory/records.json` and the story files.
   - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
     (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
     on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project=<P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
