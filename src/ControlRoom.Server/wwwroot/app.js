@@ -371,7 +371,7 @@ function storyEstimate(estimate) {
 }
 
 // Sets, replaces or removes the estimate line of a story article from the kept estimates. It goes under the header
-// chips; chips placed later go before it, because they anchor on the title, the category or the status chip.
+// chips, so the list names each of them, last first; chips placed later go before it, because they anchor on those.
 function placeStoryEstimate(article, target) {
   const old = article.querySelector(":scope > .story-estimate");
   if (old !== null) {
@@ -382,7 +382,7 @@ function placeStoryEstimate(article, target) {
   if (estimate === undefined) {
     return;
   }
-  for (const part of [".story-position", ".status-chip", ".category-chip", ".story-title"]) {
+  for (const part of [".story-position", ".status-chip", ".severity-pill", ".category-chip", ".story-title"]) {
     const anchor = article.querySelector(":scope > " + part);
     if (anchor !== null) {
       anchor.after(storyEstimate(estimate));

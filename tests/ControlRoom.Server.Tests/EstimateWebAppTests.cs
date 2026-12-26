@@ -125,6 +125,15 @@ public sealed partial class EstimateWebAppTests : IClassFixture<EmptyRootServer>
     }
 
     [Fact]
+    public async Task Story_PlacesTheLineAfterTheLastHeaderChip()
+    {
+        // Last header part first, with #188's severity pill between the category and the status.
+        Assert.Contains("for (const part of [\".story-position\", \".status-chip\", \".severity-pill\", \".category-chip\", "
+            + "\".story-title\"]) {", Function(await Fetch("/app.js"), "placeStoryEstimate(article, target)"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Signature_HasTheEstimates()
     {
         string signature = Function(await Fetch("/app.js"), "planSignature(project)");

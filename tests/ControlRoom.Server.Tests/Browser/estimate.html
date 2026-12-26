@@ -68,6 +68,7 @@ function statusLine() { return document.createElement("p"); }
 function releaseBlock() { return document.createElement("p"); }
 
 // edit.js: no edit mode; the story bar buttons and the decision bar (the status chip and the position).
+// headerAtDecision is the header as it was before the decision bar placed those two.
 function dragHandle() { return null; }
 function editRow() { return null; }
 function editToggle() { return document.createElement("button"); }
@@ -82,13 +83,17 @@ function barButton(className) {
 }
 function storyEditButton() { return barButton("edit-story-button"); }
 function storyNoteButton() { return barButton("add-note-button"); }
+let headerAtDecision = null;
 function showStoryDecision() {
+  headerAtDecision = headerOrder();
   showStoryStatus(" ");
   showStoryPosition(1);
 }
 
 // Stand-in for authFetch: /api/backlogs answers from the hold queue, else with the current backlogs ("network" fails);
 // /api/story answers with the story of the asked number, or once with storyAnswer.
+// Item 5 is a bug, 7 a security item with a severity, 8 has a severity only (RoomKit never sends that; the header
+// copes with it).
 let backlogs = { projects: [] };
 let storyAnswer = null;
 const held = [];
@@ -115,7 +120,7 @@ async function authFetch(url) {
   }
   const number = Number(new URLSearchParams(url.split("?")[1]).get("number"));
   return json(200, { project: "Test", number, title: "Item " + number, blocks: [], storyVersion: "v1",
-    category: number === 5 ? "bug" : null });
+    category: { 5: "bug", 7: "security" }[number] || null, severity: number === 7 || number === 8 ? "high" : null });
 }
 </script>
 <script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
@@ -176,9 +181,16 @@ async function rowOf(value) {
   return rowTexts()[0];
 }
 
-async function openStory(number) {
-  history.replaceState(null, "", "#story/Test/" + number);
+// Shows a route. The hash is replaced only when it differs: WebKit allows 100 replaceState calls in 10 seconds.
+function goTo(hash) {
+  if (location.hash !== hash) {
+    history.replaceState(null, "", hash);
+  }
   route();
+}
+
+async function openStory(number) {
+  goTo("#story/Test/" + number);
   await loadStory(parseStoryHash(location.hash));
 }
 
@@ -188,9 +200,12 @@ async function detailsOf(value) {
   return storyText();
 }
 
+function headerOrder() {
+  return [...document.querySelector("#story .story").children].map((node) => node.classList[0]).join();
+}
+
 function showList() {
-  history.replaceState(null, "", "#backlogs");
-  route();
+  goTo("#backlogs");
 }
 
 function hold() {
@@ -252,16 +267,20 @@ async function malformed() {
     }
   }
   // AC-10: the row is the one of an item without an estimate, the other item keeps its line, the story has none.
+  showList();
   backlogs = answer([entry(5, null), entry(6, estimate())]);
   await load();
   const plain = document.querySelector("#backlogs li.numbered").outerHTML;
   for (const kind of kinds) {
     const label = "malformed " + JSON.stringify(kind);
     backlogs = answer([entry(5, kind), entry(6, estimate())]);
-    showList();
     await load();
     same(document.querySelector("#backlogs li.numbered").outerHTML, plain, label);
     same(rowTexts()[1], Row, label + ", the other row");
+  }
+  for (const kind of kinds) {
+    const label = "malformed " + JSON.stringify(kind);
+    backlogs = answer([entry(5, kind), entry(6, estimate())]);
     await openStory(5);
     same(storyText(), null, label + ", story");
     check(document.querySelector("#story .story-title") !== null, label + ": no story");
@@ -284,8 +303,7 @@ async function storyOrders() {
   release(json(200, backlogs));
   await loading;
   same(storyText(), Details, "from the list");
-  const order = [...document.querySelector("#story .story").children].map((node) => node.classList[0]);
-  same(order.join(), "story-title,category-chip,status-chip,story-position,story-estimate", "header order");
+  same(headerOrder(), "story-title,category-chip,status-chip,story-position,story-estimate", "header order");
 
   // Directly by link: nothing kept yet, then the line from the story's own answer.
   keptEstimates = new Map();
@@ -332,6 +350,31 @@ async function storyOrders() {
   backlogs = answer([entry(5, estimate())]);
   same(await refreshStory(), true, "retry");
   same(storyText(), Details, "retry: line");
+}
+
+async function severityHeader() {
+  // AC-8 with #188's severity pill: the line stays under every header chip, on the first load (before and after the
+  // status and position are placed) and on each live refresh.
+  for (const [number, chips] of [[7, "story-title,category-chip,severity-pill"], [8, "story-title,severity-pill"]]) {
+    const full = chips + ",status-chip,story-position,story-estimate";
+    const label = "severity header " + number;
+    showList();
+    backlogs = answer([entry(number, estimate(), { category: "security", severity: "high" })]);
+    await load();
+    await openStory(number);
+    same(headerAtDecision, chips + ",story-estimate", label + ", drawn");
+    same(headerOrder(), full, label + ", first load");
+    for (let time = 0; time < 2; time += 1) {
+      same(await refreshStory(), true, label + ", refresh");
+      same(headerAtDecision, full, label + ", carried over");
+      same(headerOrder(), full, label + ", after a refresh");
+    }
+
+    // By link: the line comes only after the status and position.
+    keptEstimates = new Map();
+    await openStory(number);
+    same(headerOrder(), full, label + ", by link");
+  }
 }
 
 async function lateAnswers() {
@@ -388,6 +431,7 @@ async function run() {
   await details();
   await malformed();
   await storyOrders();
+  await severityHeader();
   await lateAnswers();
   await liveList();
 }

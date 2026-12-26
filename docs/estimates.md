@@ -26,7 +26,8 @@ will use, worked out from the factory's past jobs (#1030).
 - **Backlog row:** its own muted line under the title, from the medians: `~35 min · ~6M tokens · 12 jobs`.
 - **Story page:** a line under the header chips with the 25th to 75th percentile and the jobs it is based on:
   `Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project`. Ends that read the same show one
-  number.
+  number. `placeStoryEstimate` puts it after the last header part there is (title, category, severity, status,
+  position), so a new header chip must be added to its list.
 - The group texts (`EstimateGroups` in `app.js`), with `job` for one:
 
   | `group` | Text |
