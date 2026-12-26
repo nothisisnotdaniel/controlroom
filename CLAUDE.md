@@ -385,7 +385,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v42`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v43`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -750,6 +750,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   accept, what is refused, what follows the port and how the tests keep `RoomContext` safe.
 - `docs/search.md`: where search gets its project (#222): RoomKit 0.8.0's `setRoomKitSearchProject`, fed by the
   Backlogs picker through `syncSearchProject`, when it runs, and that `""` means all projects.
+- `docs/severity.md`: the severity pill of security items (#188): where the level comes from, its markup and colours,
+  where it shows and the hand fixture.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 

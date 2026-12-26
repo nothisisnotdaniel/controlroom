@@ -5,10 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>One GitHub backlog item as <c>job.py backlog show --stories</c> prints it; <see cref="Story"/> is its
-/// issue text, or <c>null</c> when it has none.</summary>
+/// issue text, or <c>null</c> when it has none; <see cref="Severity"/> a security item's level.</summary>
 internal sealed record GithubItem(
     int Number, string Mark, string Title, string After = "", string? Category = "feature", string Job = "",
-    string? Story = null);
+    string? Story = null, string? Severity = null);
 
 /// <summary>A temp factory root whose project <see cref="Project"/> has a <c>"backlog": "github"</c> row in
 /// <c>factory/projects.json</c> and a stale, differing <c>backlog.md</c>, plus a file project <see cref="FileProject"/>;
@@ -106,7 +106,7 @@ internal sealed class GithubFixture : IDisposable
                 ["title"] = item.Title,
                 ["after"] = item.After,
                 ["category"] = item.Category,
-                ["severity"] = null,
+                ["severity"] = item.Severity,
                 ["job"] = item.Job,
                 ["issue"] = 100 + item.Number,
             };

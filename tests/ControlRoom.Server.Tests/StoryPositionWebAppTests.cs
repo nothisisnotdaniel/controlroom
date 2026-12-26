@@ -70,9 +70,8 @@ public sealed class StoryPositionWebAppTests
         int afterStatus = place.IndexOf("status.after(node);", StringComparison.Ordinal);
         int title = place.IndexOf("article.querySelector(\":scope > .story-title\");", StringComparison.Ordinal);
         Assert.True(status >= 0 && status < afterStatus && afterStatus < title);
-        Assert.Contains("next !== null && next.classList.contains(\"category-chip\") ? next : title;", place,
-            StringComparison.Ordinal);
-        Assert.Contains("anchor.after(node);", place, StringComparison.Ordinal);
+        // Since #188 the anchor is the title, category chip or severity pill (SeverityWebAppTests).
+        Assert.Contains("storyHeaderAnchor(title).after(node);", place, StringComparison.Ordinal);
         int remove = show.IndexOf("old.remove();", StringComparison.Ordinal);
         int build = show.IndexOf("const node = position === null ? null : storyPosition(position);", StringComparison.Ordinal);
         int add = show.IndexOf("placeStoryPosition(article, node);", StringComparison.Ordinal);

@@ -45,6 +45,23 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #188: the severity pill of a security item in the list and the story view.
+            ("\"ci\", \"docs\"];\n\n// The four severities of a security story (#188, job.py's names). Only a value from this list becomes a pill or a\n// class name.\nconst Severities = [\"low\", \"medium\", \"high\", \"critical\"];\n\n",
+                "\"ci\", \"docs\"];\n\n"),
+            ("  chip.textContent = value;\n  return chip;\n}\n\n// A security story's severity as a pill (span.severity-pill.severity-<level>, a visually-hidden \"Severity: \" and the\n// level as text), or null for no severity or a value outside the fixed list.\nfunction severityPill(value) {\n  if (typeof value !== \"string\" || !Severities.includes(value)) {\n    return null;\n  }\n  const pill = element(\"span\", \"severity-pill severity-\" + value);\n  pill.appendChild(element(\"span\", \"visually-hidden\", \"Severity: \"));\n  pill.append(value);\n  return pill;\n}\n\n",
+                "  chip.textContent = value;\n  return chip;\n}\n\n"),
+            ("// The last of the title, the category chip and the severity pill at the start of a story header; the status chip and\n// the position go after it.\nfunction storyHeaderAnchor(title) {\n  let anchor = title;\n  for (const name of [\"category-chip\", \"severity-pill\"]) {\n    const next = anchor.nextElementSibling;\n    if (next !== null && next.classList.contains(name)) {\n      anchor = next;\n    }\n  }\n  return anchor;\n}\n\n// Puts a status chip in a story header: after the title, or after the category chip and severity pill right under it.\n",
+                "// Puts a status chip in a story header: after the title, or after the category chip right under it.\n"),
+            ("  storyHeaderAnchor(title).after(chip);\n",
+                "  const next = title.nextElementSibling;\n  const anchor = next !== null && next.classList.contains(\"category-chip\") ? next : title;\n  anchor.after(chip);\n"),
+            ("  storyHeaderAnchor(title).after(node);\n",
+                "  const next = title.nextElementSibling;\n  const anchor = next !== null && next.classList.contains(\"category-chip\") ? next : title;\n  anchor.after(node);\n"),
+            ("right after the status chip, or after the severity pill, the category chip or\n// the title when there is no status chip.\n",
+                "right after the status chip, or after the category chip or the title when\n// there is no status chip.\n"),
+            ("    head.appendChild(chip);\n  }\n  const severity = severityPill(entry.severity);\n  if (severity !== null) {\n    head.appendChild(severity);\n  }\n",
+                "    head.appendChild(chip);\n  }\n"),
+            ("    article.appendChild(chip);\n  }\n  const severity = severityPill(data && data.severity);\n  if (severity !== null) {\n    article.appendChild(severity);\n  }\n",
+                "    article.appendChild(chip);\n  }\n"),
             // #222: search follows the Backlogs picker (setRoomKitSearchProject, RoomKit 0.8.0).
             ("    applyBacklogChoice();\n    syncSearchProject();\n  });\n",
                 "    applyBacklogChoice();\n  });\n"),
@@ -541,14 +558,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v42\";";
+        block[0] = "const CacheVersion = \"v43\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v42\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v43\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
