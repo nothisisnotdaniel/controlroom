@@ -73,7 +73,7 @@ public sealed class CategoryApiTests
 
         JsonElement entry = Project(json, "Alpha").GetProperty("open")[0];
         Assert.Equal(
-            // RoomKit 0.8.0 adds severity and estimate (null: no security severity, estimates off).
+            // RoomKit 0.8.0 adds severity and estimate (null: no security severity, no past job).
             ["title", "rest", "number", "mark", "story", "after", "waiting", "category", "severity", "line", "estimate"],
             entry.EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal("backlog/001-a.md", entry.GetProperty("story").GetString());

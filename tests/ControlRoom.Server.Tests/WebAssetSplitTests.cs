@@ -45,6 +45,35 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #1030: the backlog items' factory estimates (docs/estimates.md).
+            ("  estimate: \"Estimate: \",\n  estimateFrom: \"from \",\n  estimateTo: \" to \",\n  minutes: \" min\",\n  tokens: \" tokens\",\n  job: \" job\",\n  jobs: \" jobs\",\n};\n\n// The past jobs an estimate is based on (RoomKit's group names), as text after their count: for one job, for more.\n// A group outside this map makes the estimate malformed.\nconst EstimateGroups = {\n  \"project+category\": { one: \"similar job in this project\", many: \"similar jobs in this project\" },\n  category: { one: \"similar job\", many: \"similar jobs\" },\n  all: { one: \"all job\", many: \"all jobs\" },\n",
+                ""),
+            ("// The estimates of the open and approval items per project name: Map(number -> estimate), set from every /api/backlogs\n// answer (fetchBacklogs), because RoomKit's own lookup of a story's line does not pass them on. estimateRequest numbers\n// the requests and estimatesFrom is the one the kept estimates came from, so a late answer never replaces a newer one.\nlet keptEstimates = new Map();\nlet estimateRequest = 0;\nlet estimatesFrom = 0;\n\n// The { p25, median, p75 } of an estimate, or null unless all three are whole numbers, 0 or more, in that order.\nfunction readEstimateRange(value) {\n  if (!isObject(value)) {\n    return null;\n  }\n  const { p25, median, p75 } = value;\n  if (![p25, median, p75].every(Number.isInteger) || p25 < 0 || p25 > median || median > p75) {\n    return null;\n  }\n  return { p25: p25, median: median, p75: p75 };\n}\n\n// An item's estimate from /api/backlogs as { group, jobs, runtime, tokens }, or null for a missing or malformed one\n// (docs/estimates.md). tokens is null when no past job recorded any.\nfunction readEstimate(value) {\n  if (!isObject(value) || typeof value.group !== \"string\" || !Object.hasOwn(EstimateGroups, value.group)\n    || !Number.isInteger(value.jobs) || value.jobs < 1) {\n    return null;\n  }\n  const runtime = readEstimateRange(value.runtime);\n  const tokens = value.tokens === null ? null : readEstimateRange(value.tokens);\n  if (runtime === null || (tokens === null && value.tokens !== null)) {\n    return null;\n  }\n  return { group: value.group, jobs: value.jobs, runtime: runtime, tokens: tokens };\n}\n\nfunction keepEstimates(data, request) {\n  if (request < estimatesFrom) {\n    return;\n  }\n  const kept = new Map();\n  for (const project of asList(data && data.projects)) {\n    const items = new Map();\n    for (const entry of [...asList(project && project.open), ...asList(project && project.approval)]) {\n      const number = asNumber(entry && entry.number);\n      const estimate = readEstimate(entry && entry.estimate);\n      if (number !== null && estimate !== null) {\n        items.set(number, estimate);\n      }\n    }\n    kept.set(asText(project && project.name), items);\n  }\n  keptEstimates = kept;\n  estimatesFrom = request;\n}\n\n// Seconds as whole minutes, at least 1; always minutes, also for long jobs.\nfunction minutesText(seconds) {\n  return String(Math.max(1, Math.round(seconds / 60)));\n}\n\n// Tokens as \"17.4M\" (from 999,500 up, no trailing .0) or \"850k\" (at least 1k).\nfunction tokensText(tokens) {\n  return tokens >= 999500\n    ? String(Math.round(tokens / 100000) / 10) + \"M\"\n    : String(Math.max(1, Math.round(tokens / 1000))) + \"k\";\n}\n\n// \"25 to 50\", or one number when both ends read the same.\nfunction rangeText(range, format) {\n  const low = format(range.p25);\n  const high = format(range.p75);\n  return low === high ? low : low + Texts.estimateTo + high;\n}\n\n// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null.\nfunction estimateLine(estimate) {\n  const parts = [\"~\" + minutesText(estimate.runtime.median) + Texts.minutes];\n  if (estimate.tokens !== null) {\n    parts.push(\"~\" + tokensText(estimate.tokens.median) + Texts.tokens);\n  }\n  parts.push(estimate.jobs + (estimate.jobs === 1 ? Texts.job : Texts.jobs));\n  return element(\"span\", \"estimate\", parts.join(\" · \"));\n}\n\n// The story page's line: \"Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project\".\nfunction storyEstimate(estimate) {\n  const parts = [rangeText(estimate.runtime, minutesText) + Texts.minutes];\n  if (estimate.tokens !== null) {\n    parts.push(rangeText(estimate.tokens, tokensText) + Texts.tokens);\n  }\n  const group = EstimateGroups[estimate.group];\n  parts.push(Texts.estimateFrom + estimate.jobs + \" \" + (estimate.jobs === 1 ? group.one : group.many));\n  return element(\"p\", \"story-estimate\", Texts.estimate + parts.join(\" · \"));\n}\n\n// Sets, replaces or removes the estimate line of a story article from the kept estimates. It goes under the header\n// chips; chips placed later go before it, because they anchor on the title, the category or the status chip.\nfunction placeStoryEstimate(article, target) {\n  const old = article.querySelector(\":scope > .story-estimate\");\n  if (old !== null) {\n    old.remove();\n  }\n  const items = keptEstimates.get(target.project);\n  const estimate = items ? items.get(Number(target.number)) : undefined;\n  if (estimate === undefined) {\n    return;\n  }\n  for (const part of [\".story-position\", \".status-chip\", \".category-chip\", \".story-title\"]) {\n    const anchor = article.querySelector(\":scope > \" + part);\n    if (anchor !== null) {\n      anchor.after(storyEstimate(estimate));\n      return;\n    }\n  }\n}\n\n// Reads the backlogs again for the shown story's estimate; the hidden list is not refreshed while a story is open. An\n// answer for a story no longer shown changes no line. Returns false when it should be tried again: the request failed\n// (the line stays as it is), or a form replaced the story meanwhile.\nasync function updateStoryEstimate(target) {\n  const request = storyRequest;\n  try {\n    await fetchBacklogs();\n  } catch {\n    return false;\n  }\n  if (request !== storyRequest || currentView !== \"story\") {\n    return true;\n  }\n  const article = document.querySelector(\"#story .story\");\n  if (article === null) {\n    return false;\n  }\n  placeStoryEstimate(article, target);\n  return true;\n}\n\n",
+                ""),
+            ("  const estimate = readEstimate(entry.estimate);\n  if (estimate !== null) {\n    item.appendChild(estimateLine(estimate));\n  }\n",
+                ""),
+            ("  const estimates = [...asList(project.open), ...asList(project.approval)]\n    .map((entry) => [asNumber(entry && entry.number), readEstimate(entry && entry.estimate)]);\n  return JSON.stringify(\n    [project.next || null, project.stopped === true, asList(project.blocked), stop, claims, estimates]);\n",
+                "  return JSON.stringify([project.next || null, project.stopped === true, asList(project.blocked), stop, claims]);\n"),
+            ("// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\n",
+                "// The backlogs response; throws on a network error or an error status.\n"),
+            ("  estimateRequest += 1;\n  const request = estimateRequest;\n",
+                ""),
+            ("  const data = await response.json();\n  keepEstimates(data, request);\n  return data;\n",
+                "  return response.json();\n"),
+            ("  await updateStoryEstimate(target);\n",
+                ""),
+            ("// Shows a loaded story (a 200 of /api/story): the article with the kept estimate, Edit story and Add note, then the\n// status chip, position and decision buttons. loadStory and a retry of a waiting page (#922) both render through\n// here, so they match.\n",
+                "// Shows a loaded story (a 200 of /api/story): the article, Edit story and Add note, then the status chip, position\n// and decision buttons. loadStory and a retry of a waiting page (#922) both render through here, so they match.\n"),
+            ("  const article = renderStoryArticle(data);\n  placeStoryEstimate(article, target);\n",
+                "  const article = renderStoryArticle(data);\n"),
+            ("  showLoadedStory(target, data, focusTitle);\n  return updateStoryEstimate(target);\n",
+                "  showLoadedStory(target, data, focusTitle);\n  return true;\n"),
+            ("// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open, or the story's\n// or the estimate's request failed).\n",
+                "// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open or request\n// failed).\n"),
+            ("  placeStoryEstimate(article, target);\n",
+                ""),
+            ("  return updateStoryEstimate(target);\n",
+                "  return true;\n"),
             // #222: search follows the Backlogs picker (setRoomKitSearchProject, RoomKit 0.8.0).
             ("    applyBacklogChoice();\n    syncSearchProject();\n  });\n",
                 "    applyBacklogChoice();\n  });\n"),
@@ -541,14 +570,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v42\";";
+        block[0] = "const CacheVersion = \"v43\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v42\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v43\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

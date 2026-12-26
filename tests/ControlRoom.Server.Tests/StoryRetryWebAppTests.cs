@@ -127,7 +127,7 @@ public sealed class StoryRetryWebAppTests : IClassFixture<EmptyRootServer>
             + "    return true;\n  }", refresh, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(refresh, "fetchStory\\("));
         Assert.Contains("old.replaceWith(article);", refresh, StringComparison.Ordinal);
-        Assert.Contains("showStoryDecision(target, data);\n  window.scrollTo(0, scroll);\n  return true;", refresh,
+        Assert.Contains("showStoryDecision(target, data);\n  window.scrollTo(0, scroll);\n  return updateStoryEstimate(target);", refresh,
             StringComparison.Ordinal);
     }
 

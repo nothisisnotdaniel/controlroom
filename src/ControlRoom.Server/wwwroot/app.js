@@ -34,6 +34,21 @@ const Texts = {
   claimSince: " since ",
   claimChecked: " · checked ",
   claimMinAgo: " min ago",
+  estimate: "Estimate: ",
+  estimateFrom: "from ",
+  estimateTo: " to ",
+  minutes: " min",
+  tokens: " tokens",
+  job: " job",
+  jobs: " jobs",
+};
+
+// The past jobs an estimate is based on (RoomKit's group names), as text after their count: for one job, for more.
+// A group outside this map makes the estimate malformed.
+const EstimateGroups = {
+  "project+category": { one: "similar job in this project", many: "similar jobs in this project" },
+  category: { one: "similar job", many: "similar jobs" },
+  all: { one: "all job", many: "all jobs" },
 };
 
 const Groups = [
@@ -245,6 +260,142 @@ function claimBadge(projectName, number) {
   return badge;
 }
 
+// The estimates of the open and approval items per project name: Map(number -> estimate), set from every /api/backlogs
+// answer (fetchBacklogs), because RoomKit's own lookup of a story's line does not pass them on. estimateRequest numbers
+// the requests and estimatesFrom is the one the kept estimates came from, so a late answer never replaces a newer one.
+let keptEstimates = new Map();
+let estimateRequest = 0;
+let estimatesFrom = 0;
+
+// The { p25, median, p75 } of an estimate, or null unless all three are whole numbers, 0 or more, in that order.
+function readEstimateRange(value) {
+  if (!isObject(value)) {
+    return null;
+  }
+  const { p25, median, p75 } = value;
+  if (![p25, median, p75].every(Number.isInteger) || p25 < 0 || p25 > median || median > p75) {
+    return null;
+  }
+  return { p25: p25, median: median, p75: p75 };
+}
+
+// An item's estimate from /api/backlogs as { group, jobs, runtime, tokens }, or null for a missing or malformed one
+// (docs/estimates.md). tokens is null when no past job recorded any.
+function readEstimate(value) {
+  if (!isObject(value) || typeof value.group !== "string" || !Object.hasOwn(EstimateGroups, value.group)
+    || !Number.isInteger(value.jobs) || value.jobs < 1) {
+    return null;
+  }
+  const runtime = readEstimateRange(value.runtime);
+  const tokens = value.tokens === null ? null : readEstimateRange(value.tokens);
+  if (runtime === null || (tokens === null && value.tokens !== null)) {
+    return null;
+  }
+  return { group: value.group, jobs: value.jobs, runtime: runtime, tokens: tokens };
+}
+
+function keepEstimates(data, request) {
+  if (request < estimatesFrom) {
+    return;
+  }
+  const kept = new Map();
+  for (const project of asList(data && data.projects)) {
+    const items = new Map();
+    for (const entry of [...asList(project && project.open), ...asList(project && project.approval)]) {
+      const number = asNumber(entry && entry.number);
+      const estimate = readEstimate(entry && entry.estimate);
+      if (number !== null && estimate !== null) {
+        items.set(number, estimate);
+      }
+    }
+    kept.set(asText(project && project.name), items);
+  }
+  keptEstimates = kept;
+  estimatesFrom = request;
+}
+
+// Seconds as whole minutes, at least 1; always minutes, also for long jobs.
+function minutesText(seconds) {
+  return String(Math.max(1, Math.round(seconds / 60)));
+}
+
+// Tokens as "17.4M" (from 999,500 up, no trailing .0) or "850k" (at least 1k).
+function tokensText(tokens) {
+  return tokens >= 999500
+    ? String(Math.round(tokens / 100000) / 10) + "M"
+    : String(Math.max(1, Math.round(tokens / 1000))) + "k";
+}
+
+// "25 to 50", or one number when both ends read the same.
+function rangeText(range, format) {
+  const low = format(range.p25);
+  const high = format(range.p75);
+  return low === high ? low : low + Texts.estimateTo + high;
+}
+
+// A row's short line: "~35 min · ~6M tokens · 12 jobs", without the token part when tokens is null.
+function estimateLine(estimate) {
+  const parts = ["~" + minutesText(estimate.runtime.median) + Texts.minutes];
+  if (estimate.tokens !== null) {
+    parts.push("~" + tokensText(estimate.tokens.median) + Texts.tokens);
+  }
+  parts.push(estimate.jobs + (estimate.jobs === 1 ? Texts.job : Texts.jobs));
+  return element("span", "estimate", parts.join(" · "));
+}
+
+// The story page's line: "Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project".
+function storyEstimate(estimate) {
+  const parts = [rangeText(estimate.runtime, minutesText) + Texts.minutes];
+  if (estimate.tokens !== null) {
+    parts.push(rangeText(estimate.tokens, tokensText) + Texts.tokens);
+  }
+  const group = EstimateGroups[estimate.group];
+  parts.push(Texts.estimateFrom + estimate.jobs + " " + (estimate.jobs === 1 ? group.one : group.many));
+  return element("p", "story-estimate", Texts.estimate + parts.join(" · "));
+}
+
+// Sets, replaces or removes the estimate line of a story article from the kept estimates. It goes under the header
+// chips; chips placed later go before it, because they anchor on the title, the category or the status chip.
+function placeStoryEstimate(article, target) {
+  const old = article.querySelector(":scope > .story-estimate");
+  if (old !== null) {
+    old.remove();
+  }
+  const items = keptEstimates.get(target.project);
+  const estimate = items ? items.get(Number(target.number)) : undefined;
+  if (estimate === undefined) {
+    return;
+  }
+  for (const part of [".story-position", ".status-chip", ".category-chip", ".story-title"]) {
+    const anchor = article.querySelector(":scope > " + part);
+    if (anchor !== null) {
+      anchor.after(storyEstimate(estimate));
+      return;
+    }
+  }
+}
+
+// Reads the backlogs again for the shown story's estimate; the hidden list is not refreshed while a story is open. An
+// answer for a story no longer shown changes no line. Returns false when it should be tried again: the request failed
+// (the line stays as it is), or a form replaced the story meanwhile.
+async function updateStoryEstimate(target) {
+  const request = storyRequest;
+  try {
+    await fetchBacklogs();
+  } catch {
+    return false;
+  }
+  if (request !== storyRequest || currentView !== "story") {
+    return true;
+  }
+  const article = document.querySelector("#story .story");
+  if (article === null) {
+    return false;
+  }
+  placeStoryEstimate(article, target);
+  return true;
+}
+
 // A story's status as a chip (span.status-chip.status-<key>, a visually-hidden "Status: " and the label as text),
 // or null for a mark outside the fixed map.
 function statusChip(mark) {
@@ -356,6 +507,10 @@ function renderNumberedLine(projectName, version, entry, number, position) {
     head.appendChild(element("span", "badge badge-waiting", Texts.waiting));
   }
   item.appendChild(head);
+  const estimate = readEstimate(entry.estimate);
+  if (estimate !== null) {
+    item.appendChild(estimateLine(estimate));
+  }
   const after = asList(entry.after);
   if (after.length > 0) {
     item.appendChild(renderDependencies(projectName, after));
@@ -595,7 +750,10 @@ function planSignature(project) {
   // Other machines' claims too; the checked time only while stale (the badge shows its age then).
   const stale = project.claimsStale === true;
   const claims = [asList(project.claims), stale, stale ? project.claimsChecked || null : null];
-  return JSON.stringify([project.next || null, project.stopped === true, asList(project.blocked), stop, claims]);
+  const estimates = [...asList(project.open), ...asList(project.approval)]
+    .map((entry) => [asNumber(entry && entry.number), readEstimate(entry && entry.estimate)]);
+  return JSON.stringify(
+    [project.next || null, project.stopped === true, asList(project.blocked), stop, claims, estimates]);
 }
 
 function renderProject(project) {
@@ -796,13 +954,17 @@ function showProjects(projects) {
   syncSearchProject();
 }
 
-// The backlogs response; throws on a network error or an error status.
+// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.
 async function fetchBacklogs() {
+  estimateRequest += 1;
+  const request = estimateRequest;
   const response = await authFetch("/api/backlogs", { cache: "no-store" });
   if (!response.ok) {
     throw new Error("status");
   }
-  return response.json();
+  const data = await response.json();
+  keepEstimates(data, request);
+  return data;
 }
 
 async function load() {
@@ -1117,12 +1279,15 @@ async function loadStory(target) {
   }
   // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.
   showLoadedStory(target, data, true);
+  await updateStoryEstimate(target);
 }
 
-// Shows a loaded story (a 200 of /api/story): the article, Edit story and Add note, then the status chip, position
-// and decision buttons. loadStory and a retry of a waiting page (#922) both render through here, so they match.
+// Shows a loaded story (a 200 of /api/story): the article with the kept estimate, Edit story and Add note, then the
+// status chip, position and decision buttons. loadStory and a retry of a waiting page (#922) both render through
+// here, so they match.
 function showLoadedStory(target, data, focusTitle) {
   const article = renderStoryArticle(data);
+  placeStoryEstimate(article, target);
   const title = article.querySelector(".story-title");
   showStoryContent([article], [
     storyEditButton(target, data, () => loadStory(target)),
@@ -1165,7 +1330,7 @@ async function retryStory(target) {
   const focusTitle = active === null || active === document.body
     || document.getElementById("story").contains(active);
   showLoadedStory(target, data, focusTitle);
-  return true;
+  return updateStoryEstimate(target);
 }
 
 function renderStoryArticle(data) {
@@ -1192,8 +1357,8 @@ function openStoryProject() {
 
 // Live refresh (live.js): the open story is rendered again in place, with no Loading… text, the same scroll and
 // focus kept on the same element. Left alone while the Edit story form is open. A page that waits for its GitHub
-// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open or request
-// failed).
+// backlog loads the story (retryStory, #922). Returns false when it should be tried again (form open, or the story's
+// or the estimate's request failed).
 async function refreshStory() {
   const target = parseStoryHash(location.hash);
   const editing = () => document.querySelector("#story .edit-story-form") !== null
@@ -1232,6 +1397,7 @@ async function refreshStory() {
   if (position !== null) {
     placeStoryPosition(article, position);
   }
+  placeStoryEstimate(article, target);
   old.replaceWith(article);
   const reload = () => loadStory(target);
   for (const [selector, make] of [[".edit-story-button", storyEditButton], [".add-note-button", storyNoteButton]]) {
@@ -1250,7 +1416,7 @@ async function refreshStory() {
   }
   showStoryDecision(target, data);
   window.scrollTo(0, scroll);
-  return true;
+  return updateStoryEstimate(target);
 }
 
 const Views = ["backlogs", "board", "capture", "history", "doctor", "week", "job", "story"];

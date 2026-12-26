@@ -32,6 +32,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `-- token --new` replaces it; a symlinked, loose-mode or invalid file stops the server until `token --new`.
   The token is never logged, put in a URL or cached by the service worker.
 - **Safety rules:**
+  - Estimates (#1030, `docs/estimates.md`): the server never runs job.py for the estimate; RoomKit works it out from
+    the jobs' `state.json` files.
   - GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
     (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
     on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project=<P> --stories` from RoomKit's watcher (once at start, then every 30 s) and every write of
@@ -247,8 +249,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   (token in the Keychain item `roomkit-nuget`, account `$USER`).
   Its web files are static web assets at base path `/` (same URLs; a path in both the app's `wwwroot` and the
   package fails the build; outside Development `RoomKitApp` loads them through the static web assets manifest). `src/ControlRoom.Server` is the app on it: `ControlRoomApp` (`RoomKitOptions` with today's values,
-  `StateJsonJobFormat`, its endpoints), and `RoomKitApp.Run(args, Options, Map, new FactoryModule(Jobs))` is the whole
-  `Program.cs`. Since #153 RoomKit is a core (shell, security, push with pluggable `IPushSource`s, updates; no job
+  `StateJsonJobFormat`, its endpoints), and `RoomKitApp.Run(args, options, Map, Module())` ends
+  `Program.cs` (`ControlRoomApp.Module()`, the one `FactoryModule` of both start paths). Since #153 RoomKit is a core (shell, security, push with pluggable `IPushSource`s, updates; no job
   format, factory root or git) plus the opt-in `FactoryModule` (factory root, backlog/job endpoints and web files,
   `BacklogWorktree`, the job/backlog push source, `CaptureNote`); a core-only app answers 404 for the module's routes
   and files. ControlRoom uses RoomKit's
@@ -385,7 +387,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v42`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v43`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -750,6 +752,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   accept, what is refused, what follows the port and how the tests keep `RoomContext` safe.
 - `docs/search.md`: where search gets its project (#222): RoomKit 0.8.0's `setRoomKitSearchProject`, fed by the
   Backlogs picker through `syncSearchProject`, when it runs, and that `""` means all projects.
+- `docs/estimates.md`: the factory estimate on backlog rows and the story page (#1030): where RoomKit gets it, the files
+  read, the texts and rounding, what counts as malformed, when it refreshes and the linked-`factory` limit.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 

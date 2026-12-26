@@ -301,3 +301,20 @@ a.week-task-text,
   color: var(--error);
   font-size: 0.9rem;
 }
+
+/* An item's factory estimate (docs/estimates.md): a muted line of its own under a backlog row's title, and under the
+   header chips of the story page (.story before it, to win over RoomKit's ".story p"). Both wrap on a narrow screen. */
+.estimate {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.story .story-estimate {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}

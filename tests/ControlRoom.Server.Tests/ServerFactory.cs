@@ -112,6 +112,8 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting(AccessToken.ConfigKey, TokenFile);
         builder.UseSetting(
             FactoryBacklog.ConfigKey, FactoryDevelopDir ?? factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
+        // The records clone the estimates read too: always a missing folder next to the temp root, never the real one.
+        builder.UseSetting(EstimateReader.RecordsConfigKey, factoryRoot.TrimEnd('/', '\\') + "-factory-records");
         builder.UseSetting(WeekPlanReader.PlansConfigKey, PlansDir ?? Path.Combine(factoryRoot, "plans"));
         builder.UseSetting(
             PlanUsageReader.ConfigKey, PrwatchStatusFile ?? Path.Combine(factoryRoot, "prwatch-missing", "status.json"));

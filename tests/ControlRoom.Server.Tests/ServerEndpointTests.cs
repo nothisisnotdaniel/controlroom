@@ -135,7 +135,7 @@ public sealed class ServerEndpointTests
                     options,
                     ControlRoomApp.Map,
                     null,
-                    new FactoryModule(ControlRoomApp.Jobs),
+                    ControlRoomApp.Module(),
                     null,
                     builder => builder.WebHost.UseTestServer());
                 Assert.NotNull(app);
