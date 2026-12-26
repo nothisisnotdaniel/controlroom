@@ -4,4 +4,4 @@ Lasting decisions from `/factory grill`, one file each; read the records whose i
 
 | Record | Title | Status | Item |
 |---|---|---|---|
-| [001](001-shared-backlog-data-in-roomkit.md) | Shared backlog data goes to RoomKit first | accepted | #188 |
+| [001](001-shared-backlog-data-in-roomkit.md) | Shared backlog data goes to RoomKit first | done | #188 |

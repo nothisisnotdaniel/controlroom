@@ -64,9 +64,8 @@ public sealed class StoryStatusWebAppTests
         string show = Between(app, "function showStoryStatus(mark) {", "\n}\n");
 
         Assert.Contains("article.querySelector(\":scope > .story-title\");", place, StringComparison.Ordinal);
-        Assert.Contains("next !== null && next.classList.contains(\"category-chip\") ? next : title;", place,
-            StringComparison.Ordinal);
-        Assert.Contains("anchor.after(chip);", place, StringComparison.Ordinal);
+        // Since #188 the anchor is the title, category chip or severity pill (SeverityWebAppTests).
+        Assert.Contains("storyHeaderAnchor(title).after(chip);", place, StringComparison.Ordinal);
         int remove = show.IndexOf("old.remove();", StringComparison.Ordinal);
         int build = show.IndexOf("const chip = mark === null ? null : statusChip(mark);", StringComparison.Ordinal);
         int add = show.IndexOf("placeStatusChip(article, chip);", StringComparison.Ordinal);

@@ -302,6 +302,76 @@ a.week-task-text,
   font-size: 0.9rem;
 }
 
+/* The severity pill of a security item (#188, severityPill in app.js), after the category chip in the backlog list and
+   the story header: RoomKit's .category-chip box, grey, amber, red and dark red, each pair at least 4.5:1. */
+:root {
+  --severity-low-bg: #e5e5ea;
+  --severity-low-fg: #3a3a3c;
+  --severity-medium-bg: #fde68a;
+  --severity-medium-fg: #713f12;
+  --severity-high-bg: #dc2626;
+  --severity-high-fg: #ffffff;
+  --severity-critical-bg: #7f1d1d;
+  --severity-critical-fg: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --severity-low-bg: #3a3a3c;
+    --severity-low-fg: #e5e5ea;
+    --severity-medium-bg: #fbbf24;
+    --severity-medium-fg: #1c1c1e;
+    --severity-high-bg: #dc2626;
+    --severity-high-fg: #ffffff;
+    --severity-critical-bg: #7f1d1d;
+    --severity-critical-fg: #ffffff;
+  }
+}
+
+.severity-pill {
+  display: inline-block;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 6px;
+  margin: 0 0 0 6px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* In the story header the gap sits after each chip, as RoomKit does for the category chip, so one that wraps to the
+   next line starts flush left. */
+.story-title + .severity-pill,
+.story-title + .category-chip + .severity-pill {
+  margin: -4px 6px 12px 0;
+}
+
+.severity-pill + .status-chip {
+  margin: -4px 0 12px;
+}
+
+.severity-low {
+  background: var(--severity-low-bg);
+  color: var(--severity-low-fg);
+}
+
+.severity-medium {
+  background: var(--severity-medium-bg);
+  color: var(--severity-medium-fg);
+}
+
+.severity-high {
+  background: var(--severity-high-bg);
+  color: var(--severity-high-fg);
+}
+
+.severity-critical {
+  background: var(--severity-critical-bg);
+  color: var(--severity-critical-fg);
+}
+
 /* An item's factory estimate (docs/estimates.md): a muted line of its own under a backlog row's title, and under the
    header chips of the story page (.story before it, to win over RoomKit's ".story p"). Both wrap on a narrow screen. */
 .estimate {
