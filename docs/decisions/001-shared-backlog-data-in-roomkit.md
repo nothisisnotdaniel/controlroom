@@ -1,6 +1,6 @@
 # 001 Shared backlog data goes to RoomKit first
 
-Status: accepted
+Status: done
 From: ControlRoom #188, 2026-12-24
 
 ## Context

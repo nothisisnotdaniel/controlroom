@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Severity pill test</title>
+<!-- Run by hand after any change to severityPill, the numbered list row or the story header in app.js (#188): open this
+     file in a browser and wait until #result no longer shows Running (PASS or FAIL: <reason>). It loads the real
+     app.js; the RoomKit and other app scripts it calls are replaced by the small stand-ins below, and /api/story by a
+     queue of canned answers. It awaits the promises of loadStory and refreshStory: no network, no clock, no timer. -->
+<output id="result">Running</output>
+<header class="top" id="top"><h1 id="top-title">Backlogs</h1></header>
+<nav class="nav tab-bar">
+  <a href="#backlogs" data-view="backlogs">Backlogs</a>
+  <a href="#board" data-view="board">Jobs</a>
+  <button type="button" id="tab-more" aria-expanded="false">More</button>
+</nav>
+<div id="tab-more-menu" hidden><a href="#history" data-view="history">History</a></div>
+<main id="backlogs"><div id="backlog-search"></div></main>
+<main id="board" hidden></main>
+<main id="capture" hidden></main>
+<main id="history" hidden></main>
+<main id="doctor" hidden></main>
+<main id="week" hidden></main>
+<main id="job" hidden></main>
+<main id="story" hidden></main>
+<button type="button" id="outside">Outside the story</button>
+<script>
+"use strict";
+
+// Stand-ins for the globals of the RoomKit scripts and the other app scripts that app.js calls.
+const roomKitHooks = { on() {} };
+function onTokenSaved() {}
+function hasToken() { return true; }
+function showTokenView() {}
+function tokenViewShown() { return false; }
+function loadBacklogCounts() {}
+function loadJobCounts() {}
+function startLiveChecks() {}
+function liveRouteChanged() {}
+function routeEditNotice() {}
+function leaveJob() {}
+function rememberBoardScroll() {}
+function showStatus() {}
+function showReleases() {}
+function showSearch() {}
+function focusSearch() {}
+function showBoard() {}
+function showUsage() {}
+function showCapture() {}
+function showHistory() {}
+function showDoctor() {}
+function showWeek() {}
+function showJob() {}
+function backlogSearchBox() { return document.getElementById("backlog-search"); }
+function parseJobHash() { return null; }
+function parseWeekHash() { return null; }
+const SearchRoute = "#search";
+const CaptureRoute = "#capture";
+const HistoryRoute = "#history";
+const DoctorRoute = "#doctor";
+const BoardRoute = "#board";
+
+// edit.js: no edit rows or drag handles, the two story bar buttons, and the decision bar, which looks the line up and
+// places the status chip and position. headerAtDecision is the header as it was before that: after a live refresh it
+// shows what refreshStory itself carried over.
+let headerAtDecision = null;
+function dragHandle() { return null; }
+function editRow() { return null; }
+function storyEditButton() {
+  const button = document.createElement("button");
+  button.className = "edit-story-button";
+  return button;
+}
+function storyNoteButton() {
+  const button = document.createElement("button");
+  button.className = "add-note-button";
+  return button;
+}
+function showStoryDecision() {
+  headerAtDecision = headerParts();
+  showStoryStatus("?");
+  showStoryPosition(3);
+}
+
+// Stand-in for authFetch: /api/story answers come from the queue (each one call), /api/backlogs is an empty list.
+const answers = [];
+let storyCalls = 0;
+function json(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+async function authFetch(url) {
+  if (url === "/api/backlogs") {
+    return json(200, { projects: [] });
+  }
+  if (!url.startsWith("/api/story?")) {
+    throw new Error("unexpected " + url);
+  }
+  storyCalls += 1;
+  if (answers.length === 0) {
+    throw new Error("no canned answer for call " + storyCalls);
+  }
+  const answer = answers.shift();
+  if (answer === "network") {
+    throw new TypeError("Failed to fetch");
+  }
+  return answer;
+}
+
+function headerParts() {
+  return Array.from(document.querySelector("#story .story").children, (node) => node.className + "=" + node.textContent);
+}
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
+<script>
+"use strict";
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function same(actual, expected, label) {
+  check(JSON.stringify(actual) === JSON.stringify(expected), label + ": " + JSON.stringify(actual));
+}
+
+const Levels = ["low", "medium", "high", "critical"];
+const NoLevels = [null, undefined, "", "High", "urgent", "high ", "toString", 3, ["high"], { level: "high" }];
+
+// The pill's part of a row or header: empty without one of the four levels.
+function pillParts(level) {
+  return Levels.includes(level) ? ["severity-pill severity-" + level + "=Severity: " + level] : [];
+}
+
+function story(category, severity) {
+  return json(200, { project: "Test", number: 5, title: "A hole", blocks: [], storyVersion: "v1", category, severity });
+}
+
+function header(category, severity) {
+  return [
+    "story-title=Test #5 A hole",
+    ...(category === null ? [] : ["category-chip category-" + category + "=" + category]),
+    ...pillParts(severity),
+    "status-chip status-unapproved=Status: Unapproved",
+    "story-position=Position 3",
+  ];
+}
+
+function checkPill() {
+  for (const level of Levels) {
+    const pill = severityPill(level);
+    check(pill !== null && pill.className === "severity-pill severity-" + level, level + ": class");
+    check(pill.textContent === "Severity: " + level, level + ": text " + pill.textContent);
+    check(pill.querySelector(".visually-hidden").textContent === "Severity: ", level + ": hidden label");
+  }
+  for (const value of NoLevels) {
+    check(severityPill(value) === null, "a pill for " + JSON.stringify(value));
+  }
+}
+
+// List rows: title, category, severity, then the claim and waiting badges.
+function checkRows() {
+  projectClaims.set("Test", readClaims({ claims: [{ item: 1, machine: "mac" }] }));
+  for (const level of [...Levels, ...NoLevels]) {
+    const label = "row " + JSON.stringify(level);
+    const entry = { number: 1, mark: "?", title: "A hole", category: "security", severity: level, waiting: true };
+    const list = renderLines("Test", "v1", [entry]);
+    const parts = Array.from(list.querySelector(".head").children, (node) => node.className + "=" + node.textContent);
+    const title = parts.findIndex((part) => part.endsWith("=A hole"));
+    check(title >= 0, label + ": no title");
+    same(parts.slice(title + 1), [
+      "category-chip category-security=security",
+      ...pillParts(level),
+      "claim-badge=In progress on mac",
+      "badge badge-waiting=" + Texts.waiting,
+    ], label);
+  }
+}
+
+async function checkStories() {
+  history.replaceState(null, "", "#story/Test/5");
+  answers.push(story("security", "low"));
+  route();
+  for (const [category, level] of [...[...Levels, ...NoLevels].map((value) => ["security", value]), [null, null],
+    [null, "high"]]) {
+    const label = "story " + category + " " + JSON.stringify(level);
+    answers.length = 0;
+    answers.push(story(category, level));
+    await loadStory(parseStoryHash(location.hash));
+    same(headerParts(), header(category, level), label);
+  }
+
+  // A live refresh: the level changes, then goes, then comes back; the carried status and position stay behind it.
+  answers.push(story("security", "medium"));
+  await loadStory(parseStoryHash(location.hash));
+  for (const level of ["critical", null, "high"]) {
+    const label = "refresh " + level;
+    answers.push(story("security", level));
+    check(await refreshStory() === true, label + ": refreshStory did not return true");
+    same(headerAtDecision, header("security", level), label + " carried");
+    same(headerParts(), header("security", level), label);
+  }
+}
+
+async function run() {
+  checkPill();
+  checkRows();
+  await checkStories();
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>

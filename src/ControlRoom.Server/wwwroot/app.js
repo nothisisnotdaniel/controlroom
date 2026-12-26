@@ -48,6 +48,10 @@ const Marks = { " ": "[ ]", "?": "[?]", h: "[h]", x: "[x]" };
 // The nine story categories (job.py's order). Only a value from this list becomes a chip or a class name.
 const Categories = ["feature", "bug", "security", "ux", "ui", "tidy-up", "test", "ci", "docs"];
 
+// The four severities of a security story (#188, job.py's names). Only a value from this list becomes a pill or a
+// class name.
+const Severities = ["low", "medium", "high", "critical"];
+
 // A backlog line's mark as the story's status (#125). Only a mark in this map becomes a status chip or a class name.
 const StoryStatuses = {
   x: { key: "done", label: "Done" },
@@ -204,6 +208,18 @@ function categoryChip(value) {
   return chip;
 }
 
+// A security story's severity as a pill (span.severity-pill.severity-<level>, a visually-hidden "Severity: " and the
+// level as text), or null for no severity or a value outside the fixed list.
+function severityPill(value) {
+  if (typeof value !== "string" || !Severities.includes(value)) {
+    return null;
+  }
+  const pill = element("span", "severity-pill severity-" + value);
+  pill.appendChild(element("span", "visually-hidden", "Severity: "));
+  pill.append(value);
+  return pill;
+}
+
 // Other machines' item claims per project (from /api/backlogs, set by renderProject): { items: Map(number -> claim),
 // stale, checked (ms or null) }. Only numbers and text values; never used as a path or HTML.
 const projectClaims = new Map();
@@ -258,15 +274,26 @@ function statusChip(mark) {
   return chip;
 }
 
-// Puts a status chip in a story header: after the title, or after the category chip right under it.
+// The last of the title, the category chip and the severity pill at the start of a story header; the status chip and
+// the position go after it.
+function storyHeaderAnchor(title) {
+  let anchor = title;
+  for (const name of ["category-chip", "severity-pill"]) {
+    const next = anchor.nextElementSibling;
+    if (next !== null && next.classList.contains(name)) {
+      anchor = next;
+    }
+  }
+  return anchor;
+}
+
+// Puts a status chip in a story header: after the title, or after the category chip and severity pill right under it.
 function placeStatusChip(article, chip) {
   const title = article.querySelector(":scope > .story-title");
   if (title === null) {
     return;
   }
-  const next = title.nextElementSibling;
-  const anchor = next !== null && next.classList.contains("category-chip") ? next : title;
-  anchor.after(chip);
+  storyHeaderAnchor(title).after(chip);
 }
 
 // The status chip of the shown story, from its backlog line's mark (edit.js's showStoryDecision); no chip when mark
@@ -294,8 +321,8 @@ function storyPosition(position) {
   return element("span", "story-position", Texts.storyPosition + String(position));
 }
 
-// Puts the position in a story header right after the status chip, or after the category chip or the title when
-// there is no status chip.
+// Puts the position in a story header right after the status chip, or after the severity pill, the category chip or
+// the title when there is no status chip.
 function placeStoryPosition(article, node) {
   const status = article.querySelector(":scope > .status-chip");
   if (status !== null) {
@@ -306,9 +333,7 @@ function placeStoryPosition(article, node) {
   if (title === null) {
     return;
   }
-  const next = title.nextElementSibling;
-  const anchor = next !== null && next.classList.contains("category-chip") ? next : title;
-  anchor.after(node);
+  storyHeaderAnchor(title).after(node);
 }
 
 // The position of the shown story, from the same /api/backlogs lookup as the status chip (edit.js's
@@ -347,6 +372,10 @@ function renderNumberedLine(projectName, version, entry, number, position) {
   const chip = categoryChip(entry.category);
   if (chip !== null) {
     head.appendChild(chip);
+  }
+  const severity = severityPill(entry.severity);
+  if (severity !== null) {
+    head.appendChild(severity);
   }
   const claim = claimBadge(projectName, number);
   if (claim !== null) {
@@ -1177,6 +1206,10 @@ function renderStoryArticle(data) {
   const chip = categoryChip(data && data.category);
   if (chip !== null) {
     article.appendChild(chip);
+  }
+  const severity = severityPill(data && data.severity);
+  if (severity !== null) {
+    article.appendChild(severity);
   }
   for (const block of asList(data && data.blocks)) {
     article.appendChild(renderBlock(block));
