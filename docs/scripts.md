@@ -2,8 +2,7 @@
 
 Start at login and the scripts in `scripts/`.
 Moved word for word from the Stack and Layout parts of `CLAUDE.md` (#238).
-What the scripts may read and call is under Safety rules in `CLAUDE.md`; the scripts in `.github/` are in
-`docs/release-workflow.md`.
+What the scripts may read and call is in the last section; the scripts in `.github/` are in `docs/release-workflow.md`.
 
 ## Start at login
 
@@ -83,3 +82,23 @@ no job is in `spike|spec|build|review`, and with each one also its own `updater.
   metadata), `latest_tag`, `download`, `check_and_extract`, `fingerprint_file`, `verify_signature`, `xml_escape`,
   `updater_plist`, `number_greater`, `text_greater`, `semver_newer`, `channel_tag` and `develop_tag` are byte-identical
   to `launch-agent.sh` (a test compares them). The channel comes from `settings.json` (at most 64 bytes).
+
+## What the scripts may read and call
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+"The release list `GET` above" is in the outbound calls rule in `docs/server-safety.md`.
+
+- Scripts (`launch-agent.sh`, `updater.sh`) never read the token. The updater's only network calls are the
+  latest-release redirect (`stable`) or the release list `GET` above (`develop`, `curl --proto =https --tlsv1.2
+  -fsS --max-time 30 --max-filesize 1048576`, no `-L`), the release download (as `install --release`) and
+  `GET http://127.0.0.1:8100/health`, without `Authorization`.
+  On Windows (#154) `scripts/launch-agent.ps1` and `scripts/updater.ps1` never read the token either. The
+  updater's only network calls, all through `HttpWebRequest` with the system proxy, `AllowAutoRedirect` off and no
+  `Authorization`: the release list
+  `GET https://api.github.com/repos/nothisisnotdaniel/controlroom/releases?per_page=100&page=N` (up to 10 pages, on
+  both channels, 1 MiB, 30 s); the `SHA256SUMS` and ZIP downloads from
+  `https://github.com/nothisisnotdaniel/controlroom/releases/download/<tag>/` (4 KiB and 200 MiB, 30 s), following
+  at most 6 redirects, only `https` on port 443 without userinfo, to `github.com` (same path only),
+  `release-assets.githubusercontent.com` and `objects.githubusercontent.com`; and
+  `GET http://127.0.0.1:8100/health` (4 KiB, 2 s). `launch-agent.ps1` makes only these calls, through the updater's
+  functions it dot-sources (`install` without `-Release` reads the list), and none of its own.

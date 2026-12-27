@@ -1,7 +1,7 @@
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Add note in <c>edit.js</c> and <c>app.js</c>, and its rules in <c>CLAUDE.md</c>, checked as text (there is
-/// no JS test runtime): fixed texts, the class names, the request fields, text-only rendering and the
+/// <summary>Add note in <c>edit.js</c> and <c>app.js</c>, and its rules in <c>docs/backlog-writes.md</c>, checked as
+/// text (there is no JS test runtime): fixed texts, the class names, the request fields, text-only rendering and the
 /// <c>refreshStory</c> guard. Opening, saving and the live refresh are checked by hand.</summary>
 public sealed class NotesWebAppTests
 {
@@ -104,7 +104,7 @@ public sealed class NotesWebAppTests
     [Fact]
     public void Docs_DescribeTheNoteAction()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-writes.md");
 
         Assert.Contains("and `note` (on a numbered open", text, StringComparison.Ordinal);
         Assert.Contains("at most 1000", text, StringComparison.Ordinal);
@@ -122,18 +122,6 @@ public sealed class NotesWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)

@@ -2,7 +2,7 @@
 
 The This week view and its endpoint.
 Moved word for word from the Layout part of `CLAUDE.md` (#237).
-What the reader may read is the rule "This week (#192, #202…)" under Safety rules in `CLAUDE.md`.
+What the reader may read is under "What the reader may read" below.
 
 - `WeekEndpoint` (#192, #202, `GET|HEAD /api/week`, `no-store`: RoomKit's `WeekPlanReader` wired as PlayRoom does it:
   `TryReadQuery` (`?week=<YYYYWW>`, the only query parameter, once, matching `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`,
@@ -26,3 +26,34 @@ What the reader may read is the rule "This week (#192, #202…)" under Safety ru
   chip, `N merges since <tag>` / `N merges, no release yet`), empty ones left out; `No plan covers today.`, `No weekly
   plans yet.`, `No plan for that week.` (404) or `This week is unavailable.`; fixed texts in `WeekTexts`; by hand
   after a change, `Browser/week-page.html` must show `PASS`),
+
+## What the reader may read
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+"The factory's file above" is the `factory/` `backlog.md` named earlier in the same rule.
+
+- This week (#192, #202, RoomKit's `WeekPlanReader`): `GET /api/week` starts no Python and no `job.py`; RoomKit's
+  reader works the week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`), and
+  ControlRoom has no week code of its own beyond `WeekEndpoint`. It reads, never writes:
+  the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
+  plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
+  referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from
+  `<develop dir>/factory/` (config key `FACTORY_DEVELOP_DIR`, default `<parent>/<root name>-factory-develop`) when
+  that folder exists, else `<root>/factory/`, each a regular file (not a link, no FIFO) of at most 4 MiB
+  (anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
+  not a link); and each `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and
+  linked folders skipped; `WeekJobFiles(JobsFolderPath, JobReader.StateFileName)`). Every file is checked with
+  `lstat` and read only through `SafeFileReader` (backlogs and job states through `ReadBytesAt`).
+  Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
+  factory root for `factory`): `tag --list v* --sort=-version:refname`, then
+  `rev-list --count --merges --first-parent refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a
+  tag), the tag used only after it matches `^v[0-9A-Za-z._+-]{0,100}$`; no fetch, `gh` or network. The week in the
+  query is used only after it is in the list. Every failure (missing plans folder, doubled week, broken plan,
+  unreadable backlog) gives the fixed `502 {"error":"week_failed"}`; no path, exception or git output is sent or
+  logged. A project with a `"backlog": "github"` row (the factory too, by its `factory` row, #211; without it the
+  factory's file above is read) is read from RoomKit's watcher memory (one
+  `GithubBacklogReader.Snapshot()` per request, never job.py); when it is loading or failed and nothing else fails, the
+  answer is `502 {"error":"week_failed","reason":"loading"}` or `…"reason":"github_failed"}` (failed wins; see
+  `docs/backlog.md`). By choice, unlike job.py: jobs only in the records clone are not read, refs and prerequisites take
+  ASCII digits only, a last tag outside that pattern gives `missing`, a linked, non-regular or over-cap file is never
+  followed, and a project folder or `CLAUDE.md` that is a link is no project (its refs and release `missing`).

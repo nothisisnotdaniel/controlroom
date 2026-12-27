@@ -59,3 +59,22 @@ read without knowing.
   `tests/ControlRoom.Server.Tests/Browser/rework-submission.html`: open the file in a browser and wait until `#result`
   no longer shows `Running` (it must show `PASS`); it loads only `board.js` and `act.js` and calls the hook functions
   as `app.js` registers them, with stand-ins for the RoomKit scripts),
+
+## What a decision may write
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+The other writes in the factory root are in `docs/backlog-writes.md`.
+
+- `POST /api/job/act` (body `{"id","action","round","note"?}`, at most 8 KiB, exact fields; `action` `approve`,
+  `rework` (with `note`, cleaned like a backlog note) or `cancel`) asks the next `/factory` session for the project to
+  approve or rework a `needs-human` job; the server itself runs nothing (no git, no `claude`). Under one lock
+  (`JobActLock`) it matches `id` exactly against `JobReader.ListFolders` (never joined into a path; else
+  `404 {"error":"not found"}`), reads `state.json` again (`409 not_waiting` unless `needs-human`, `409 changed` unless
+  `round` matches), then writes `human.json` through `SafeFileWriter` or deletes it (no-follow). A request is pending
+  while `human.json` is a regular file (`lstat`): `approve`/`rework` then give `409 pending`, `cancel` without a file
+  `409 not_pending`; a symlinked (even dangling) or non-file `human.json` gives `500 write_failed` and is left as it
+  is; a bad body `400 invalid` (a non-JSON `Content-Type` `415 invalid`). The file is exactly
+  `{"action":"approve","round":R,"requested":"YYYY-MM-DDTHH:MM:SSZ"}` or
+  `{"action":"rework","round":R,"note":"…","requested":"…"}` (UTF-8, one line break, at most 4 KiB; `R` the state's
+  `round` (0 when missing), `requested` UTC from `TimeProvider`), not committed; the factory (`job.py human`) drops a
+  stale one. The note is the user's own text and is never passed to a shell.

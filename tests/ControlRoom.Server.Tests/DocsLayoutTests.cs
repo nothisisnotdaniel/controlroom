@@ -4,13 +4,16 @@ using System.Text.RegularExpressions;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The Layout section of <c>CLAUDE.md</c> is only a short map (#237), its stack, release, pull request and
-/// script bullets are short pointers (#238), and every docs file that took text from it exists and is listed under
-/// <c>## Docs</c>. Read as text.</summary>
+/// script bullets are short pointers (#238), its safety rules are one short bullet each that names its docs file and
+/// the file stays under 25 KB (#239), and every docs file that took text from it exists and is listed under <c>##
+/// Docs</c>. Read as text.</summary>
 public sealed partial class DocsLayoutTests
 {
     private const int LayoutLimit = 2048;
     private const int StackLimit = 1536;
     private const int PointerLimit = 400;
+    private const int RuleLimit = 500;
+    private const int ClaudeLimit = 25600;
     private const string MigrationFile = "docs/claude-md-migration.md";
 
     [Fact]
@@ -66,6 +69,52 @@ public sealed partial class DocsLayoutTests
         Assert.DoesNotContain("- **Windows releases:**", claude, StringComparison.Ordinal);
     }
 
+    /// <summary>#239, decision record 002: every agent reads the whole file, so it stays under the factory's
+    /// limit.</summary>
+    [Fact]
+    public void ClaudeMd_IsUnder25KB()
+    {
+        int size = Encoding.UTF8.GetByteCount(Read("CLAUDE.md"));
+
+        Assert.True(size <= ClaudeLimit, "CLAUDE.md is " + size + " bytes, over the limit of " + ClaudeLimit
+            + ": move detail into docs/<topic>.md and keep one short line that names the file");
+    }
+
+    [Fact]
+    public void SafetyRules_AreShortBulletsThatNameTheirDocsFile()
+    {
+        (string Start, string File)[] expected =
+        [
+            ("Estimates (#1030)", "docs/estimates.md"),
+            ("GitHub backlogs (#193)", "docs/backlog.md"),
+            ("The server never runs a shell command", "docs/server-safety.md"),
+            ("Plan usage (#26)", "docs/usage.md"),
+            ("This week (#192", "docs/week.md"),
+            ("Other machines' item claims (#409)", "docs/backlog-units.md"),
+            ("The factory's own backlog (#147)", "docs/backlog-writes.md"),
+            ("Paths come only from", "docs/server-safety.md"),
+            ("Writes are limited to", "docs/backlog-writes.md"),
+            ("`POST /api/job/act`", "docs/job-page.md"),
+            ("Text from files", "docs/server-safety.md"),
+            ("Push files live next to", "docs/push.md"),
+            ("Backlog worktrees live in", "docs/backlog-writes.md"),
+            ("Update files live in", "docs/updates.md"),
+            ("The server's only outbound calls", "docs/server-safety.md"),
+            ("The launch-agent and updater scripts", "docs/scripts.md"),
+            ("Release signing", "docs/release-workflow.md"),
+        ];
+        string[] rules = Bullet(Read("CLAUDE.md"), "Safety rules").Split("\n  - ")[1..];
+
+        Assert.Equal(expected.Length, rules.Length);
+        foreach ((string rule, (string start, string file)) in rules.Zip(expected))
+        {
+            Assert.StartsWith(start, rule, StringComparison.Ordinal);
+            int size = Encoding.UTF8.GetByteCount("  - " + rule);
+            Assert.True(size <= RuleLimit, "the rule " + start + " is " + size + " bytes");
+            Assert.Contains("`" + file + "`", rule, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void EveryFileOfTheMigrationTable_ExistsAndIsListedUnderDocs()
     {
@@ -78,7 +127,7 @@ public sealed partial class DocsLayoutTests
         foreach (string added in new[]
         {
             "docs/pull-requests.md", "docs/release-workflow.md", "docs/roomkit-package.md", "docs/running.md",
-            "docs/scripts.md",
+            "docs/scripts.md", "docs/server-safety.md", "docs/backlog-writes.md",
         })
         {
             Assert.Contains(added, files);

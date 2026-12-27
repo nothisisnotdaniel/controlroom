@@ -32,3 +32,9 @@ The test command and the rules for test classes are under Test command in `CLAUD
   only on `Advance` (it records their due time and period; `Zone` sets its `LocalTimeZone`, default UTC), `Logs`) are
   the shared fixtures; `PushFakes` holds `FakeTime`, `FakePushHandler`, `FakeUpdateHandler`, `PushReceiver` (test-side
   decrypt) and `LogCapture`.
+
+## The size of `CLAUDE.md`
+
+Every agent of every job reads the whole `CLAUDE.md`, so `DocsLayoutTests` fails when it is over 25 KB (25,600 bytes,
+decision record 002, #239) and checks that each safety rule there is one short bullet that names its docs file. When
+the size test fails, move detail into `docs/<topic>.md`; don't raise the limit.

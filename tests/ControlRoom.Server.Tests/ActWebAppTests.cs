@@ -1,9 +1,9 @@
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The "Your decision" section in <c>act.js</c>, its hooks in <c>board.js</c>, <c>index.html</c>,
-/// <c>app.css</c> and <c>sw.js</c>, and the rules in <c>CLAUDE.md</c>, checked as text (there is no JS test runtime;
-/// the files are served synchronously): fixed texts, script order, rework note validation, the needs-human rule and the
-/// live-refresh guard. Tapping through on the phone is checked by hand.</summary>
+/// <c>app.css</c> and <c>sw.js</c>, and the rules in <c>docs/job-page.md</c>, checked as text (there is no JS test
+/// runtime; the files are served synchronously): fixed texts, script order, rework note validation, the needs-human
+/// rule and the live-refresh guard. Tapping through on the phone is checked by hand.</summary>
 public sealed class ActWebAppTests
 {
     [Fact]
@@ -221,7 +221,7 @@ public sealed class ActWebAppTests
     [Fact]
     public void Docs_StateTheWriteRuleRouteMethodRuleAndSchema()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("job-page.md");
 
         Assert.Contains("`human.json`", text, StringComparison.Ordinal);
         Assert.Contains("`POST /api/job/act`", text, StringComparison.Ordinal);
@@ -230,7 +230,7 @@ public sealed class ActWebAppTests
             StringComparison.Ordinal);
         Assert.Contains("{\"action\":\"rework\",\"round\":R,\"note\":\"…\",\"requested\":\"…\"}", text,
             StringComparison.Ordinal);
-        Assert.Contains("`act.js`", RepoDocs.Doc("job-page.md"), StringComparison.Ordinal);
+        Assert.Contains("`act.js`", text, StringComparison.Ordinal);
     }
 
     [Fact]

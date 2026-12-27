@@ -117,6 +117,9 @@ public sealed partial class RoomKitPinTests
     [InlineData("CLAUDE.md")]
     [InlineData("docs/backlog-page.md")]
     [InlineData("docs/backlog-units.md")]
+    [InlineData("docs/backlog-writes.md")]
+    [InlineData("docs/backlog.md")]
+    [InlineData("docs/estimates.md")]
     [InlineData("docs/health.md")]
     [InlineData("docs/history.md")]
     [InlineData("docs/job-page.md")]
@@ -131,9 +134,11 @@ public sealed partial class RoomKitPinTests
     [InlineData("docs/running.md")]
     [InlineData("docs/scripts.md")]
     [InlineData("docs/search.md")]
+    [InlineData("docs/server-safety.md")]
     [InlineData("docs/server-units.md")]
     [InlineData("docs/tests.md")]
     [InlineData("docs/updates.md")]
+    [InlineData("docs/usage.md")]
     [InlineData("docs/web-app.md")]
     [InlineData("docs/week.md")]
     public void Docs_NoLongerDescribeTheInRepoRoomKit(string file)
@@ -141,7 +146,9 @@ public sealed partial class RoomKitPinTests
         string text = Regex.Replace(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), file)), @"\s+", " ");
 
         Assert.DoesNotContain("](docs/roomkit.md)", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("`docs/roomkit.md`", text, StringComparison.Ordinal);
+        // docs/estimates.md names RoomKit's own docs/roomkit.md in its older text, so only its safety rule is checked.
+        string own = file == "docs/estimates.md" ? RepoDocs.Bullet(file, "- Estimates (#1030") : text;
+        Assert.DoesNotContain("`docs/roomkit.md`", own, StringComparison.Ordinal);
         Assert.DoesNotContain("src/RoomKit", text, StringComparison.Ordinal);
         Assert.DoesNotContain("RoomKit.Tests", text, StringComparison.Ordinal);
         Assert.DoesNotContain("nupkg", text, StringComparison.OrdinalIgnoreCase);

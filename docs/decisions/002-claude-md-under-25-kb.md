@@ -1,6 +1,6 @@
 # 002 CLAUDE.md stays under 25 KB
 
-Status: accepted
+Status: done
 From: ControlRoom #239, 2026-12-27
 
 ## Context
