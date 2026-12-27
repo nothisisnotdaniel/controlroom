@@ -394,3 +394,19 @@ a.week-task-text,
 #backlogs.searching > .backlog-picker:not(#backlog-search) {
   display: flex;
 }
+
+/* The Jobs page's Project drop-down (#1036), RoomKit's .backlog-picker inside .board-bar: the bar has the bottom
+   margin. Its width does not follow its options, so a long name never widens the page. */
+.board-bar > .backlog-picker {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 400px;
+  margin: 0;
+}
+
+/* At phone widths it has its own line, so its place does not depend on the status text's width. */
+@media (max-width: 480px) {
+  .board-bar > .backlog-picker {
+    flex-basis: 100%;
+  }
+}

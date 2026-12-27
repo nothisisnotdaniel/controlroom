@@ -8,6 +8,7 @@ const BoardTexts = {
   live: "Live · ",
   unreachable: "Can't reach the server.",
   noJobs: "No jobs yet.",
+  noProjectJobs: "No jobs for this project.",
   loading: "Loading…",
   jobFailed: "Can't load this job.",
   recordUnreadable: "Can't read this record.",
@@ -93,7 +94,13 @@ let boardJobs = [];
 let boardScroll = 0;
 let boardPolling = false;
 let mergedOpen = false;
+// The stored choice, and the project the board is filtered by: the choice when the drop-down lists it, else "" (All
+// projects).
 let selectedProject = readSavedProject();
+let shownProject = "";
+// The project names of the last good /api/backlogs answer (null before the first) and the number of its request.
+let listedProjects = null;
+let listedProjectsFrom = 0;
 
 // Set when a card on the board opened the job page, so Back can go back in history.
 let openedFromBoard = false;
@@ -454,45 +461,88 @@ function renderStage(stage, jobs) {
   return section;
 }
 
+// The options after All projects: the names of the last good /api/backlogs answer, in its order; until the first one,
+// the projects of the loaded jobs and the stored project.
 function projectNames() {
+  if (listedProjects !== null) {
+    return listedProjects;
+  }
   const names = new Set();
   for (const job of boardJobs) {
     if (asText(job.project)) {
       names.add(job.project);
     }
   }
-  return [...names].sort();
+  const sorted = [...names].sort();
+  return selectedProject && !names.has(selectedProject) ? [...sorted, selectedProject] : sorted;
 }
 
-function renderFilter(names) {
-  const filter = document.getElementById("board-filter");
-  filter.hidden = names.length < 2;
-  const buttons = [];
-  for (const name of ["", ...names]) {
-    const button = element("button", "filter-button", name || BoardTexts.allProjects);
-    button.type = "button";
-    button.setAttribute("aria-pressed", name === selectedProject ? "true" : "false");
-    button.addEventListener("click", () => {
-      selectedProject = name;
-      saveProject(name);
-      renderBoard();
-    });
-    buttons.push(button);
+// Called by app.js with every /api/backlogs answer (fetchBacklogs) and its request number: a late answer never
+// replaces a newer one, and one without a project list changes nothing.
+function keepBoardProjects(data, request) {
+  if (request < listedProjectsFrom || !Array.isArray(data?.projects)) {
+    return;
   }
-  filter.replaceChildren(...buttons);
+  listedProjects = data.projects.map((project) => asText(project && project.name)).filter((name) => name !== "");
+  listedProjectsFrom = request;
+  applyBoardProjects();
 }
+
+// Brings the Project select up to date and returns true when that changed the filter. The select itself is never
+// replaced, its options only when the names changed, and nothing changes while it has focus (it may be open): its blur
+// listener runs this again. A chosen name that is not in the list shows All projects, without storing that.
+function syncBoardPicker() {
+  const select = document.getElementById("board-project");
+  if (document.activeElement === select) {
+    return false;
+  }
+  const names = ["", ...projectNames()];
+  if (JSON.stringify(Array.from(select.options, (option) => option.value)) !== JSON.stringify(names)) {
+    select.replaceChildren(...names.map((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name === "" ? BoardTexts.allProjects : name;
+      return option;
+    }));
+  }
+  const project = names.includes(selectedProject) ? selectedProject : "";
+  select.value = project;
+  const changed = project !== shownProject;
+  shownProject = project;
+  return changed;
+}
+
+// The cards are rebuilt only when the filter changed, so a card pressed while the select loses focus still opens.
+function applyBoardProjects() {
+  if (syncBoardPicker()) {
+    renderBoard();
+  }
+}
+
+function chooseBoardProject(name) {
+  selectedProject = name;
+  shownProject = name;
+  saveProject(name);
+  renderBoard();
+}
+
+// The hand fixtures without the drop-down load this file too, so a missing select is fine here.
+const boardProjectSelect = document.getElementById("board-project");
+boardProjectSelect?.addEventListener("change", () => chooseBoardProject(boardProjectSelect.value));
+boardProjectSelect?.addEventListener("blur", applyBoardProjects);
 
 function renderBoard() {
-  const names = projectNames();
-  if (selectedProject && !names.includes(selectedProject)) {
-    selectedProject = "";
+  syncBoardPicker();
+  if (boardText === null) {
+    return; // no board answer yet: Loading… stays
   }
-  renderFilter(names);
-  const shown = selectedProject ? boardJobs.filter((job) => job.project === selectedProject) : boardJobs;
+  const shown = shownProject ? boardJobs.filter((job) => job.project === shownProject) : boardJobs;
   const stuck = shown.filter((job) => job.stage === "needs-human");
   const nodes = stuck.length > 0 ? [renderStuck(stuck)] : [];
   if (boardJobs.length === 0) {
     nodes.push(element("p", "empty", BoardTexts.noJobs));
+  } else if (shown.length === 0) {
+    nodes.push(element("p", "empty", BoardTexts.noProjectJobs));
   } else {
     const stages = element("div", "stages");
     for (const stage of Stages) {
@@ -628,6 +678,7 @@ function releaseHeldJobRefresh() {
 function showBoard() {
   openedFromBoard = false;
   leaveJob();
+  applyBoardProjects();
   window.scrollTo(0, boardScroll);
   pollBoard();
   showPushSection();

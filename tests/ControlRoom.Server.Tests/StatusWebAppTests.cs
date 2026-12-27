@@ -159,7 +159,7 @@ public sealed partial class StatusWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v46\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v47\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", room, StringComparison.Ordinal);

@@ -77,7 +77,10 @@
     </section>
     <div class="board-bar">
       <p class="live-status" id="board-status">Loading…</p>
-      <div class="filter" id="board-filter" role="group" aria-label="Filter by project" hidden></div>
+      <div class="backlog-picker" id="board-filter">
+        <label for="board-project">Project</label>
+        <select id="board-project"></select>
+      </div>
     </div>
     <div id="board-content"></div>
     <section class="push" id="push" aria-labelledby="push-title">

@@ -95,7 +95,8 @@ public sealed partial class EstimateWebAppTests : IClassFixture<EmptyRootServer>
         string js = await Fetch("/app.js");
         string keep = Function(js, "keepEstimates(data, request)");
 
-        Assert.Contains("const data = await response.json(); keepEstimates(data, request); return data;",
+        Assert.Contains("const data = await response.json(); keepEstimates(data, request); "
+            + "keepBoardProjects(data, request); return data;",
             Function(js, "fetchBacklogs()"), StringComparison.Ordinal);
         Assert.Contains("if (request < estimatesFrom) { return; }", keep, StringComparison.Ordinal);
         Assert.Contains("keptEstimates = kept; estimatesFrom = request;", keep, StringComparison.Ordinal);
