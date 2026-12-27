@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Done in the story bar of a <c>[h]</c> item (#134), checked in <c>edit.js</c> and <c>CLAUDE.md</c> as text
+/// <summary>Done in the story bar of a <c>[h]</c> item (#134), checked in <c>edit.js</c> and <c>docs/backlog-page.md</c> as text
 /// (there is no JS test runtime yet, see #59). The server side of the <c>done</c> change is covered by
 /// <c>BacklogChangeApiTests.Done_*</c> and <c>BacklogEditorTests.Done_*</c>. Tapping the button is checked by hand.</summary>
 public sealed partial class StoryDoneWebAppTests
@@ -92,9 +92,9 @@ public sealed partial class StoryDoneWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheDoneButton()
+    public void BacklogPageDoc_DescribesTheDoneButton()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-page.md");
 
         Assert.Contains("Done in the story bar of a `[h]` item only (#134, `story-done-button`", text,
             StringComparison.Ordinal);
@@ -107,18 +107,6 @@ public sealed partial class StoryDoneWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)

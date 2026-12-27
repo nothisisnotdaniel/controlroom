@@ -73,25 +73,27 @@ public sealed class PushBadgeTests
         }
     }
 
-    /// <summary>#185 AC-7 and #222 AC-10: CLAUDE.md's App badge section says server pushes carry the badge (and no
-    /// longer that they do not yet), and the Docs index lists docs/search.md, which exists. Whitespace is
-    /// collapsed.</summary>
+    /// <summary>#185 AC-7 and #222 AC-10: the App badge section of docs/push.md says server pushes carry the badge
+    /// (and neither it nor CLAUDE.md that they do not yet), and CLAUDE.md's Docs index lists docs/search.md, which
+    /// exists. Whitespace is collapsed.</summary>
     [Fact]
-    public void ClaudeMd_AppBadgeSaysPushesCarryTheBadge_AndTheDocsIndexListsSearch()
+    public void PushDoc_AppBadgeSaysPushesCarryTheBadge_AndTheDocsIndexListsSearch()
     {
         string folder = Path.GetDirectoryName(Path.GetDirectoryName(AccessTokenTests.SourceFolder()))!;
-        string claude = string.Join(' ', File.ReadAllText(Path.Combine(folder, "CLAUDE.md"))
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        int from = claude.IndexOf("- App badge (#476):", StringComparison.Ordinal);
+        string claude = RepoDocs.Claude();
+        string push = RepoDocs.Doc("push.md");
+        int from = push.IndexOf("- App badge (#476):", StringComparison.Ordinal);
         Assert.True(from >= 0);
-        int to = claude.IndexOf(" - Scripts:", from, StringComparison.Ordinal);
+        int to = push.IndexOf(" ## Server", from, StringComparison.Ordinal);
         Assert.True(to > from);
-        string badge = claude[from..to];
+        string badge = push[from..to];
 
         Assert.Contains("every server push carries `badge` = the blocked count", badge, StringComparison.Ordinal);
         Assert.Contains("ControlRoom registers no badge source of its own", badge, StringComparison.Ordinal);
         Assert.DoesNotContain("do not carry `badge` yet", badge, StringComparison.Ordinal);
         Assert.DoesNotContain("stale while the app is closed", badge, StringComparison.Ordinal);
+        Assert.DoesNotContain("do not carry `badge` yet", claude, StringComparison.Ordinal);
+        Assert.DoesNotContain("stale while the app is closed", claude, StringComparison.Ordinal);
         string docs = claude[claude.IndexOf("## Docs", StringComparison.Ordinal)..];
         Assert.Contains("- `docs/search.md`:", docs, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(folder, "docs", "search.md")));

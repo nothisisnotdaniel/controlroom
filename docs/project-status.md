@@ -29,3 +29,16 @@ counted from the last release tag (`GET /api/releases`).
 ## Tests
 
 `ProjectStatusEndpointTests` (the endpoint) and `StatusWebAppTests` (the texts and rules of `status.js`).
+
+## Endpoint and script
+
+- `ProjectStatusEndpoint` (`GET|HEAD /api/status`: `{projects:[{name, ci}]}` in `ProjectFinder` order, `no-store`, any
+  query parameter `400 invalid`; `ci` `{status, url, sha, time}` from the project's (exact name) highest-numbered job
+  (ties by id descending) with `ci.status` `success|failure|timeout|skipped`, `url` only a plain
+  `https://github.com/…` URL up to 500 chars, `sha` 7–40 lowercase hex sent as 7 chars, `time` the job's `Updated`; no
+  git call, `docs/project-status.md`),
+- `status.js` (a `div.project-status` line per readable project on Backlogs, between the head and `div.plan`: `CI
+  passed|failed|timed out|skipped` or `No CI recorded` (a link, `target="_blank"` `rel="noopener noreferrer"`, only to
+  the server-kept `https://github.com/` URL; `ci-bad` on failed/timed out), then the local time; a failed call shows
+  only `Status unavailable.`; fetched on every Backlogs show and, while shown, after a changed `jobs` or `backlog`
+  fingerprint; a refresh replaces only the lines, never one with focus; fixed texts in `StatusTexts`),

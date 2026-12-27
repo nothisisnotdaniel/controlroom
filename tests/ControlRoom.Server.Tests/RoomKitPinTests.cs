@@ -114,6 +114,22 @@ public sealed partial class RoomKitPinTests
     [Theory]
     [InlineData("README.md")]
     [InlineData("CLAUDE.md")]
+    [InlineData("docs/backlog-page.md")]
+    [InlineData("docs/backlog-units.md")]
+    [InlineData("docs/health.md")]
+    [InlineData("docs/history.md")]
+    [InlineData("docs/job-page.md")]
+    [InlineData("docs/jobs-board.md")]
+    [InlineData("docs/live-changes.md")]
+    [InlineData("docs/project-status.md")]
+    [InlineData("docs/push.md")]
+    [InlineData("docs/releases.md")]
+    [InlineData("docs/search.md")]
+    [InlineData("docs/server-units.md")]
+    [InlineData("docs/tests.md")]
+    [InlineData("docs/updates.md")]
+    [InlineData("docs/web-app.md")]
+    [InlineData("docs/week.md")]
     public void Docs_NoLongerDescribeTheInRepoRoomKit(string file)
     {
         string text = Regex.Replace(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), file)), @"\s+", " ");

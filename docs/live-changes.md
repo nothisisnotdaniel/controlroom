@@ -35,3 +35,27 @@ live.js already refetches the section of a name whose `claims` print changes (`s
 skipping a section with focus or an open form), so the factory section's claim badges now refresh in place. No web
 file changed. After an update to this version, the first poll sees the project list grow by one, which triggers one
 extra refetch of the counts, health and status views, once.
+
+## Units and script
+
+- `ChangeFingerprint` (SHA-256 fingerprints from `lstat` metadata only: `jobs` over each `state.json` and `human.json`
+  of `JobReader.ListFolders`, per project `backlog` over `backlog.md` and `stories` over `backlog/*.md`, each also
+  over the worktree's copies when its folder exists; a symlink adds only a `link` marker, a missing path `missing`;
+  `NoFollowStat`: `lstat`, `O_NOFOLLOW` folder listing and `fstatat` via P/Invoke, never a file opened or a target
+  followed),
+- `ChangesEndpoint` (`GET /api/changes`: `{"jobs":…,"projects":{"<name>":{"backlog":…,"stories":…,"claims":…}}}`,
+  `no-store`; `claims` hashes the project's claim state, the checked time only while stale; plus a claims-only
+  `factory` entry last (`docs/live-changes.md`)),
+- `live.js` (the one `setInterval`: asks `/api/changes` every 5 s while visible, no token view and nothing pending,
+  and at once on becoming visible; refetches only the board, the changed backlog sections (kept while a form is open
+  or focus is inside) and the open story (in place, never while Edit story or Add note is open); a failed check shows
+  the fixed `Connection lost. Reconnecting…` notice under the header, or in the `board-status` line on the board;
+  script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`,
+  `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `week.js`, `usage.js`, `live.js`, `app.js`; a
+  changed `claims` fingerprint refetches that backlog section; a changed `backlog` fingerprint (or a recovered
+  connection) refetches the Backlogs counts; a changed `jobs` fingerprint (or a recovered connection) sets
+  `jobCountsStale` and refetches the Jobs tab counts on every view (`refreshStaleJobCounts`, retried after a failure;
+  skipped when `pollBoard` succeeded in the same check); a changed `backlog` or `stories` fingerprint re-runs the
+  current search; a changed `jobs` fingerprint refetches the history while it is shown; a changed `jobs`, `backlog` or
+  `stories` fingerprint refetches the health view while it is shown; a changed `jobs` or `backlog` fingerprint
+  refetches the status lines and the release blocks while Backlogs is shown),

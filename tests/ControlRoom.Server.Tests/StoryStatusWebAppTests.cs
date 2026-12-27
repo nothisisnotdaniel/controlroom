@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The status chip in the story view (#125), checked in <c>app.js</c>, <c>edit.js</c>, <c>app.css</c> and
-/// <c>CLAUDE.md</c> as text (there is no JS test runtime yet, see #59), and the <c>/api/backlogs</c> marks it is
+/// <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59), and the <c>/api/backlogs</c> marks it is
 /// built from.</summary>
 public sealed class StoryStatusWebAppTests
 {
@@ -160,9 +160,9 @@ public sealed class StoryStatusWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheStatusChip()
+    public void BacklogPageDoc_DescribesTheStatusChip()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-page.md");
 
         Assert.Contains("a status chip (#125, `statusChip`: `span.status-chip.status-<key>`", text, StringComparison.Ordinal);
     }
@@ -174,18 +174,6 @@ public sealed class StoryStatusWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)

@@ -520,7 +520,7 @@ public sealed partial class UpdateCheckTests : IDisposable
     }
 
     [Fact]
-    public void RepoSlug_MatchesTheInstallerAndClaudeMdNamesTheHostAndField()
+    public void RepoSlug_MatchesTheInstallerAndTheDocsNameTheHostFieldAndUnits()
     {
         string script = File.ReadAllText(Path.Combine(RepoFolder(), "scripts", "launch-agent.sh"));
         Match releases = ReleasesLine().Match(script);
@@ -537,8 +537,9 @@ public sealed partial class UpdateCheckTests : IDisposable
         string rule = Whitespace().Replace(claude[outbound..end], " ");
         Assert.Contains("api.github.com", rule, StringComparison.Ordinal);
         Assert.Contains("A payload holds only `kind`, `project`, `job`, `stage`, `version`,", rule, StringComparison.Ordinal);
-        Assert.Contains("`UpdateCheck`", claude, StringComparison.Ordinal);
-        Assert.Contains("`UpdateEndpoint`", claude, StringComparison.Ordinal);
+        string updates = RepoDocs.Doc("updates.md");
+        Assert.Contains("`UpdateCheck`", updates, StringComparison.Ordinal);
+        Assert.Contains("`UpdateEndpoint`", updates, StringComparison.Ordinal);
     }
 
     [Fact]
