@@ -102,7 +102,7 @@ public sealed class NotesWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheNoteAction()
+    public void Docs_DescribeTheNoteAction()
     {
         string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
 
@@ -112,7 +112,7 @@ public sealed class NotesWebAppTests
         Assert.Contains("## Notes", text, StringComparison.Ordinal);
         Assert.Contains("only the story file is committed", text, StringComparison.Ordinal);
         Assert.Contains("`backlog: note on #N`", text, StringComparison.Ordinal);
-        Assert.Contains("Add note (`add-note-button`", text, StringComparison.Ordinal);
+        Assert.Contains("Add note (`add-note-button`", RepoDocs.Doc("backlog-page.md"), StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

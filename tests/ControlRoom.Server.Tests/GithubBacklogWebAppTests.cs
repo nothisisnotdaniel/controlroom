@@ -310,10 +310,11 @@ public sealed class GithubBacklogWebAppTests
         string room = await Fetch("/room.js");
 
         Assert.Contains("const CacheVersion = \"v48\";", room, StringComparison.Ordinal);
-        string claude = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"));
-        Assert.Contains("`CacheVersion` (`v48`)", claude, StringComparison.Ordinal);
+        string shell = RepoDocs.Doc("web-app.md");
+        Assert.Contains("`CacheVersion` (`v48`)", shell, StringComparison.Ordinal);
         // The old version, built from its number so no test file holds its text (only older ledger lines do).
-        Assert.DoesNotContain("`v" + (38 - 1) + "`", claude, StringComparison.Ordinal);
+        Assert.DoesNotContain("`v" + (38 - 1) + "`", shell, StringComparison.Ordinal);
+        Assert.DoesNotContain("`v" + (38 - 1) + "`", RepoDocs.Claude(), StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)

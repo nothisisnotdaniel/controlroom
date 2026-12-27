@@ -204,8 +204,9 @@ public sealed class PullRequestWorkflowTests
         }
 
         Assert.Contains("pr-tests-result.sh", claude, StringComparison.Ordinal);
-        Assert.Contains("PullRequestWorkflowTests", claude, StringComparison.Ordinal);
-        Assert.Contains("PrTestsResultScriptTests", claude, StringComparison.Ordinal);
+        string tests = RepoDocs.Doc("tests.md");
+        Assert.Contains("PullRequestWorkflowTests", tests, StringComparison.Ordinal);
+        Assert.Contains("PrTestsResultScriptTests", tests, StringComparison.Ordinal);
     }
 
     private static string Workflow()

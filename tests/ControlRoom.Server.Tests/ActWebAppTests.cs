@@ -219,18 +219,18 @@ public sealed class ActWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_StatesTheWriteRuleRouteMethodRuleAndSchema()
+    public void Docs_StateTheWriteRuleRouteMethodRuleAndSchema()
     {
         string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
 
         Assert.Contains("`human.json`", text, StringComparison.Ordinal);
         Assert.Contains("`POST /api/job/act`", text, StringComparison.Ordinal);
-        Assert.Contains("`/api/job/act`", text, StringComparison.Ordinal);
+        Assert.Contains("`/api/job/act`", RepoDocs.Doc("server-units.md"), StringComparison.Ordinal);
         Assert.Contains("{\"action\":\"approve\",\"round\":R,\"requested\":\"YYYY-MM-DDTHH:MM:SSZ\"}", text,
             StringComparison.Ordinal);
         Assert.Contains("{\"action\":\"rework\",\"round\":R,\"note\":\"…\",\"requested\":\"…\"}", text,
             StringComparison.Ordinal);
-        Assert.Contains("`act.js`", text, StringComparison.Ordinal);
+        Assert.Contains("`act.js`", RepoDocs.Doc("job-page.md"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -380,12 +380,14 @@ public sealed class ActWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheReworkNoteRulesHooksAndPin()
+    public void Docs_DescribeTheReworkNoteRulesHooksAndPin()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string claude = RepoDocs.Claude();
+        string text = RepoDocs.Doc("job-page.md");
 
+        Assert.DoesNotContain("(`maxlength` 1000)", claude, StringComparison.Ordinal);
         Assert.DoesNotContain("(`maxlength` 1000)", text, StringComparison.Ordinal);
-        Assert.Contains("Version=\"0.8.0\"", text, StringComparison.Ordinal);
+        Assert.Contains("Version=\"0.8.0\"", claude, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"jobCounts\"", text, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"liveChecked\"", text, StringComparison.Ordinal);
         Assert.Contains("`room.css`", text, StringComparison.Ordinal);

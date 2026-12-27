@@ -359,290 +359,19 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   or checks that a write is refused, builds its own root and `ServerFactory`.
 - **Layout:**
   - `ControlRoom.slnx`, `Directory.Build.props` (nullable, implicit usings, code style in build), `.editorconfig`.
-  - Since #386 the units below are split, and since #151 the RoomKit half is the `RoomKit` package (its own repo):
-    RoomKit holds `RoomKitApp` (was `ServerApp`'s build: Kestrel,
-    headers, `HostCheck`, the method rule with the POST allow-list built from RoomKit's routes plus the app's
-    `RoomRoutes.MapPost` routes (fixed `/api/` paths only), the token gate, static files, push and update services,
-    the `version` and `token` commands; without the module a `HiddenFileProvider` hides the module's web files),
-    `FactoryModule` (#153: the opt-in factory root, services, endpoints, `POST /api/backlog/change` and web files),
-    `RoomServices` (`AddPushSource` hook before the host is built), `IPushSource` and `PushEvent` (an app's own
-    `{"kind","title","tag"}` pushes), `FactoryPushSource` (the job and backlog events), `RoomKitOptions`, `IJobFormat`
-    (`RoomJob`, `RoomJobFolder`), `RoomRoutes`, `RoomContext` (the process-wide options and job format; the core-only
-    `Use(options)` makes `Jobs` throw) and the shared units `AccessToken`, `TokenCommand`,
-    `HostCheck`, `ServerEndpoint`, `FactoryRootLocator`, `ProjectFinder`, `SafeFileReader`, `SafeFileWriter`,
-    `BacklogReader`, `BacklogParser`, `BacklogWaiting`, `BacklogPlan`, `BacklogsEndpoint`, `BacklogEditor`,
-    `ProjectGit`, `ClaimWatcher`, `BacklogWorktree`, `BacklogSource`, `BacklogChangeEndpoint`, `StoryReader`, `StoryCategory`,
-    `StoryMarkdown`, `StoryEndpoint`, `InboxEndpoint`, `TasksEndpoint`, `HistoryEndpoint`, `SearchEndpoint`,
-    `ChangeFingerprint`, `PushCrypto`, `PrivateFolder`, `PushStore`, `PushSender`, `PushWatcher`, `PushEndpoint`,
-    `PushTestLimiter`, `UnixOwner`, `AppVersion`, `VersionCommand`, `VersionEndpoint`, `UpdateCheck`, `UpdateEndpoint`,
-    `UpdateSettingsStore`, `UpdateResult`, `HealthEndpoint`, `DoctorCheck`, `DoctorEndpoint` and `FactoryBacklog` (the factory's develop worktree, `FactorySource`, `JobRunning`), reading jobs only
-    through `IJobFormat`; its web files (the package's `staticwebassets/`) are `app.css`, `sw.js`, `token.js`, `push.js`, `edit.js`, `counts.js`,
-    `search.js`, `capture.js`, `history.js`, `doctor.js` and `live.js`, and the package's `scripts/` hold the neutral
-    `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`, a thin `ServerApp`, `ControlRoomApp`,
-    `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`, `BoardEndpoint`, `ChangesEndpoint`,
-    `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekEndpoint`,
-    `PlanUsageReader`, `UsageEndpoint`, and in `wwwroot/`
-    `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
-    `week.js`, `usage.js`, `room.js` and `room.css`.
-  - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
-    `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v48`), `CacheName`, `Shell` (the
-    shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
-    `PushUpdatePrefix`. The script order below starts with `room.js`.
-  - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
-    the blocked (`needs-human`) count over every project (`appBadgeCount`: RoomKit's `countJobs`, the same count as
-    `#blocked-count`, capped at 999, `null` while unknown, then nothing is set) through RoomKit's `setRoomKitBadge`
-    (`push.js`), which clears it at 0; no app file calls the Badging API itself. iOS shows the badge only for the
-    Home Screen web app with notification permission. While the app is closed, every server push carries `badge` =
-    the blocked count (#185, RoomKit 0.8.0's `FactoryModule` default source: jobs in `BlockedStages`, the in-app rule,
-    read fresh at each push, capped at 999, 0 when none is blocked; test and update pushes too), and the service worker
-    sets it; ControlRoom registers no badge source of its own (no `IPushBadgeSource`, no `SetPushBadge`).
+  - Map (each folder with the docs that describe it; `docs/claude-md-migration.md` says where each older part went):
+    - `src/ControlRoom.Server/`: the server on RoomKit. Shared units and the RoomKit split `docs/server-units.md`; per
+      feature `docs/backlog-units.md`, `docs/jobs-board.md`, `docs/job-page.md`, `docs/push.md`, `docs/updates.md`,
+      `docs/history.md`, `docs/health.md`, `docs/releases.md`, `docs/week.md`, `docs/search.md`,
+      `docs/live-changes.md`, `docs/project-status.md`.
+    - `src/ControlRoom.Server/wwwroot/`: the web app. Page, styles, routing and service worker `docs/web-app.md`;
+      Backlogs, story and Capture `docs/backlog-page.md`; every other view in its feature's file above.
+    - `tests/ControlRoom.Server.Tests/`: test classes, fixtures and fakes `docs/tests.md`.
+    - `scripts/` and `.github/`: the bullets below. Every other feature file is under `## Docs`.
   - Scripts: every app value of `launch-agent.sh` and `updater.sh` is in the block between `# roomkit:app-begin`
     and `# roomkit:app-end` (assignments only); outside it `scripts/launch-agent.sh` and `scripts/updater.sh` are
     byte-identical to the restored package's copies (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
     `AssemblyMetadata` `RoomKitPackage`; `RoomKitPackage.Folder()` fails, naming the folder, when it is missing).
-  - `src/ControlRoom.Server/`: `Program.cs` (entry; `token` runs `TokenCommand`,
-    `version` runs `VersionCommand`), `ServerApp` (builds the app:
-    Kestrel, headers, the `HostCheck`, GET/HEAD only (POST only on `/api/backlog/change`, `/api/job/act`, `/api/update/settings` and the four `/api/push/*` POST routes), the `/api/` token gate, static files, endpoints, push services), `AccessToken` (token file
-    path, create, safe read, atomic replace, constant-time check), `TokenCommand` (`token`, `token --new`), `HostCheck` (allowed `Host` values, `TailnetHost` rule, fixed
-    `421` body), `ServerEndpoint` (the one listen address), `FactoryRootLocator`,
-    `ProjectFinder` (project discovery), `SafeFileReader` (no-follow, regular-file, size-capped text or bytes read, SHA-256 version; `OpenFolder` + `ReadBytesAt` read one name relative to a folder opened with `O_NOFOLLOW | O_DIRECTORY`, through `openat(..., O_NOFOLLOW)`, managed check-then-open on Windows),
-    `SafeFileWriter` (temp file in the same folder, then rename; refuses a symlinked target or folder),
-    `BacklogReader` (safe `backlog.md` read), `BacklogParser` (lines to entries, old and numbered `[#N](…)`
-    format; `StopLineText`, `IsStopLine` and `Backlog.StopLine`, the first exact stop line's index, never an entry), `BacklogWaiting` (the Ready/Waiting rule: a dependency is met only by a done line of the named, or the
-    same, project; a name matches exactly, else the single project equal ignoring case; unknown counts as unmet;
-    `IsMissing`: unknown project or no line with that number in a readable backlog, never for an unreadable one or
-    `factory`), `BacklogPlan` (the rule of `job.py next`: numbered `[ ]` lines in file order, blocked while a
-    dependency is unmet, the first one not blocked is next, spikes too; the stop line is ignored, `belowStop` says
-    the next item is after it), `BacklogsEndpoint` (`GET /api/backlogs`, with
-    `waiting`, `line`, `category` (from each numbered line's story, read once through `StoryReader`, else `null`) and the file `version`, and per project `pending` (true when read from the worktree) and `reason` (only on the unreadable `factory` entry: `no_worktree`/`not_develop`); the `factory` entry comes last, read through `BacklogSource.ForFactory`, `next` (`{number, title, story, spike, belowStop}` or `null`), `stopLine` (0-based index or `null`),
-    `stopped` (a blocked line has a missing dependency) and `blocked` (`[{number, title, story, after:[{project, number,
-    missing}]}]`, only unmet dependencies); `null`, `false`, `[]` when unreadable; `claims` (`[{item, job, machine, claimed}]`, other machines'
-    claims from `ClaimWatcher`: only items with a numbered line, never a job with a local `factory/jobs/<id>` folder, lowest
-    first), `claimsChecked` (last good read or `null`) and `claimsStale`), `ClaimWatcher` (#409: the claim reads above, `State(project)`, `Scan()`),
-    `BacklogEditor` (`EditableText` lines that keep their bytes; approve, drop, done, move (top), place, title
-    and add edits (`Add` takes the mark), `StopAdd`, `StopMove`, `StopRemove`, `StopLine` and `HasStopLineProblem`, `CleanNote` and `AppendNote`, `CleanCapture`, `CaptureTitle` and `RenderDraft`, slug, next number and story template like `job.py`), `ProjectGit` (fixed-argument git calls
-    with timeouts and `GIT_TERMINAL_PROMPT=0`), `BacklogWorktree` (the `backlog` branch worktree at
-    `<token folder>/worktrees/<project>`: `Ensure`, `Pending` (`backlog` has commits develop lacks and the folder
-    exists), `Exists` (no git)) and `BacklogSource` (where `backlog.md` and stories are read: the worktree while the
-    checkout is not on `develop` and `Pending`, else the project; used by `GET /api/backlogs`, `/api/story`,
-    `/api/inbox`, `/api/tasks` (both no longer used by the web app since #135) and `/api/search`), `BacklogChangeEndpoint` (`POST /api/backlog/change`: request
-    checks, `not_develop` (no repo)/`worktree_failed`/`dirty`/`changed`, write, commit, push (develop only); `done` commits `backlog: done #N`, `note` commits `backlog: note on #N`, `capture` commits `backlog: capture #N`, `stop_*` commit `backlog: stop line`), `StoryReader` (fenced read of
-    `<project>/backlog/NNN-slug.md` through `SafeFileReader.ReadBytesAt`, so no symlink swap can redirect it; `ResolvePath` is for writes only; every story read in `BacklogChangeEndpoint` goes through `StoryReader.ReadBytes`), `StoryCategory` (the story's `Category: <name>` line like `job.py with_category`:
-    the nine names in `job.py` order, `Parse` (first `Category:` line before the first `## `, else `null`) and `Set`), `StoryMarkdown` (Markdown to a JSON block tree, no HTML),
-    `StoryEndpoint` (`GET /api/story?project=&number=`, with `markdown`,
-    `storyVersion` and `category`), `InboxEndpoint` (`GET /api/inbox`: every `[?]` line as `{project, version, line, number, title,
-    rest, job}` plus `unreadable` project names, `no-store`; `job` from the first `Proposed by job <id>` in the story's
-    `## Notes` through `StoryReader`, kept only as `^[0-9]{1,6}-[a-z0-9]+(-[a-z0-9]+)*(\.[0-9a-f]{32})?$` with up to 80 chars before the optional suffix; with a job first by
-    its number, then without, ties by project (ordinal) and line), `TasksEndpoint` (`GET /api/tasks`: every `[h]` line as
-    `{project, version, line, number, title, rest, story, after}` split into `ready` and `waiting` by `BacklogWaiting`
-    (`after` only the unmet dependencies, `project` always set), plus `unreadable` names, `no-store`; project order, then
-    file order), `HistoryEndpoint` (`GET /api/history`, read-only, `no-store`, no parameters: `{jobs, days, totals,
-    chart, lifetime}` from `JobReader.ReadAll` and `TimeProvider` (UTC); `jobs` only stages `done`/`needs-human`/`reverted` as
-    `{id, project, title, mode, path, round, outcome, tokens, finished}` (`outcome` `merged`, `findings` (decision
-    `FINDINGS`), `escalated`, `reverted`; `finished` the `Updated` time or `null`), newest first then id descending,
-    `null` last; `days` the 30 UTC dates ending today; `totals.projects`/`totals.modes` `{name, last7, last30}` with
-    `{jobs, tokens, unknown}` (only names with a job in the 30 days, ordinal, `null` last); `chart.modes` `{name,
-    tokens}` with 30 daily known-token sums; `lifetime` `{projects, modes, projectModes}` over every finished job
-    whatever its age (also with `finished` `null`): `projects`/`modes` `{name, all}` with `{jobs, tokens, unknown}` (every
-    name, ordinal, `null` last), `projectModes` `{name, modes}` one per lifetime project in that order with that project's
-    mode rows; unknown tokens never count as 0, token sums saturate at `long.MaxValue`), `SearchEndpoint` (`GET /api/search?q=&mark=&project=&category=`: `{items, total, projects, unreadable}`, items
-    `{project, number, mark, title, rest, story, match, category}`, `no-store`; `#N`/`Name#N` (name ignoring case), else every
-    word (ordinal, ignore case) in title or rest, else in the story through `StoryReader.Read` (read only for an item that
-    passes the filters and missed on title, for the `category` filter, or for a returned item's category; at most once per item); `mark` (`open|approval|task|done`),
-    `project` (exact name) and `category` (one of the nine) filters; order
-    number, title, story, filter, each by project then file line; at most 100 items; a repeated parameter, unknown mark,
-    category or project, or `q` over 200 chars gives `400 {"error":"invalid"}`), `JobReader` (`factory/jobs/<id>/state.json` to a typed
-    `JobSummary`; `request` is the `human.json` action, filled only for `needs-human`; `tokens` is `null` when no agent
-    gives a valid count; `Updated`, `CiUrl` and `CiSha` (never in JSON); `Updated` only from an exact `YYYY-MM-DDTHH:MM:SSZ` `updated`; `started`/`ended` sent only in that form, else `null`; `Agents` (never in its JSON) one `JobAgent{name, tokens, seconds}` per object in `tokens`, file order, `seconds` only a non-negative integer, else `null`), `BoardEndpoint` (`GET /api/board`: jobs and `[h]` tasks), `ChangeFingerprint` (SHA-256 fingerprints from `lstat`
-    metadata only: `jobs` over each `state.json` and `human.json` of `JobReader.ListFolders`, per project `backlog` over `backlog.md`
-    and `stories` over `backlog/*.md`, each also over the worktree's copies when its folder exists; a symlink adds only a `link` marker, a missing path `missing`; `NoFollowStat`:
-    `lstat`, `O_NOFOLLOW` folder listing and `fstatat` via P/Invoke, never a file opened or a target followed),
-    `ChangesEndpoint` (`GET /api/changes`: `{"jobs":…,"projects":{"<name>":{"backlog":…,"stories":…,"claims":…}}}`, `no-store`; `claims` hashes the project's claim state, the checked time only while stale; plus a claims-only `factory` entry last (`docs/live-changes.md`)), `JobEndpoint` (`GET /api/job?id=`:
-    a job and its records from a fixed list, `agents` (the job's `Agents`), and `request`: `null`, the parsed `human.json` or `{"action":"unreadable"}`
-    for a bad, symlinked or oversized file, read only through `SafeFileReader`), `JobAction` (the `human.json` schema:
-    `Parse` (exact keys, at most 4 KiB), `Render`, no-follow `Read`), `JobActEndpoint` (`POST /api/job/act`), `PushCrypto` (RFC 8291 `aes128gcm`, RFC 8292 VAPID ES256 JWT, P-256
-    point check, `Base64Url`), `PrivateFolder` (the `0700` folder next to the token file: no-follow `0600` reads,
-    atomic writes, `EnsureFolder`/`IsReady`, `PrivateFileException`), `PushStore` (`push-keys.json`/`push.json` next to the token file;
-    `PushSubscriptionRules`: endpoint host allowlist and key checks), `PushSender` (`PushPayload` with the fixed
-    reason table, `PushTransport` (the injectable `HttpMessageHandler`), one POST per subscription, `404`/`410`
-    removes it), `PushWatcher` (hosted service, `Scan()` every 30 s on `TimeProvider` over every `IPushSource` (a throwing one logs only a fixed text) plus the updater result; first scan is the baseline),
-    `PushEndpoint` (`GET /api/push`, `POST /api/push/subscribe|unsubscribe|settings|test`), `PushTestLimiter`
-    (one test send per 10 s), `UnixOwner` (`geteuid`, `lstat` uid via P/Invoke), `AppVersion` (informational version without
-    `+build`, else `dev`), `VersionCommand` (`version`), `VersionEndpoint` (`GET /api/version`), `UpdateCheck` (`SemVer` (2.0.0 precedence, no build metadata),
-    `RunningVersion`, `UpdateTransport` (the injectable handler and timeout), `UpdateState` (latest release, in
-    memory), `UpdateChecker` (hosted service, `Check()` at start and every 6 h on `TimeProvider`, the `update` push
-    once per version)), `UpdateEndpoint` (`GET /api/update`, `POST /api/update/settings`), `UpdateSettingsStore` (`settings.json`),
-    `UpdateResult` (`update-result.json` schema and `UpdateResultReader`), `HealthEndpoint` (`GET /health`), `DoctorCheck` (the
-    health report like `job.py doctor`, read-only: `stuck` active jobs (`spike|spec|build|review|approve`) over 24 h
-    since `Updated` or without it, `{id, project, stage, hours}`, `null` first then oldest, ties by id; `uncommitted` job
-    ids from `git status` in the factory root (ids by `JobReader.IdPattern`, no dot names; no `.git` or a failed call
-    adds `factory` to `unreadable`); `mergedBranches` `{project, branch}`: `factory/<id>` branches in `git branch
-    --merged develop` (else `main`, by `rev-parse --verify --quiet refs/heads/develop`) whose job is `done`;
-    `stories` `{project, number, problem, line}` with `no_story`, `duplicate`, `missing` (target
-    `backlog/NNN-slug.md`, `lstat` no regular file; a symlinked `backlog/` counts as missing), `bad_link` (any other
-    target, never resolved) and `orphan` (`line` the file name), titles at most 80 chars, story files never opened;
-    a project with an unreadable `backlog.md` or a failed git call is only named in `unreadable`), `DoctorEndpoint`
-    (`GET|HEAD /api/doctor`: `{stuck, uncommitted, mergedBranches, stories, unreadable}`, `no-store`, no parameters),
-    `ProjectStatusEndpoint` (`GET|HEAD /api/status`: `{projects:[{name, ci}]}` in `ProjectFinder` order, `no-store`,
-    any query parameter `400 invalid`; `ci` `{status, url, sha, time}` from the project's (exact name) highest-numbered
-    job (ties by id descending) with `ci.status` `success|failure|timeout|skipped`, `url` only a plain
-    `https://github.com/…` URL up to 500 chars, `sha` 7–40 lowercase hex sent as 7 chars, `time` the job's `Updated`;
-    no git call, `docs/project-status.md`), `ReleasesEndpoint` (`GET|HEAD /api/releases`:
-    `{projects:[{name, available, release, commits, log, suggested, bump}]}` in `ProjectFinder` order, `no-store`, any
-    query parameter `400 invalid`; `release` `{tag, date}` the highest-SemVer strict `vX.Y.Z` tag (`date` its creator date,
-    UTC) or `null`; `commits` the count since it (all of develop without one); `log` the newest 50 first-parent rows
-    `{sha (7 hex), subject (no control or bidi control chars, at most 200), job (id of an exact `factory: merge <id>` with a
-    `JobReader.IdPattern` id, not `backlog`, else `null`)}`; `bump` over every merged job of the log (up to 1000): `minor`
-    when any is `feature` or has no category found (state title `#N …`, backlog item N through `BacklogSource`, its story's
-    `Category:`), else `patch`, `null` without merged jobs; `suggested` `X.(Y+1).0` / `X.Y.(Z+1)` from the tag (`0.0.0`
-    without), never major; no repo of its own, no `develop` or a failed git call gives `available:false` and nulls), `WeekEndpoint` (#192, #202, `GET|HEAD /api/week`, `no-store`:
-    RoomKit's `WeekPlanReader` wired as PlayRoom does it: `TryReadQuery` (`?week=<YYYYWW>`, the only query parameter,
-    once, matching `^[0-9]{4}(0[1-9]|[1-4][0-9]|5[0-3])$`, else `400 invalid` before anything is read), `Reader(root,
-    config)` (`FACTORY_PLANS_DIR`, `FACTORY_DEVELOP_DIR`, `WeekJobFiles`), `Today` (the injected `TimeProvider`'s local
-    date), then `Answer(week, today, github.Snapshot())`, sent as `Results.Json(answer.Response)` or RoomKit's fixed
-    error body with its status; the plans list, then the plan of the `current:true` week or the asked one (a week not
-    in the list `404 no_plan`); `tests/.../WeekCases/` holds job.py's own output for the parity tests);
-    `{weeks:[{week,from,to,current}], week, plan}` with `week`/`plan` `null` when no listed week is current;
-    the plan holds only `week{from,to}`, `file`, `goals[{title,status,note}]`,
-    `tasks[{text,owner,ref?,after?,status,waitsFor[],item?{title,mark}}]` and
-    `releases[{project,version?,after?,lastTag,mergesSince,status}]`, every status from its fixed set and every ref
-    `<Project>#<n>`; a missing plans folder, doubled week, broken plan, unreadable backlog or any exception gives `502
-    week_failed`),
-    `wwwroot/` (`index.html` (the header holds only `h1#top-title`; the sections are a bottom tab bar of four items, Jobs, Backlogs, Capture and a More button (#475) whose menu holds This week (#192), History and Health (no Search tab: search is at the top of Backlogs, #133; no Inbox or Tasks tab, #135)
-    `nav.nav.tab-bar` after `p.live-notice`, each link an inline `svg.tab-icon` (`aria-hidden`, paths only) over a
-    `span.tab-label`, the last item `button.tab-more#tab-more` (`aria-expanded`, `aria-controls="tab-more-menu"`, a three-dot icon, label `More`), and directly after `</nav>` the `div.tab-more-menu#tab-more-menu` (starts `hidden`, plain links `#history` History and `#doctor` Health, no `role="menu"`); the Jobs link holds the two count badges `span.nav-count.nav-count-running#running-count` and `span.nav-count.nav-count-blocked#blocked-count` (#138); the Backlogs link holds the two count badges `span.nav-count.nav-count-tasks#tasks-count` and `span.nav-count.nav-count-approval#approval-count`), `app.css` (the bar is fixed to the bottom on
-    every width, one row of four, the tasks badge on the icon's left and the approval badge on its right, each its own `--count-tasks-*`/`--count-approval-*` colour pair in light and dark; on Jobs the running badge (teal, `--count-running-*`) on the left and the blocked badge (red, `--count-blocked-*`) on the right, the four backgrounds distinct, each pair at least 4.5:1, `--tab-bar-height` plus the home indicator inset reserved as body bottom padding,
-    the edit notice above it), `token.js` (stored token under
-    `controlroom-token`, `authFetch` for every `/api/` call, the token view, which hides the header and the tab bar), `app.js` (the `factory` section (#147): `reasonText` gives the fixed `noWorktree`/`notDevelop` text, the picker lists it then too, no status or release line; `githubReasonText` gives the GitHub loading/failed text for every project, the factory's too (#211); routing (`showView` first closes the More menu (`closeMoreMenu`), shows the tab bar on every view but the token view and sets `aria-current` on one tab, `job` on Jobs and `story` on Backlogs, and for `MoreViews` (`history`, `doctor`) on `#tab-more` and the matching menu link instead; `setUpMoreMenu` (once at load): the button toggles the menu (`aria-expanded`), a menu link, a `pointerdown` outside the button and menu, and Escape (focus back on the button) close it; `#health` routes to Health, replaced by `#doctor` with `history.replaceState`; `#search` routes to Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused; every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`: the picker sits directly before it, the sections after it), backlogs (each readable project's `div.plan` between the head and the groups: `Next:` item
-    with a `Spike` badge and `span.next-stop` `Auto stops before #N` when `next.belowStop`, `Nothing ready to run.` or the fixed stopped text, and a `Waiting (k)` group with `Waits for`
-    links, a missing one as text plus `No such item`; the plan's signature (with `stopLine`) in `data-plan`, and a live refresh also
-    replaces a section whose signature changed; a `Project` select (`div.backlog-picker`, `select#backlog-project`, `All projects`
-    (`""`) first, then the readable projects) shows every section or only the chosen one, the choice in `controlroom-backlog-project` (falls back to
-    All projects without storing it), kept on a live refresh and, unless it is All projects, set by a story link into a readable project; every group (Open, Waiting for approval, For you,
-    Done and Waiting) folds as a `details.group` named in `data-group`, only Done closed by default, each state per project in
-    `controlroom-backlog-groups` and copied by name on a live refresh; every row of every group starts with its 1-based place in
-    that group (`positionElement`: `span.position` with a `span.visually-hidden` `position ` for screen readers); the
-    stop line is `li.stop-line` (`data-line`, a `span.stop-line-label` `Auto stops here` with `role="separator"`, no
-    position) in the Open list before the first row whose line is after it, else at the end, and Open shows with only
-    the divider when it has no rows (`renderStopLine`, `placeStopLine`); a numbered
-    row with a category shows `categoryChip` (`span.category-chip.category-<name>`, text only, class only from the fixed
-    `Categories` list) after the title, then the severity pill (`docs/severity.md`), then `claimBadge` (#409: `span.claim-badge`, text only, `In progress on <machine> since <local time>`
-    (`another machine` without one, no time without a valid one) plus ` · checked <n> min ago` while stale; the claims are in the plan signature)), story (the same chip under the title, then the severity pill (`docs/severity.md`), then a status chip (#125, `statusChip`: `span.status-chip.status-<key>` from the fixed `StoryStatuses` map, `[x]` Done, `[?]` Unapproved, `[ ]` Open, `[h]` Your task, same box style as the category chip, a colour pair per status in light and dark) placed by `showStoryStatus` from the mark that edit.js's `showStoryDecision` looks up with `findStoryEntry` (all four groups of `/api/backlogs`; `findStoryLine` is its not-done part), none when the line can't be found, carried over on a live refresh), then the backlog position (#126, `storyPosition`: `span.story-position` `Position N`, muted text, N the item's 1-based index in its `/api/backlogs` group, the same number the list shows) placed by `showStoryPosition` after the status chip from the same `findStoryEntry` lookup (`position`), none when the line can't be found, carried over on a live refresh)), `edit.js` (per-project edit mode; a `button.drag-handle` (`≡`, `Move #N`, arrow-key hint) at the start of every
-    `[ ]` and `[?]` row, prepended by `appendEditRow`: pointer events only (captured on the handle, the only element with
-    `touch-action: none`), a `.drop-indicator` among the rows of the row's own list, auto-scroll in the 48 px edges by
-    `requestAnimationFrame`, one `place` per drop or ArrowUp/ArrowDown, Escape and `pointercancel` send nothing, focus back
-    on the handle after a key move; `dragBusy` holds back live.js's section refresh; the stop line divider gets the
-    same kind of handle (`Move stop line`, `place.stop`) and is one of the Open rows while an item is dragged (its
-    `data-line` is a `place` target); its drag or arrow key sends one `stop_move` (`sendStopMove`, focus back on its
-    handle); `Remove stop line` after a confirm; without a stop line every `[ ]` row's edit row has `Stop after this`
-    and the Open group `Add stop line` (after its first `[ ]` row), all through `sendChange`; the Add form, Edit story and Add note (`add-note-button` in the story bar; only
-    one of the two forms open at a time), Approve and Drop in the story bar of a `[?]` item only (`story-approve-button`,
-    `story-drop-button`, group `approval` from `/api/backlogs`; a `Category` select (`label.story-category`,
-    `select.story-category-select`, a disabled `No category` option only without one) while the item is not done, sending
-    `action:"category"` through `sendChange`; version and line looked up again at the tap, through
-    `sendChange`, Drop after a confirm;
-    after either succeeds the view goes `history.back()` or to `#backlogs` (#128, #135, `leaveDecidedStory`) keeping the
-    notice for that route (`routeEditNotice`); Done in the story bar of a `[h]` item only (#134, `story-done-button`, group `user`, after the Category select, `action:"done"` through `sendChange` with the line looked up again at the tap, then `leaveDecidedStory`, no confirm); every committed `sendChange` refetches the Backlogs counts; hidden while a story form is open), fixed texts per error code), `board.js` (jobs board and job page: the board shows jobs only, never `[h]` tasks (the Tasks tab lists them): `needs-human` jobs go in a `section.stuck` `Stuck (n)` before the stages, left out when there are none, each card with a `Needs you` chip (`chip-human`); job page (a read-only state section between the facts and the record tabs: stage and round, review rows per round with visible values, decision chip, CI and note; a board card of a `needs-human` job with a request shows `Approve sent` or `Rework sent`; #136: every card and the job page have a times line (`card-times`/`job-times`: `Started <t> · running <d>` in `spike|spec|build|review|approve`, else `Started <t> · ended <t> · took <d>`, a missing part left out, no line without times; local time zone, `formatDuration` `< 1 min`/`N min`/`H h M min`; running spans carry `data-running-since` and `updateRunningTimes`, called by `live.js` after each check, recomputes them) and the job page an `Agents` list (name, tokens, time only when `seconds` is known)), `pollBoard` fetched by `live.js`; `fetchBoard` holds the one `/api/board` request (text, throws on error), used by `pollBoard` and `loadJobCounts`; `pollBoard` sets the Jobs tab counts from every answer it reads (`setJobCounts`) and makes them unknown when it fails; a live refresh of the job page is held back while `act.js` says the decision section is in use; the `ControlRoom <version>`
-    line at the foot of Jobs and the update banner under its heading, each asked once per page load; under the version line the
-    "Install updates automatically" switch, the `Update channel` select and the `Check for updates` interval select
-    (`renderUpdateInterval`, the five fixed `Every …` options, only where the channel select shows; a change POSTs only
-    `updateInterval` and on any error puts the saved value back with the fixed `intervalFailed` text; between that
-    label and its note one muted `p.update-last-check` (`textContent`) with `Last checked <local date and time>`
-    (`formatTime(date, false)`) from `lastCheck` when it is a RoomKit UTC time (`LastCheckPattern`), else `Not checked yet`,
-    as of the page load)), `live.js` (the one `setInterval`: asks `/api/changes` every 5 s while visible, no token view and nothing
-    pending, and at once on becoming visible; refetches only the board, the changed backlog sections (kept while a form
-    is open or focus is inside) and the open story (in place, never while Edit story or Add note is open); a failed check shows
-    the fixed `Connection lost. Reconnecting…` notice under the header, or in the `board-status` line on the board;
-    script order `room.js`, `token.js`, `board.js`, `act.js`, `push.js`, `edit.js`, `counts.js`, `search.js`, `capture.js`, `history.js`, `doctor.js`, `status.js`, `releases.js`, `week.js`, `usage.js`, `live.js`, `app.js`; a changed `claims`
-    fingerprint refetches that backlog section; a changed
-    `backlog` fingerprint (or a recovered connection) refetches the Backlogs counts; a changed `jobs` fingerprint (or a recovered connection) sets `jobCountsStale` and refetches the Jobs tab counts on every view (`refreshStaleJobCounts`, retried after a failure; skipped when `pollBoard` succeeded in the same check); a changed `backlog` or `stories` fingerprint re-runs the current search;
-    a changed `jobs` fingerprint refetches the history while it is shown; a changed `jobs`, `backlog` or `stories`
-    fingerprint refetches the health view while it is shown; a changed `jobs` or `backlog` fingerprint refetches the
-    status lines and the release blocks while Backlogs is shown), `act.js` (the "Your decision" section under the state section of a `needs-human` job page only: Approve (after a
-    confirm), Rework with a note box (no `maxlength`) and Send (off while blank); `actNoteState` counts the note with
-    `for…of` over scalars, turns each `\p{White_Space}` run into one space and trims the ends, and Send posts exactly
-    that cleaned text (the server takes 1,000 scalars, 1,001 is `400 invalid`); over 1,000 the draft is kept, the
-    textarea gets `aria-invalid="true"`, Send is off, the live hint (`role="status"`) changes to
-    `Shorten your note to 1,000 characters or fewer.` only when the note crosses the limit, and `#act-note-over` (not a live region) shows
-    `N over`; back at 1,000 or fewer the hint, Send and the attribute return; during a send the note is `readOnly` and
-    the buttons are off, a failed send restores the editable draft with the fixed error text; with a pending request
-    the fixed `Waiting for the next /factory session for <project>: <Approve|Rework> sent <local time>` text, the note
-    as text and Cancel request (`Request cancelled.`; `409 not_pending` brings the form back with
-    `ActErrors.not_pending`); while a detail check holds the buttons (`aria-disabled`) `act-status` adds
-    `Checking the current request…`, after a failed check `Could not check the request. Retrying.` (error style); when the answer keeps
-    a request other than the Approve or Rework just sent it shows `Another request replaced yours.`; the states (form,
-    sending, pending, checking, check-failed) are in the `// Decision states:` comment; fixed texts in `ActTexts`, per
-    error code in `ActErrors`; `jobDecisionBusy` (a send in flight, or the note box has text or focus) keeps a live
-    refresh from rebuilding it; Cancel sends only `id`, `round` and `action`, so a Cancel from another tab made before
-    this page polls can still delete a replacement request (not covered). `board.js` keeps the open job page in step:
-    `pollBoard` calls `refreshOpenJob(data?.jobs)` before its unchanged-text early return, `refreshOpenJob` starts no
-    second detail GET for the board entry one is in flight for, and the detail GET has `signal: AbortSignal.timeout(JobDetailTimeout)`
-    (`JobDetailTimeout` 10000 ms). `app.js` hooks it into RoomKit 0.2.0 without
-    replacing a RoomKit global: `roomKitHooks.on("jobCounts", …)` passes the board's `jobs` to `refreshOpenJob`, and
-    `roomKitHooks.on("liveChecked", …)` returns
-    `recheckPendingCancel(jobsChanged || recovered || firstCheck, { includeForm: firstCheck })`. `room.css` (linked after `app.css`, in the shell) styles the More button like a `.tab-bar a` (no button chrome, `var(--link)` when current, focus outline, 44 px) and the menu (`position: fixed` above the bar and home indicator, `z-index` 4, theme colours only, `[hidden]` `display: none`; RoomKit's `app.css` styles only `.tab-bar a`), the invalid note
-    (`border-color: var(--error)`), the read-only note (muted) and the over-limit hint (keeps `act-hint` 0.85rem, error
-    colour). After any change to the decision code in `act.js` or `board.js`, run the hand fixture
-    `tests/ControlRoom.Server.Tests/Browser/rework-submission.html`: open the file in a browser and wait until
-    `#result` no longer shows `Running` (it must show `PASS`); it loads only `board.js` and `act.js` and calls the
-    hook functions as `app.js` registers them, with stand-ins for the RoomKit scripts), `counts.js` (#135: the two badges on the Backlogs tab icon, the `[h]` count (`user`) and the `[?]` count
-    (`approval`) summed over readable projects of one `/api/backlogs` answer (`fetchBacklogs`), older answers dropped by a request
-    counter; each hidden at 0 or unknown (failed load), else the number (`aria-hidden`) plus a `span.visually-hidden`
-    `, N task(s)` / `, N unapproved`; fixed texts in `CountTexts`; fetched at page load, after a token is saved, after every
-    committed change and on a live backlog change; `#inbox` and `#tasks` route to Backlogs, replaced by `#backlogs` with
-    `history.replaceState`, scrolled to the top; #138: the two badges on the Jobs tab icon, `countJobs` over every job of one `/api/board` answer (`fetchBoard`, ignoring the board's project filter): `running` stages in `RunningStages`, `blocked` `needs-human`, `null` without a `jobs` array; `jobCounts` `null` while unknown, its own request counter, `, N running` / `, N blocked` through `showCountBadge`; fetched at page load and after a token is saved), `search.js` (search at the top of Backlogs (#133),
-    read-only: the form (field `Search backlogs`, mark and category selects; the project is the Backlogs picker's (`docs/search.md`)) is
-    built once into `div#backlog-search` and kept, so Back finds it as it was; while the field or a filter is set `#backlogs` has
-    the class `searching` and CSS hides every child but the box and the picker (results in place of the backlog), cleared it shows the backlog again; one `/api/search` per change through `authFetch`, older answers
-    dropped by a request counter, nothing sent with an empty field and no filter; only the results are replaced; fixed
-    texts in `SearchTexts`), `capture.js` (the `#capture` view behind the Capture tab (#135; header title `Capture`), scrolled to the top: a `Project` select of readable projects from
-    `/api/backlogs` on every show (last used one in `localStorage` `controlroom-capture-project`), the `Idea` textarea
-    (`maxlength` 2000) and Save (off while blank or `changeBusy`); Save fetches the version, sends `action:"capture"`
-    through `sendChange`, then clears the text and shows the fixed saved text (`sendChange` refreshes the counts); fixed texts in
-    `CaptureTexts`), `history.js` (the `#history` view, read-only: `Last 7 days` and `Last 30 days` tables for projects
-    and modes (`formatTokens`, `+ k unknown`), an `All time` block (`#history-all`, from `lifetime`, after the 30-day
-    block or the `noRecent` text and before the chart; hidden when `lifetime` is empty or malformed), a stacked bar chart per day built with `createElementNS` (`role="img"`,
-    text `aria-label`, legend with each mode's 30-day total), then the job list (title links `#job/<id>`, outcome badge,
-    tokens or `unknown`) with a `Project` select that filters the list and the All time block (that project's row and its `projectModes`
-    modes) on the client without a fetch, never the 7/30-day tables or the chart (kept in `localStorage`
-    `controlroom-history-project`); fetched on every show; fixed texts in `HistoryTexts`), `doctor.js` (the `#doctor`
-    view, nav `Health` with no count, read-only: one section per non-empty list (`Stuck jobs`, `Uncommitted job
-    records`, `Merged leftover branches`, `Story problems`), each with the fixed text of what `/factory doctor` would
-    do; stuck jobs link `#job/<id>` with `<stage>, <n> h` or `no update time`, numbered story problems link
-    `#story/<project>/<n>`; only `All healthy.` when every list is empty, `Could not check: <names>`; fetched on every
-    show, never on a timer; fixed texts in `DoctorTexts`), `status.js` (a `div.project-status` line per readable project
-    on Backlogs, between the head and `div.plan`: `CI passed|failed|timed out|skipped` or `No CI recorded` (a link,
-    `target="_blank"` `rel="noopener noreferrer"`, only to the server-kept `https://github.com/` URL; `ci-bad` on
-    failed/timed out), then the local time; a failed call shows only `Status unavailable.`; fetched on every Backlogs
-    show and, while shown, after a changed `jobs` or `backlog` fingerprint; a refresh replaces only the lines, never one with focus;
-    fixed texts in `StatusTexts`), `releases.js` (a `div.project-release` block per readable project on Backlogs, directly
-    after `div.project-status`: `Last release <tag> · <local date>` / `No release yet`, `N commits on develop since <tag>`
-    / `1 commit …` / `Nothing on develop since <tag>` (without a tag `N commits on develop`), `Next release: v<x> (new
-    features)|(fixes only)` / `No merged jobs to release`, the fixed `/factory release still checks for breaking changes`,
-    and a closed `details.release-log` `Commits (k)` (left out when the log is empty) with each row's sha and subject as
-    text, a row with a `job` linking `#job/<id>`; `Release info unavailable` for `available:false`, only `Releases
-    unavailable.` for a failed call; fetched on every Backlogs show and, while shown, after a changed `jobs` or `backlog`
-    fingerprint, older answers dropped by a request counter; a refresh replaces only the blocks, never one with focus,
-    and keeps an open commit list open (`releaseOpen`); fixed texts in `ReleaseTexts`), `week.js` (#192: the This week view `main#week`, `#week` for the current
-    week and `#week/<YYYYWW>` for another, both opened from the More menu's `This week` link; one `/api/week` call per
-    show or week change, never on a timer or a RoomKit hook, older answers dropped by a request counter; a bar with
-    `button.week-prev`, `select#week-pick` (every listed week, `<from> – <to>`, ` (current)` on the current one) and
-    `button.week-next`, the arrows disabled at the ends, a choice pushes `#week/<YYYYWW>`; the picker is never replaced
-    while it has focus; sections Goals (title, status chip, note), Tasks in groups You, Collaborator, Factory (not-done
-    tasks first, done ones last and muted; a `<Project>#<n>` ref links `#story/<Project>/<n>`, `waits for` links) and
-    Releases (project, `v<version>`, status chip, `N merges since <tag>` / `N merges, no release yet`), empty ones
-    left out; `No plan covers today.`, `No weekly plans yet.`, `No plan for that week.` (404) or `This week is
-    unavailable.`; fixed texts in `WeekTexts`; by hand after a change, `Browser/week-page.html` must show `PASS`),
-    `push.js` (Notifications section on the
-    board: state texts, Turn on (permission only from the tap), done and update switches, Send test, Turn off),
-    `sw.js` (service worker: caches only the fixed app shell, never `/api/`; network-first (`fetch` with `cache:
-    "no-cache"`, only ok answers stored under the bare pathname, the cached copy only when the fetch rejects, else
-    `Response.error()`); install pre-caches with `no-cache` requests and calls `skipWaiting()`, activate deletes every
-    other cache, then `clients.claim()`; bump `CacheVersion` in `room.js` whenever a shell file changes and append
-    `<version> <sha256>` to `tests/ControlRoom.Server.Tests/shell-cache.ledger` (`ShellCacheLedgerTests` hashes the
-    served shell); `push` shows a notification from fixed titles, `notificationclick` opens `#job/<id>`,
-    `#backlogs` or `#jobs`; `/health` is never cached), `manifest.webmanifest`, `icons/` (opaque RGB PNGs, 180/192/512 px)).
   - `scripts/launch-agent.sh`: POSIX `sh` LaunchAgent installer (publish, `bootout`, replace, plist `0644`,
     `bootstrap`; refuses symlinks; never reads the token). After every `bootout` (server and updater) it polls
     `launchctl print` until the service is gone (`sleep 0.5` between polls, at most 30 polls, then goes on); a failed
@@ -708,27 +437,6 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     on the `security list-keychains -d user` search list, keeping the others in order; `check <keychain> <sha1>`
     through `find-identity -p codesigning` without `-v`; never prints `security`'s output, no password argument; exit 1
     on a `security` failure, 2 on wrong usage); `.github/signing/entitlements.plist`.
-  - `RepoCopy` copies `src/`, `nuget.config` and the root files to a temp folder for `dotnet publish` tests (restore
-    there uses the global packages folder the test run's own restore filled); `tests/ControlRoom.Server.Tests/Develop/` holds develop's web file hashes
-    and the develop copies of the files that lost lines to `room.js` (`WebAssetSplitTests`).
-  - `tests/ControlRoom.Server.Tests/`: one test class per unit or concern (`LaunchAgentScriptTests` runs the script with fake
-    `launchctl`/`dotnet`/`curl`/`codesign` in a temp `HOME`, runs every `install --release` from its own copy of the
-    scripts (`ScriptFixtures.BuildReleaseTree`, so the real `signing-cert.sha1` is never read) and builds release
-    tarballs with `/usr/bin/tar`; `UpdaterScriptTests` (with its parts `UpdaterSelfUpdateTests.cs` and `UpdaterIntervalTests.cs`) runs `updater.sh` with fake
-    `launchctl` (its `print` of the updater label answers `runs = N` and is logged apart)/`curl`/`sleep`/`mv`/`codesign` and a fake `date` (`+%s`
-    prints a fixed epoch from a test file, every other call goes to `/bin/date`); `ScriptFixtures.UpdaterPlist` is the expected updater plist for both; `ScriptFixtures` holds the fake `codesign` and a `PATH` folder without it;
-    `ReleaseWorkflowTests` reads `release.yml` as text and runs `.github/scripts/signing-cert.sh`;
-    `PullRequestWorkflowTests` reads `pull-request.yml` as text and compares its test jobs with release.yml's (both use
-    the shared YAML helpers in `WorkflowYaml`); `PrTestsResultScriptTests` runs `pr-tests-result.sh` (`CiScript.RunWithError`);
-    `CodeOwnersTests` reads `.github/CODEOWNERS` and checks its one rule;
-    `TestFilterScriptTests` runs `.github/scripts/test-filter.sh` on temp lists; `TestPartsGuardTests` runs it on the committed `.github/test-part-1.txt`;
-    `SigningKeychainScriptTests` runs `signing-keychain.sh` with a fake `security` first on `PATH`;
-    `RestoreScriptTests` runs a temp copy of `scripts/restore.sh` with fake `security` and `dotnet` first on `PATH`); `TempFactoryRoot` (`InitGit`, which writes its settings straight into `.git/config`, `AddBareRemote`
-    and `Git` for a real local repo), `TempTokenFolder` and `ServerFactory` (own temp token file; `FactoryDevelopDir` (set before the host starts; default `<root>-factory-develop`, so no test sees a real one); `PrwatchStatusFile` (default a missing file under the root, so no test reads PRWatch's real `status.json`); clients send `Host: 127.0.0.1:8100`; optional tailnet name;
-    `CreateTokenClient()` for API calls; `Push` fake push service, `Update` fake GitHub (`FakeUpdateHandler`), `CurrentVersion` (default `dev`), `JobPy` fake job.py runner (`FakeJobPy`),
-    `Time` fixed clock whose timers fire only on `Advance` (it records their due time and period; `Zone` sets its
-    `LocalTimeZone`, default UTC), `Logs`) are the shared fixtures; `PushFakes` holds `FakeTime`, `FakePushHandler`, `FakeUpdateHandler`, `PushReceiver` (test-side
-    decrypt) and `LogCapture`.
 - **Style:** C# like Context: file-scoped namespaces, `internal sealed` unless a type must be public, no
   primary constructors, no `var`, braces on every body, camelCase private fields without `_`; the build
   stays at 0 warnings. The web app is mobile first (iPhone width), works in light and dark mode and uses
@@ -743,14 +451,16 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/app-icon.md`: the app icon (#206): its design source, the crop numbers, how to remake the icons with
   `design/make-icons.swift`, and the cache bump every icon change needs.
 - `docs/live-changes.md`: what `GET /api/changes` sends (#908): RoomKit's prints, the claims-only `factory` entry with
-  its constant `backlog`/`stories` prints and why, and how live.js uses it.
+  its constant `backlog`/`stories` prints and why, how live.js uses it, and the units `ChangeFingerprint`,
+  `ChangesEndpoint` and `live.js` (with the script order).
 - `docs/job-page.md`: the job page's status line (#901): where `#job-status` sits, that it mirrors `#board-status`,
-  when it changes.
+  when it changes; also `JobEndpoint`, `JobAction`, `JobActEndpoint` and `act.js` (the decision section, its hooks,
+  `room.css` and hand fixture).
 - `docs/server-port.md`: running a second server on a free loopback port (#925): what `--urls`/`ASPNETCORE_URLS`
   accept, what is refused, what follows the port and how the tests keep `RoomContext` safe.
 - `docs/search.md`: where search gets its project (#222): RoomKit 0.8.0's `setRoomKitSearchProject`, fed by the
   Backlogs picker through `syncSearchProject`, when it runs, that `""` means All projects, the picker's
-  stored choice and place (#214), story links and the hand fixture.
+  stored choice and place (#214), story links and the hand fixture; also `SearchEndpoint` and `search.js`.
 - `docs/jobs-filter.md`: the Project drop-down on the Jobs page (#1036): where its list comes from, the stored choice and
   its fallback, the no-jobs texts, what a live refresh may change and the hand fixture.
 - `docs/estimates.md`: the factory estimate on backlog rows and the story page (#1030): where RoomKit gets it, the files
@@ -758,7 +468,25 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/severity.md`: the severity pill of security items (#188): where the level comes from, its markup and colours,
   where it shows and the hand fixture.
 - `docs/project-status.md`: the project status line on Backlogs (#25, #224): what it shows, the `/api/status` fields,
-  that no git runs, and why it does not compare `develop` with `main`.
+  that no git runs, and why it does not compare `develop` with `main`; also `ProjectStatusEndpoint` and `status.js`.
+- `docs/server-units.md`: the split between RoomKit and ControlRoom, and the shared server units: `Program.cs`,
+  `ServerApp`, the token, `HostCheck`, project discovery, safe file reads and writes, `PrivateFolder`, `UnixOwner`.
+- `docs/web-app.md`: the web app shell: `room.js` (with `CacheVersion`), `index.html`, `app.css`, `token.js`, the routing
+  in `app.js`, `sw.js`, the manifest and the icons.
+- `docs/backlog-units.md`: the backlog and story server units, from `BacklogReader` to `TasksEndpoint`, with
+  `ClaimWatcher`, `ProjectGit`, `BacklogWorktree` and `POST /api/backlog/change`.
+- `docs/backlog-page.md`: the Backlogs, story and Capture views: `app.js` (backlogs and story), `edit.js`, `counts.js`
+  (the tab badges) and `capture.js`.
+- `docs/jobs-board.md`: the Jobs board: `JobReader`, `BoardEndpoint` and `board.js` (cards, times, agents, the version
+  line and the update settings).
+- `docs/push.md`: the app badge (#476), the push server units from `PushCrypto` to `PushTestLimiter`, and `push.js`.
+- `docs/updates.md`: the version and update units, from `AppVersion` to `UpdateResult`.
+- `docs/history.md`: the History view: `HistoryEndpoint` and `history.js`.
+- `docs/health.md`: `GET /health`, the doctor report (`DoctorCheck`, `DoctorEndpoint`) and `doctor.js`.
+- `docs/releases.md`: the release blocks on Backlogs: `ReleasesEndpoint` and `releases.js`.
+- `docs/week.md`: the This week view: `WeekEndpoint` and `week.js`.
+- `docs/tests.md`: `RepoCopy`, what the test classes run, and the shared fixtures and fakes.
+- `docs/claude-md-migration.md`: where each part of the old `CLAUDE.md` text went.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 

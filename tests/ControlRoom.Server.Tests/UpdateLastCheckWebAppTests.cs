@@ -50,7 +50,7 @@ public sealed class UpdateLastCheckWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_NamesThePinTheFieldAndTheStamp()
+    public void Docs_NameThePinTheFieldTheStampAndTheLine()
     {
         string text = File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -62,7 +62,7 @@ public sealed class UpdateLastCheckWebAppTests
         Assert.Contains("command, autoUpdate, channel, updateInterval, lastCheck}`", text, StringComparison.Ordinal);
         Assert.Contains("RoomKit's `last-check` stamp", text, StringComparison.Ordinal);
         Assert.Contains("`last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)", text, StringComparison.Ordinal);
-        Assert.Contains("`p.update-last-check`", text, StringComparison.Ordinal);
+        Assert.Contains("`p.update-last-check`", RepoDocs.Doc("jobs-board.md"), StringComparison.Ordinal);
     }
 
     private static int Count(string text, string part)

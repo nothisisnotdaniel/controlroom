@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>Approve and Drop in the story bar of a <c>[?]</c> item (#105; both leave the story since #128), checked in <c>edit.js</c>, <c>app.js</c>
-/// and <c>CLAUDE.md</c> as text (there is no JS test runtime yet, see #59). Tapping the buttons is checked by hand.</summary>
+/// and <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59). Tapping the buttons is checked by hand.</summary>
 public sealed partial class StoryDecisionWebAppTests
 {
     [Fact]
@@ -165,9 +165,9 @@ public sealed partial class StoryDecisionWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesTheStoryDecisionButtons()
+    public void BacklogPageDoc_DescribesTheStoryDecisionButtons()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-page.md");
 
         Assert.Contains("Approve and Drop in the story bar of a `[?]` item only (`story-approve-button`", text,
             StringComparison.Ordinal);
@@ -175,6 +175,7 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.Contains("after either succeeds the view goes `history.back()` or to `#backlogs` (#128, #135, `leaveDecidedStory`)", text,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Approve reloads the story", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Approve reloads the story", RepoDocs.Claude(), StringComparison.Ordinal);
     }
 
     private static string Between(string text, string start, string end)
@@ -184,18 +185,6 @@ public sealed partial class StoryDecisionWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)
