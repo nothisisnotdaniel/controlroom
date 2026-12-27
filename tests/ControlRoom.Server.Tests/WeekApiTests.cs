@@ -445,6 +445,10 @@ public static class WeekApiTests
     {
         private const string KessaBacklog = "# Backlog\n- [ ] [#1](backlog/001-kessa.md) Kessa item\n";
 
+        /// <summary>The status RoomKit 0.8.0 gives for a plans folder that is a directory link (recorded in
+        /// <c>build.md</c>).</summary>
+        private const HttpStatusCode LinkedPlansStatus = HttpStatusCode.OK;
+
         /// <summary>The <c>/api/week</c> status and body, after checking both equal what
         /// <see cref="WeekEndpoint.Reader"/> answers for the same root, config, day and GitHub snapshot.</summary>
         private static async Task<(HttpStatusCode Status, string Body)> GetAndCompare(ServerFactory factory, string root)
@@ -492,10 +496,6 @@ public static class WeekApiTests
             Assert.Equal(LinkedPlansStatus, status);
             Assert.DoesNotContain(outside.Path, body, StringComparison.Ordinal);
         }
-
-        /// <summary>The status RoomKit 0.8.0 gives for a plans folder that is a directory link (recorded in
-        /// <c>build.md</c>).</summary>
-        private const HttpStatusCode LinkedPlansStatus = HttpStatusCode.OK;
 
         [Fact]
         public async Task RealKessaFolder_ResolvesKessa1()

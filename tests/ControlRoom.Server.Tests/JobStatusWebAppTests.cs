@@ -13,11 +13,11 @@ public sealed partial class JobStatusWebAppTests
     [
         "live", "unreachable", "noJobs", "loading", "jobFailed", "recordUnreadable", "noRecords", "needsYou", "stuck",
         "allProjects", "back", "records", "version", "updateAvailable", "updateThis", "updateEnd", "copy", "copied",
-        "windowsUpdateHint", "releaseNotes", "autoUpdate", "autoUpdateUnreadable", "autoUpdateFailed", "updateChannel", "channelStable",
-        "channelDevelop", "channelFailed", "updateInterval", "interval30", "interval60", "interval120", "interval360",
-        "interval720", "intervalFailed", "lastChecked", "notChecked", "jobState", "jobRound", "specCheck", "ci",
-        "approveSent", "reworkSent", "started", "ended", "endedOnly", "took", "running", "underMinute", "minutes",
-        "hours", "agents", "tok",
+        "windowsUpdateHint", "releaseNotes", "autoUpdate", "autoUpdateUnreadable", "autoUpdateFailed", "updateChannel",
+        "channelStable", "channelDevelop", "channelFailed", "updateInterval", "interval30", "interval60", "interval120",
+        "interval360", "interval720", "intervalFailed", "lastChecked", "notChecked", "jobState", "jobRound",
+        "specCheck", "ci", "approveSent", "reworkSent", "started", "ended", "endedOnly", "took", "running",
+        "underMinute", "minutes", "hours", "agents", "tok",
     ];
 
     [Fact]
@@ -36,7 +36,8 @@ public sealed partial class JobStatusWebAppTests
         Assert.EndsWith("\n  }\n  copyBoardStatus();", status, StringComparison.Ordinal);
         Assert.Contains("const status = document.getElementById(\"board-status\");", copy, StringComparison.Ordinal);
         Assert.Contains("line.textContent = status.textContent;", copy, StringComparison.Ordinal);
-        Assert.Contains("  live: \"Live · \",", Between(js, "const BoardTexts = {", "\n};\n"), StringComparison.Ordinal);
+        Assert.Contains("  live: \"Live · \",", Between(js, "const BoardTexts = {", "\n};\n"),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -46,8 +47,9 @@ public sealed partial class JobStatusWebAppTests
         string poll = Between(js, "async function pollBoard() {", "\n}\n");
         string status = Between(js, "function setBoardStatus(ok) {", "\n}\n");
 
-        Assert.Contains("} catch {\n      setJobCounts(null);\n      setBoardStatus(false);\n      return false;\n    }", poll,
-            StringComparison.Ordinal);
+        Assert.Contains(
+            "} catch {\n      setJobCounts(null);\n      setBoardStatus(false);\n      return false;\n    }",
+            poll, StringComparison.Ordinal);
         Assert.Contains("  } else {\n    status.className = \"live-status error\";\n"
             + "    status.textContent = connectionLost() ? LiveTexts.lost : BoardTexts.unreachable;\n  }\n"
             + "  copyBoardStatus();", status, StringComparison.Ordinal);
