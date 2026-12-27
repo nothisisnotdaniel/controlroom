@@ -10,8 +10,9 @@ using static ControlRoom.Server.Tests.WorkflowYaml;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary><c>.github/workflows/release.yml</c>, README and CLAUDE.md, read as text: the trigger, the version
-/// job's <c>if:</c>, the seven jobs (<c>changes</c>, then <c>version</c>, then the tests in two parts per OS (<c>windows-tests</c>,
+/// <summary><c>.github/workflows/release.yml</c>, README, CLAUDE.md and the docs files that took its text
+/// (<c>docs/release-workflow.md</c>, <c>docs/scripts.md</c>, <c>docs/updates.md</c>), read as text: the trigger,
+/// the version job's <c>if:</c>, the seven jobs (<c>changes</c>, then <c>version</c>, then the tests in two parts per OS (<c>windows-tests</c>,
 /// <c>macos-tests</c>), then <c>windows</c> and <c>macos</c> in parallel, then <c>release</c>), every permission block, the SHA pins, PR fields and hashes only through <c>env:</c>, and the
 /// steps of each job in order.</summary>
 public sealed partial class ReleaseWorkflowTests
@@ -668,18 +669,21 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [Fact]
-    public void ReadmeAndClaudeMd_DescribeTheReleaseInstallVersionAndAttestation()
+    public void ReadmeAndDocs_DescribeTheReleaseInstallVersionAndAttestation()
     {
-        string repo = RepoFolder();
-        foreach (string file in new[] { "README.md", "CLAUDE.md" })
+        string readme = File.ReadAllText(Path.Combine(RepoFolder(), "README.md"));
+        foreach ((string release, string scripts, string updates) in new[]
+                 {
+                     (readme, readme, readme),
+                     (RepoDocs.Doc("release-workflow.md"), RepoDocs.Doc("scripts.md"), RepoDocs.Doc("updates.md")),
+                 })
         {
-            string text = File.ReadAllText(Path.Combine(repo, file));
-            Assert.Contains(".github/workflows/release.yml", text, StringComparison.Ordinal);
-            Assert.Contains("install --release [vX.Y.Z]", text, StringComparison.Ordinal);
-            Assert.Contains("-- version", text, StringComparison.Ordinal);
-            Assert.Contains("GET /api/version", text, StringComparison.Ordinal);
-            Assert.Contains("gh attestation verify", text, StringComparison.Ordinal);
-            Assert.Contains("--repo " + Slug, text, StringComparison.Ordinal);
+            Assert.Contains(".github/workflows/release.yml", release, StringComparison.Ordinal);
+            Assert.Contains("install --release [vX.Y.Z]", scripts, StringComparison.Ordinal);
+            Assert.Contains("-- version", updates, StringComparison.Ordinal);
+            Assert.Contains("GET /api/version", updates, StringComparison.Ordinal);
+            Assert.Contains("gh attestation verify", release, StringComparison.Ordinal);
+            Assert.Contains("--repo " + Slug, release, StringComparison.Ordinal);
         }
     }
 
@@ -1346,7 +1350,7 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [Fact]
-    public void HeaderReadmeAndClaudeMd_DescribeTheParallelBuildsAndTheHashCheck()
+    public void HeaderReadmeAndReleaseDoc_DescribeTheParallelBuildsAndTheHashCheck()
     {
         string repo = RepoFolder();
         string header = string.Join(" ", Workflow().Split('\n').TakeWhile(line => line.StartsWith('#'))
@@ -1355,7 +1359,7 @@ public sealed partial class ReleaseWorkflowTests
         [
             Regex.Replace(header, @"\s+", " "),
             Regex.Replace(File.ReadAllText(Path.Combine(repo, "README.md")), @"\s+", " "),
-            Regex.Replace(File.ReadAllText(Path.Combine(repo, "CLAUDE.md")), @"\s+", " "),
+            RepoDocs.Doc("release-workflow.md"),
         ];
 
         Assert.All(texts, text =>
@@ -1368,7 +1372,7 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [Fact]
-    public void HeaderReadmeAndClaudeMd_DescribeTheTwoTestPartsPerOsAndTheGuard()
+    public void HeaderReadmeAndReleaseDoc_DescribeTheTwoTestPartsPerOsAndTheGuard()
     {
         string repo = RepoFolder();
         string header = string.Join(" ", Workflow().Split('\n').TakeWhile(line => line.StartsWith('#'))
@@ -1377,7 +1381,7 @@ public sealed partial class ReleaseWorkflowTests
         [
             Regex.Replace(header, @"\s+", " "),
             Regex.Replace(File.ReadAllText(Path.Combine(repo, "README.md")), @"\s+", " "),
-            Regex.Replace(File.ReadAllText(Path.Combine(repo, "CLAUDE.md")), @"\s+", " "),
+            RepoDocs.Doc("release-workflow.md"),
         ];
 
         Assert.Contains("in seven jobs:", texts[0], StringComparison.Ordinal);
@@ -1387,6 +1391,7 @@ public sealed partial class ReleaseWorkflowTests
         Assert.DoesNotContain("paths-ignore", texts[0], StringComparison.Ordinal);
         Assert.DoesNotContain("four jobs", texts[0], StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Four jobs", texts[2], StringComparison.Ordinal);
+        Assert.DoesNotContain("Four jobs", RepoDocs.Claude(), StringComparison.Ordinal);
         Assert.All(texts, text =>
         {
             Assert.Contains("the tests run in two parts per OS before the builds", text, StringComparison.Ordinal);

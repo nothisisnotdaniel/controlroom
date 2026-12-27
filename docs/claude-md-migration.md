@@ -13,7 +13,7 @@ The Layout part of `CLAUDE.md` as of commit `fc66f24`. A piece runs up to the fi
 | - Since #386 the units below are split | `docs/server-units.md` |
 | - `wwwroot/room.js` (ControlRoom) | `docs/web-app.md` |
 | - App badge (#476) | `docs/push.md` |
-| - Scripts: every app value | `CLAUDE.md` |
+| - Scripts: every app value | `docs/scripts.md` |
 | - `src/ControlRoom.Server/`: `Program.cs` | `docs/server-units.md` |
 | `ServerApp` (builds the app | `docs/server-units.md` |
 | `AccessToken` (token file | `docs/server-units.md` |
@@ -92,9 +92,32 @@ The Layout part of `CLAUDE.md` as of commit `fc66f24`. A piece runs up to the fi
 | `push.js` (Notifications section | `docs/push.md` |
 | `sw.js` (service worker | `docs/web-app.md` |
 | `manifest.webmanifest`, `icons/` (opaque | `docs/web-app.md` |
-| - `scripts/launch-agent.sh`: POSIX | `CLAUDE.md` |
-| - `scripts/restore.sh`: POSIX | `CLAUDE.md` |
-| - `scripts/updater.sh`: POSIX | `CLAUDE.md` |
-| - `.github/workflows/pull-request.yml` and | `CLAUDE.md` |
+| - `scripts/launch-agent.sh`: POSIX | `docs/scripts.md` |
+| - `scripts/restore.sh`: POSIX | `docs/scripts.md` |
+| - `scripts/updater.sh`: POSIX | `docs/scripts.md` |
+| - `.github/workflows/pull-request.yml` and | `docs/release-workflow.md` |
 | - `RepoCopy` copies | `docs/tests.md` |
 | - `tests/ControlRoom.Server.Tests/`: one test class | `docs/tests.md` |
+
+## Stack, releases, pull requests and scripts (#238)
+
+The Stack, Releases, Pull requests and Windows releases parts of `CLAUDE.md` and the script and workflow bullets of its
+Layout part, as of commit `90ed012`. A piece runs up to the first words of the next row.
+
+| Piece starts with | File |
+|---|---|
+| - **Stack:** .NET 10 | `CLAUDE.md` |
+| `nuget.config` clears inherited sources | `docs/roomkit-package.md` |
+| Before the first `dotnet build` | `CLAUDE.md` |
+| Its web files are static web assets | `docs/roomkit-package.md` |
+| Run: `dotnet run | `docs/running.md` |
+| Start at login: | `docs/scripts.md` |
+| `dotnet run --project src/ControlRoom.Server -- version` | `docs/updates.md` |
+| - **Releases:** | `docs/release-workflow.md` |
+| - **Pull requests:** | `docs/pull-requests.md` |
+| - **Windows releases:** | `docs/release-workflow.md` |
+| - Scripts: every app value | `docs/scripts.md` |
+| - `scripts/launch-agent.sh`: POSIX | `docs/scripts.md` |
+| - `scripts/restore.sh`: POSIX | `docs/scripts.md` |
+| - `scripts/updater.sh`: POSIX | `docs/scripts.md` |
+| - `.github/workflows/pull-request.yml` and | `docs/release-workflow.md` |

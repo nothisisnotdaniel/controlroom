@@ -4,7 +4,8 @@ using static ControlRoom.Server.Tests.WorkflowYaml;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary><c>.github/workflows/pull-request.yml</c>, README and CLAUDE.md, read as text: the trigger, the test jobs
+/// <summary><c>.github/workflows/pull-request.yml</c>, README and <c>docs/pull-requests.md</c> (moved out of
+/// CLAUDE.md), read as text: the trigger, the test jobs
 /// compared with release.yml's, the one fixed-name <c>PR tests</c> job, the secrets, permissions and SHA pins.</summary>
 public sealed class PullRequestWorkflowTests
 {
@@ -194,16 +195,16 @@ public sealed class PullRequestWorkflowTests
     [Fact]
     public void Docs_NameTheWorkflowAndTheRequiredCheck()
     {
-        string claude = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string pullRequests = RepoDocs.Doc("pull-requests.md");
         string readme = File.ReadAllText(Path.Combine(RepoFolder(), "README.md"));
 
-        foreach (string doc in new[] { claude, readme })
+        foreach (string doc in new[] { pullRequests, readme })
         {
             Assert.Contains("pull-request.yml", doc, StringComparison.Ordinal);
             Assert.Contains("`PR tests`", doc, StringComparison.Ordinal);
         }
 
-        Assert.Contains("pr-tests-result.sh", claude, StringComparison.Ordinal);
+        Assert.Contains("pr-tests-result.sh", pullRequests, StringComparison.Ordinal);
         string tests = RepoDocs.Doc("tests.md");
         Assert.Contains("PullRequestWorkflowTests", tests, StringComparison.Ordinal);
         Assert.Contains("PrTestsResultScriptTests", tests, StringComparison.Ordinal);

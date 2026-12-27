@@ -5,8 +5,8 @@ namespace ControlRoom.Server.Tests;
 
 /// <summary>RoomKit comes from its own repo as the pinned package <c>RoomKit</c> (#151): no in-repo copy is left, every
 /// <c>RoomKit</c> <c>PackageReference</c> has the same fixed version, <c>nuget.config</c> takes it only from GitHub
-/// Packages and holds no credential, and README and CLAUDE.md describe the package and its setup. Text tests on the
-/// committed files.</summary>
+/// Packages and holds no credential, and README, CLAUDE.md and <c>docs/roomkit-package.md</c> describe the
+/// package and its setup. Text tests on the committed files.</summary>
 public sealed partial class RoomKitPinTests
 {
     private const string Feed = "https://nuget.pkg.github.com/nothisisnotdaniel/index.json";
@@ -94,18 +94,19 @@ public sealed partial class RoomKitPinTests
     }
 
     [Theory]
-    [InlineData("README.md")]
-    [InlineData("CLAUDE.md")]
-    public void Docs_NameThePackageTheFeedTheSetupAndThePinBump(string file)
+    [InlineData("README.md", "README.md")]
+    [InlineData("CLAUDE.md", "docs/roomkit-package.md")]
+    public void Docs_NameThePackageTheFeedTheSetupAndThePinBump(string file, string setupFile)
     {
         string text = Regex.Replace(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), file)), @"\s+", " ");
+        string setup = Regex.Replace(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), setupFile)), @"\s+", " ");
 
         Assert.Contains("package `RoomKit`", text, StringComparison.Ordinal);
         Assert.Contains(Feed, text, StringComparison.Ordinal);
         Assert.Contains(Docs, text, StringComparison.Ordinal);
-        Assert.Contains("`read:packages`", text, StringComparison.Ordinal);
-        Assert.Contains("`NuGetPackageSourceCredentials_github`", text, StringComparison.Ordinal);
-        Assert.Contains("never in the repo", text.Replace("Never commit", "never in the repo", StringComparison.Ordinal),
+        Assert.Contains("`read:packages`", setup, StringComparison.Ordinal);
+        Assert.Contains("`NuGetPackageSourceCredentials_github`", setup, StringComparison.Ordinal);
+        Assert.Contains("never in the repo", setup.Replace("Never commit", "never in the repo", StringComparison.Ordinal),
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("change `Version`", text, StringComparison.Ordinal);
         Assert.Contains("both", text, StringComparison.Ordinal);
@@ -122,8 +123,13 @@ public sealed partial class RoomKitPinTests
     [InlineData("docs/jobs-board.md")]
     [InlineData("docs/live-changes.md")]
     [InlineData("docs/project-status.md")]
+    [InlineData("docs/pull-requests.md")]
     [InlineData("docs/push.md")]
+    [InlineData("docs/release-workflow.md")]
     [InlineData("docs/releases.md")]
+    [InlineData("docs/roomkit-package.md")]
+    [InlineData("docs/running.md")]
+    [InlineData("docs/scripts.md")]
     [InlineData("docs/search.md")]
     [InlineData("docs/server-units.md")]
     [InlineData("docs/tests.md")]

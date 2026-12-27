@@ -2,7 +2,8 @@ using static ControlRoom.Server.Tests.WorkflowYaml;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary><c>.github/CODEOWNERS</c> and its CLAUDE.md mention, read as text: the file holds exactly the one rule
+/// <summary><c>.github/CODEOWNERS</c> and its mention in <c>docs/pull-requests.md</c> (moved out of CLAUDE.md), read as
+/// text: the file holds exactly the one rule
 /// <c>/.github/ @nothisisnotdaniel</c>, so every workflow and script change (and a change to the file itself) needs the
 /// owner's review once branch protection requires code-owner review (#196).</summary>
 public sealed class CodeOwnersTests
@@ -57,18 +58,19 @@ public sealed class CodeOwnersTests
     }
 
     [Fact]
-    public void ClaudeMd_NamesTheFileAndTheOwnersStep()
+    public void PullRequestsDoc_NamesTheFileAndTheOwnersStep()
     {
-        string claude = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
-        int start = claude.IndexOf("- **Pull requests:**", StringComparison.Ordinal);
+        string doc = File.ReadAllText(Path.Combine(RepoFolder(), "docs", "pull-requests.md"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
+        int start = doc.IndexOf("- **Pull requests:**", StringComparison.Ordinal);
         Assert.True(start >= 0, "missing the Pull requests bullet");
-        int end = claude.IndexOf("\n- **", start + 1, StringComparison.Ordinal);
-        string bullet = end < 0 ? claude[start..] : claude[start..end];
+        int end = doc.IndexOf("\n- **", start + 1, StringComparison.Ordinal);
+        string bullet = end < 0 ? doc[start..] : doc[start..end];
 
         Assert.Contains(".github/CODEOWNERS", bullet, StringComparison.Ordinal);
         Assert.Contains("Require review from Code Owners", bullet, StringComparison.Ordinal);
         Assert.Contains("develop", bullet, StringComparison.Ordinal);
-        Assert.Contains("CodeOwnersTests", claude, StringComparison.Ordinal);
+        Assert.Contains("CodeOwnersTests", doc, StringComparison.Ordinal);
     }
 
     /// <summary>True when <paramref name="text"/> has exactly one rule (a non-blank line that does not start with
