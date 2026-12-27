@@ -239,117 +239,14 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
   (`<PackageReference Include="RoomKit" Version="0.8.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
-  files together (`RoomKitPinTests` checks they match). `nuget.config` clears inherited sources and maps `RoomKit` to
-  the source `github` only and `*` to `nuget.org` only (no credentials in the repo). Restore needs a read credential
-  once per machine: a classic PAT with only `read:packages`, stored as the env var
-  `NuGetPackageSourceCredentials_github` (`Username=<user>;Password=<token>`, recommended) or as a user-level NuGet
-  source named `github`, never in the repo (README "RoomKit"); in CI the dotnet steps get `GITHUB_TOKEN` that way.
+  files together (`RoomKitPinTests` checks they match).
   Before the first `dotnet build` or `dotnet test` on a Mac, and after a RoomKit bump, run `scripts/restore.sh` once
   (token in the Keychain item `roomkit-nuget`, account `$USER`).
-  Its web files are static web assets at base path `/` (same URLs; a path in both the app's `wwwroot` and the
-  package fails the build; outside Development `RoomKitApp` loads them through the static web assets manifest). `src/ControlRoom.Server` is the app on it: `ControlRoomApp` (`RoomKitOptions` with today's values,
-  `StateJsonJobFormat`, its endpoints), and `RoomKitApp.Run(args, options, Map, Module())` ends
-  `Program.cs` (`ControlRoomApp.Module()`, the one `FactoryModule` of both start paths). Since #153 RoomKit is a core (shell, security, push with pluggable `IPushSource`s, updates; no job
-  format, factory root or git) plus the opt-in `FactoryModule` (factory root, backlog/job endpoints and web files,
-  `BacklogWorktree`, the job/backlog push source, `CaptureNote`); a core-only app answers 404 for the module's routes
-  and files. ControlRoom uses RoomKit's
-  public API only (the package's `InternalsVisibleTo ControlRoom.Server.Tests` lets the tests reach internals).
-  Run: `dotnet run --project src/ControlRoom.Server` (listens on `127.0.0.1:8100` only; the factory root is the
-  parent of the folder holding `ControlRoom.slnx`, or `--FactoryRoot <path>`).
-  Browser check on a free port (8100 is the user's): `dotnet run --project src/ControlRoom.Server -- --urls
-  http://127.0.0.1:<free port> --FactoryRoot <temp root> --TokenFile <temp folder>/access-token`, then open that
-  port; only one `http://127.0.0.1|localhost:<port>` is accepted (`docs/server-port.md`).
-  `--PushSubject <mailto:…>` sets the VAPID `sub` (default `mailto:controlroom@localhost`).
-  `--TailnetHost <mac>.<tailnet>.ts.net` is needed before the iPhone works through Tailscale.
-  Start at login: `scripts/launch-agent.sh install [--tailnet-host <name> [--tailnet-port <port>]] [--factory-root <path>] [--push-subject <subject>]|status|uninstall`
-  (`--tailnet-port` adds `--TailnetPort`; `--factory-root`, an existing absolute folder, replaces the parent folder default;
-  `--push-subject mailto:<address>|https://<host>` adds `--PushSubject`, needed for iPhone notifications, since Apple refuses `@localhost`) (LaunchAgent `local.controlroom.server`,
-  published server in `~/Library/Application Support/ControlRoom/server/`, log `~/Library/Logs/ControlRoom/server.log`).
-  `scripts/launch-agent.sh install --release [vX.Y.Z] [--tailnet-host <name>]` installs a GitHub release instead (latest
-  when no tag, or the newest `develop_tag` build when `settings.json` holds the develop channel; no .NET SDK needed; launchd runs `server/ControlRoom.Server` directly). It also installs the
-  updater (`local.controlroom.updater`, `RunAtLoad` with `--start-delay 60` so the first check is about a minute
-  after install or login; `StartInterval` 900, so launchd starts it every 15 min and each run goes on only when due
-  (see `scripts/updater.sh`: by default every 30 min, or the interval chosen in the app), and every 15 min (up to 5 h 45 min) while a factory job runs; `<support>/updater.sh`, marker `<support>/installed-release`, log
-  `~/Library/Logs/ControlRoom/updater.log`), which installs newer releases (by SemVer; on `stable` prereleases are
-  ignored, on `develop` the newest `vX.Y.Z` or `vX.Y.Z-develop.N`) only while `settings.json` says on and
-  no job is in `spike|spec|build|review`, and with each one also its own `updater.sh` and plist; a plain `install` and
-  `uninstall` remove it (with `updater.sh.previous` and `updater.plist.previous`).
-  `dotnet run --project src/ControlRoom.Server -- version` prints `ControlRoom <version>` (`dev` without `-p:Version`);
-  `GET /api/version` returns `{"version":"…"}`; `GET /api/update` returns `{current, available, latest, url,
-  command, autoUpdate, channel, updateInterval, lastCheck}` from the last update check (`dev` never checks), `settings.json` (`null` when refused)
-  and, since RoomKit 0.3.0, `lastCheck`: RoomKit's `last-check` stamp as UTC `YYYY-MM-DDTHH:MM:SSZ` (`null` when missing or refused).
-- **Releases:** `.github/workflows/release.yml` runs for a merged PR from `develop` into `main` titled
-  `release vX.Y.Z` (`.github/scripts/release-version.sh` checks the title and existing tags, and refuses
-  `-develop`) and for every push to `develop` (a prerelease
-  `X.Y.(Z+1)-develop.<run number>` from `.github/scripts/develop-version.sh` on `GITHUB_SHA`, checked against
-  `refs/heads/develop` and `HEAD`); the version and commit reach later steps as `RELEASE_VERSION` and
-  `RELEASE_TARGET`, never `VERSION`, so MSBuild can't read them as `$(Version)`. No `paths-ignore`, so every pushed
-  commit gets a run (`job.py ci` finds it by commit). Seven jobs: `changes` (#471, `ubuntu-latest`, no `needs`, only
-  `contents: read`, checkout `fetch-depth: 0` and `persist-credentials: false`, one `run:` `python3
-  .github/scripts/ci_changes.py`, standard library only, tests in `.github/scripts/tests/test_ci_changes.py`, run by
-  `CiChangesScriptTests`) sets output `tests`: `false` only when every changed file is `backlog.md`, under `backlog/`
-  (repo root only) or an existing `CLAUDE.md` changed only inside its `## Lessons` section (up to the next `# `/`## `
-  line); push compares `before..GITHUB_SHA`, `pull_request` `base.sha...head.sha`; any doubt (zero or unknown base,
-  other event, bad payload or SHA, empty diff, git error) says `true`, and it exits 1 only when `GITHUB_OUTPUT` can't be
-  written. `version` (`needs: changes`, on `macos-15`, arm64; a push runs it only when `tests == 'true'`, a merged
-  release PR always, so a skipped push skips every later job, makes no prerelease and ends green) re-checks the PR
-  and works out the version; then the tests run in two parts per OS before the
-  builds (#415: jobs `windows-tests` on `windows-latest` and `macos-tests` on `macos-15`, each `needs: version`,
-  `strategy: { fail-fast: false, matrix: { part: [1, 2] } }`, `TEST_PART` only through `env:`, `dotnet test -c Release
-  --filter "$TEST_FILTER"` with the filter from `.github/scripts/test-filter.sh .github/test-part-1.txt "$TEST_PART"`:
-  part 1 every test whose fully qualified name contains a name listed in `.github/test-part-1.txt` (one name per line,
-  only `[A-Za-z_][A-Za-z0-9_.]*`, blank and `#` lines ignored), part 2 the exact negation, so a new class runs in part 2;
-  the guard `TestPartsGuardTests` checks that every test lands in exactly one part and that no listed name is stale; to rebalance, move names by the trx times); the Windows
-  and macOS builds run in parallel after `version` (jobs `windows`, `needs: [version, windows-tests]`, and `macos`,
-  `needs: [version, macos-tests]`), each only after its own OS's test parts passed; the final `release` job
-  (`ubuntu-latest`, `needs: [version, windows, macos]`) builds nothing. The `macos` job (`macos-15`) publishes `-r osx-arm64 --self-contained
-  -p:Version=X.Y.Z`, signs and verifies it when `signing-cert.sha1` is committed (steps `Sign`, `Verify signature`,
-  `Remove signing keychain` with `if: always()`; README "Signing"; `.github/scripts/signing-cert.sh` reads the file,
-  `.github/scripts/signing-keychain.sh` puts the temp keychain on the user search list after `unlock-keychain` (`add`),
-  checks the pinned identity before the first `codesign` (`check`, fails with its own error) and takes it off again in
-  `Remove signing keychain` (`remove`, only a `::warning::` on failure, then `delete-keychain`),
-  `.github/signing/entitlements.plist` holds the three hardened-runtime entitlements; the secrets reach only `Sign`
-  through its `env:`; missing file is a `::warning::` and an ad-hoc build), smoke-checks `ControlRoom.Server version`, packs `controlroom-X.Y.Z-osx-arm64.tar.gz` (one top
-  folder, with a byte copy of `scripts/updater.sh` (`0755`) as `<top>/updater.sh`), writes its SHA-256 as job
-  output `tarball_sha256` (step `Hash the macOS files`) and uploads it as artifact `macos-release`; `windows` does the same for its ZIP (`zip_sha256`, `Hash the verified
-  ZIP`, artifact `windows-release`). The `release` job downloads both artifacts into `dist/` (`Collect the build
-  artifacts`) and, in `Check the downloaded files`, checks the downloaded files' hashes against the hashes the build
-  jobs reported (exactly the two expected files, each hash 64 lower-case hex characters, reaching the shell only
-  through `env:`), then sums, attests and publishes them: it writes `SHA256SUMS`, attests build provenance and runs `gh release create vX.Y.Z` on the merge commit or pushed commit
-  (`--title "ControlRoom X.Y.Z" --generate-notes`, plus `--prerelease` for a prerelease version). After a stable
-  release, `Prune old prereleases` (`continue-on-error`) deletes every `-develop` prerelease and tag at or below
-  that version (`.github/scripts/old-prereleases.sh`). Top-level `permissions: {}`; `changes` and `version` have only `contents:
-  read`; `windows-tests`, `macos-tests`, `windows` and `macos` (the jobs with a dotnet step: a step whose `run:` calls
-  `dotnet` or `windows-release.ps1`) have only `contents: read` and `packages: read`; `release` only `contents: write`,
-  `id-token: write`, `attestations: write`; no job has `packages: write`. Only the dotnet steps get
-  `env: NuGetPackageSourceCredentials_github: Username=github;Password=${{ secrets.GITHUB_TOKEN }}`; the signing
-  secrets reach only `Sign` in `macos`; every action pinned to a commit SHA; PR and ref fields only through `env:`.
-  Check a tarball with `gh attestation verify <tarball> --repo nothisisnotdaniel/controlroom`. The repo slug is fixed
-  in `launch-agent.sh`; renaming the repo breaks `--release`. A release holds only the tarball, the ZIP and
-  `SHA256SUMS`: RoomKit is released from its own repo, not with ControlRoom.
-- **Pull requests:** `.github/workflows/pull-request.yml` (#194, `name: Pull request`) runs the full tests on every
-  pull request into `develop` or `main` (only `pull_request`, types `opened`, `synchronize`, `reopened`,
-  `ready_for_review`; never `pull_request_target` or `workflow_run`; top-level `permissions: {}`; `concurrency` per PR
-  number with `cancel-in-progress`). Its `changes`, `windows-tests` and `macos-tests` jobs copy release.yml's (same
-  runner, matrix, `fail-fast`, permissions, test step and credential line), but the test jobs need only `changes`,
-  run only when `tests == 'true'` and test the PR's default merge ref. The final job `result` has the fixed name
-  `PR tests`, the one check to require in branch protection: `if: always()`, `needs: [changes, windows-tests,
-  macos-tests]`, `permissions: {}`, a sparse checkout of only `.github/scripts/pr-tests-result.sh` (POSIX `sh`;
-  `<changes-result> <tests-output> <windows-result> <macos-result>`, the needs results only through `env:`), which
-  passes only for `success true success success` or `success false skipped skipped` and otherwise exits 1 with a
-  fixed stderr line. No ZIP or tarball builds on pull requests. A fork PR gets a read-only token and may fail the
-  RoomKit restore (the check fails closed). `.github/CODEOWNERS` (#196) holds the one rule `/.github/
-  @nothisisnotdaniel` (it covers the workflows, `pr-tests-result.sh` and the file itself; `CodeOwnersTests` keeps it);
-  it only requests review until the owner turns on "Require review from Code Owners" for `develop` in branch
-  protection, which is the owner's step, never a job's.
-- **Windows releases:** CI tests the same release commit on `windows-latest` and macOS, each OS in two parallel
-  parts (`windows-tests`, `macos-tests`); the `windows` job runs after `windows-tests` and in parallel with `macos`. The Windows ZIP contains
-  the self-contained single-file `controlroom.exe`, both PowerShell scripts and `wwwroot`. CI runs the extracted
-  executable and checks its version, health and served asset bytes, then reports the ZIP's SHA-256 (`zip_sha256`),
-  which the `release` job checks before the common checksums and attestation.
-  The Windows installer registers two limited, interactive tasks for the current SID. The updater verifies the ZIP,
-  checks the configured interval and job stages, and swaps the whole server directory. It checks the task PID,
-  listener and health version before writing the marker and result. See the Windows section in `README.md`.
+- **Releases:** `.github/workflows/release.yml` makes a release from a merged `release vX.Y.Z` pull request into `main`
+  and a prerelease from every push to `develop`. Read `docs/release-workflow.md` before touching releases or `.github/`.
+- **Pull requests:** `.github/workflows/pull-request.yml` tests every pull request into `develop` or `main` (check
+  `PR tests`): `docs/pull-requests.md`.
+- **Scripts:** start at login, install, restore and update (`scripts/`): `docs/scripts.md`.
 - **Test command:** `dotnet test` (from `ControlRoom/`; `dotnet build` must stay at 0 warnings). Tests build a
   temporary factory root (`TempFactoryRoot`) and host the server with `ServerFactory`; no test reads the real
   factory root or opens a real port. xUnit runs test classes in parallel and the tests of one class one after
@@ -367,76 +264,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     - `src/ControlRoom.Server/wwwroot/`: the web app. Page, styles, routing and service worker `docs/web-app.md`;
       Backlogs, story and Capture `docs/backlog-page.md`; every other view in its feature's file above.
     - `tests/ControlRoom.Server.Tests/`: test classes, fixtures and fakes `docs/tests.md`.
-    - `scripts/` and `.github/`: the bullets below. Every other feature file is under `## Docs`.
-  - Scripts: every app value of `launch-agent.sh` and `updater.sh` is in the block between `# roomkit:app-begin`
-    and `# roomkit:app-end` (assignments only); outside it `scripts/launch-agent.sh` and `scripts/updater.sh` are
-    byte-identical to the restored package's copies (`RoomKitScriptTests`, which reads `$(PkgRoomKit)` through the test assembly's
-    `AssemblyMetadata` `RoomKitPackage`; `RoomKitPackage.Folder()` fails, naming the folder, when it is missing).
-  - `scripts/launch-agent.sh`: POSIX `sh` LaunchAgent installer (publish, `bootout`, replace, plist `0644`,
-    `bootstrap`; refuses symlinks; never reads the token). After every `bootout` (server and updater) it polls
-    `launchctl print` until the service is gone (`sleep 0.5` between polls, at most 30 polls, then goes on); a failed
-    `bootstrap` is retried after `sleep 1` up to 5 times (6 attempts) before the fixed `launchctl bootstrap failed`
-    message; `sleep` is found on `PATH` (not for `status`). With `--release` it runs `curl`, `tar` and `shasum`
-    instead of `dotnet`: tag and latest-release redirect checked as `v`+SemVer, downloads into a `mktemp -d` folder
-    in the support folder (removed on every exit), `curl --max-filesize` 200 MiB for the tarball and 4 KiB
-    for `SHA256SUMS`, one matching `SHA256SUMS` line, archive entries only regular files and folders under
-    `controlroom-<ver>-osx-arm64/`, at most 10000 entries and 512 MiB of unpacked content (counted through a pipe
-    before extraction), checked again after extraction, then `verify_signature` when `signing-cert.sha1` pins the
-    signing certificate. Without a tag it uses `develop_tag` when `<support>/settings.json` is a regular file (not a
-    symlink) of at most 64 bytes holding `{"autoUpdate":true|false,"channel":"develop"}` or the same with
-    `,"updateInterval":N` (`N` as in `settings.json`) plus at most one line break,
-    else `latest_tag`. `remove_updater` also removes `updater.sh.previous` and `updater.plist.previous` (a symlink at
-    either is refused by `install` and `uninstall`) and the updater's `last-check` stamp. The updater plist comes from the shared `updater_plist`. Not
-    part of the server.
-  - `scripts/restore.sh`: POSIX `sh`, macOS only (ControlRoom's own, not from RoomKit): reads the GitHub Packages
-    token from the login Keychain (generic password, service `roomkit-nuget`, account `$USER` or `id -un`; a lookup
-    without `-w` first, which never prompts), refuses a token that is empty, longer than 255 or not `A-Z a-z 0-9 _`
-    (exit 2), and runs `dotnet restore --disable-build-servers -nodeReuse:false "$@"` in the repo root with
-    `NuGetPackageSourceCredentials_github` set only as that command's prefix (never exported; no MSBuild node or build
-    server outlives it; a value already in the environment is ignored with a warning and unset).
-    Exit 1 without `security`, without the item or when the Keychain does not hand out the token, else dotnet's.
-  - `scripts/updater.sh`: POSIX `sh` updater run by launchd (`--factory-root <root> [--start-delay <1-600>]`; any
-    other argument list ends `job_running`; the delay is one `sleep` before anything is read, skipped without `sleep`
-    on `PATH`). Then the due check: a run is due when it is the first since the agent loaded (`launchctl print
-    gui/<uid>/local.controlroom.updater` shows `runs = 1` at one tab; a failed print or no `runs` line counts as due),
-    when `<support>/last-check` is missing, not a private `0600` regular file of the user (at most 16 bytes), not digits plus
-    one line break or in the future, or when at least the interval from `settings.json` (the server's rules; refused or
-    invalid is 30 min) minus 60 s has passed; a run that is not due exits 0 at once (no log line, lock, result or network
-    call); a due one writes `date +%s` to `last-check` (`write_private`; an unreadable clock writes none) and goes on. While a job runs it logs `<UTC> waiting <installed>`, removes its lock, waits `sleep 900` (in the
-    background with `wait`, so `bootout`'s TERM ends it at once) and repeats steps 1-4, at most 23 times, then ends
-    `job_running` (no wait without `sleep` on `PATH`). It prints one final log line
-    `<UTC> <word>[ <tags>]` (`off`, `not_release`, `busy`, `job_running`, `current`, `latest_failed`,
-    `download_failed`, `check_failed`, `skipped_failed`, `updated`, `rolled_back`, `bootstrap_failed`, `swap_failed`,
-    `rollback_failed`). Lock `<support>/.update.lock` (stale after 1 h); every bootout is followed by `wait_gone`
-    (polls `launchctl print` until it fails, `sleep 0.5` between, at most 30 polls, then goes on) and every bootstrap
-    is retried after `sleep 1` up to 5 times; a new server that never bootstraps is rolled back as `bootstrap_failed`
-    (result reason `bootstrap_failed`, not skipped next run), an old one that never bootstraps is `rollback_failed`,
-    both without polling `/health`; swap: bootout, `server` to
-    `server.previous`, new folder to `server`, bootstrap, poll `/health` up to 15 times (an answer counts only while
-    `launchctl print` shows the server running and its pid is the only listener `lsof` shows on port 8100); rolls
-    back when it does not answer, and (as `swap_failed`) when the marker can't be updated. Self-update (all inside
-    `swap()` after the signal trap): before the bootout it stages the release's `$WORK/out/$TOP/updater.sh` (a regular
-    file of at most 256 KiB whose first line is exactly `#!/bin/sh`; `ROOT`/`HOME` without control characters) as
-    `<support>/.updater.XXXXXX` (`0700`) and the `updater_plist` output (`0644`); after the new server folder is in
-    place and before the bootstrap it copies the installed `updater.sh` and updater plist to `<support>/updater.sh.previous`
-    (`0700`) and `<support>/updater.plist.previous` (`0644`), then renames the staged files over `<support>/updater.sh`
-    and `~/Library/LaunchAgents/local.controlroom.updater.plist` (every write a rename). Every rollback (through
-    `roll_back`) renames the `.previous` copies back, only for files this run replaced. It never bootouts, bootstraps or
-    runs the updater itself. When the release's copy is not used it logs `<UTC> updater_kept missing|bad|write_failed`
-    before the final line (a failed write puts back what it renamed) and the server update goes on. A `state.json` over
-    64 KiB counts as a running job. `valid_tag` (`v`+SemVer, `-develop.N` allowed, no build
-    metadata), `latest_tag`, `download`, `check_and_extract`, `fingerprint_file`, `verify_signature`, `xml_escape`,
-    `updater_plist`, `number_greater`, `text_greater`, `semver_newer`, `channel_tag` and `develop_tag` are byte-identical
-    to `launch-agent.sh` (a test compares them). The channel comes from `settings.json` (at most 64 bytes).
-  - `.github/workflows/pull-request.yml` and `.github/scripts/pr-tests-result.sh` (the `PR tests` check);
-    `.github/workflows/release.yml` and `.github/scripts/release-version.sh` (title `release vX.Y.Z` to `X.Y.Z`;
-    existing tags on stdin), `.github/scripts/develop-version.sh` (run number to the next `-develop.<run>`
-    version; tags on stdin), `.github/scripts/old-prereleases.sh` (version to the `-develop` tags at or below
-    it; tags on stdin) and `.github/scripts/signing-cert.sh` (prints the fingerprint from `signing-cert.sha1`,
-    nothing when it is missing, exit 1 when invalid), `.github/scripts/signing-keychain.sh` (`add|remove <keychain>`
-    on the `security list-keychains -d user` search list, keeping the others in order; `check <keychain> <sha1>`
-    through `find-identity -p codesigning` without `-v`; never prints `security`'s output, no password argument; exit 1
-    on a `security` failure, 2 on wrong usage); `.github/signing/entitlements.plist`.
+    - `scripts/`: `docs/scripts.md`. `.github/`: `docs/release-workflow.md` and `docs/pull-requests.md`. Every other
+      feature file is under `## Docs`.
 - **Style:** C# like Context: file-scoped namespaces, `internal sealed` unless a type must be public, no
   primary constructors, no `var`, braces on every body, camelCase private fields without `_`; the build
   stays at 0 warnings. The web app is mobile first (iPhone width), works in light and dark mode and uses
@@ -480,7 +309,17 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/jobs-board.md`: the Jobs board: `JobReader`, `BoardEndpoint` and `board.js` (cards, times, agents, the version
   line and the update settings).
 - `docs/push.md`: the app badge (#476), the push server units from `PushCrypto` to `PushTestLimiter`, and `push.js`.
-- `docs/updates.md`: the version and update units, from `AppVersion` to `UpdateResult`.
+- `docs/updates.md`: the version and update units, from `AppVersion` to `UpdateResult`, and what the `version` command,
+  `GET /api/version` and `GET /api/update` answer.
+- `docs/roomkit-package.md`: the `RoomKit` package: `nuget.config`, the read credential for restore, its web files and
+  what RoomKit's core and `FactoryModule` hold.
+- `docs/running.md`: running the server by hand: the factory root, a browser check on a free port, `--PushSubject` and
+  `--TailnetHost`.
+- `docs/scripts.md`: start at login and the scripts: `launch-agent.sh`, `restore.sh`, `updater.sh` and the
+  `roomkit:app` block.
+- `docs/release-workflow.md`: `release.yml` job by job (versions, test parts, signing, checksums, attestation, pruning),
+  the Windows release and the `.github/scripts/` files.
+- `docs/pull-requests.md`: `pull-request.yml`, the required `PR tests` check and `.github/CODEOWNERS`.
 - `docs/history.md`: the History view: `HistoryEndpoint` and `history.js`.
 - `docs/health.md`: `GET /health`, the doctor report (`DoctorCheck`, `DoctorEndpoint`) and `doctor.js`.
 - `docs/releases.md`: the release blocks on Backlogs: `ReleasesEndpoint` and `releases.js`.

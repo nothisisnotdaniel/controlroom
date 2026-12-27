@@ -1,7 +1,8 @@
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The updater's last check line under the <c>Check for updates</c> select (<c>board.js</c>) and its notes in
-/// <c>CLAUDE.md</c>, read as served or committed text. The line itself is checked on the iPhone by hand.</summary>
+/// <c>CLAUDE.md</c> and <c>docs/updates.md</c>, read as served or committed text. The line itself is checked on the
+/// iPhone by hand.</summary>
 public sealed class UpdateLastCheckWebAppTests
 {
     private const string LoadCall =
@@ -59,8 +60,9 @@ public sealed class UpdateLastCheckWebAppTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("Include=\"RoomKit\" Version=\"0.2.0\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Version=\"0.6.0\"", text, StringComparison.Ordinal);
-        Assert.Contains("command, autoUpdate, channel, updateInterval, lastCheck}`", text, StringComparison.Ordinal);
-        Assert.Contains("RoomKit's `last-check` stamp", text, StringComparison.Ordinal);
+        string updates = RepoDocs.Doc("updates.md");
+        Assert.Contains("command, autoUpdate, channel, updateInterval, lastCheck}`", updates, StringComparison.Ordinal);
+        Assert.Contains("RoomKit's `last-check` stamp", updates, StringComparison.Ordinal);
         Assert.Contains("`last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)", text, StringComparison.Ordinal);
         Assert.Contains("`p.update-last-check`", RepoDocs.Doc("jobs-board.md"), StringComparison.Ordinal);
     }
