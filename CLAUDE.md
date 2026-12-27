@@ -496,3 +496,5 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - When starting a child process, give it only the environment it needs; keep tokens out of children that don't use them, and say in build.md what they inherit.
 - When the spec asks for a browser check, run the server on a free port (not 8100) and check the page; say in build.md what you saw.
 - When a test pins served JS or script text, match statements with whitespace collapsed, never exact line breaks or indentation.
+- Before you commit, check that no line you added or changed is over 120 characters, in tests and in CLAUDE.md, and rewrap it.
+- When you change a behaviour, search CLAUDE.md and docs/ for sentences that describe it and correct each one in the same commit.

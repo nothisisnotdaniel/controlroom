@@ -10,7 +10,7 @@ Moved word for word from the Layout part of `CLAUDE.md` (#237).
 
 - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first `<script>`
   of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-  `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v47`), `CacheName`, `Shell` (the
+  `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v48`), `CacheName`, `Shell` (the
   shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
   `PushUpdatePrefix`. The script order below starts with `room.js`.
 
