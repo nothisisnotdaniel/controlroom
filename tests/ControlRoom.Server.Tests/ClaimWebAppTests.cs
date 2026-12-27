@@ -62,7 +62,7 @@ public sealed class ClaimWebAppTests
 
         Assert.Contains("asList(project.claims)", signature, StringComparison.Ordinal);
         Assert.Contains("project.claimsStale === true", signature, StringComparison.Ordinal);
-        Assert.Contains("stop, claims]);", signature, StringComparison.Ordinal);
+        Assert.Contains("stop, claims, estimates]);", signature, StringComparison.Ordinal);
         Assert.Contains("projectClaims.set(name, readClaims(project));", render, StringComparison.Ordinal);
         string read = Between(app, "function readClaims(project) {", "\n}\n");
         Assert.Contains("const item = asNumber(claim && claim.item);", read, StringComparison.Ordinal);

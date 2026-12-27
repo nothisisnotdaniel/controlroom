@@ -9,4 +9,4 @@ if (options is null)
     return 1;
 }
 
-return RoomKitApp.Run(args, options, ControlRoomApp.Map, new FactoryModule(ControlRoomApp.Jobs));
+return RoomKitApp.Run(args, options, ControlRoomApp.Map, ControlRoomApp.Module());

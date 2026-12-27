@@ -24,6 +24,10 @@ internal static class ControlRoomApp
     /// <summary>The factory's job format.</summary>
     public static IJobFormat Jobs { get; } = new StateJsonJobFormat();
 
+    /// <summary>The factory module both start paths use: <see cref="Jobs"/>, with the backlog estimates on (RoomKit
+    /// works them out in process from each job's <see cref="JobReader.StateFileName"/>, docs/estimates.md).</summary>
+    public static FactoryModule Module() => new(Jobs) { EstimateStateFile = JobReader.StateFileName };
+
     /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job, job act, week and
     /// usage.</summary>
     public static void Map(RoomRoutes routes)

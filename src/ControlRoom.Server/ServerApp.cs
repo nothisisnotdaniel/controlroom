@@ -29,6 +29,6 @@ internal static class ServerApp
         }
 
         return RoomKitApp.Create(
-            args, error, options, ControlRoomApp.Map, onListen, new FactoryModule(ControlRoomApp.Jobs));
+            args, error, options, ControlRoomApp.Map, onListen, ControlRoomApp.Module());
     }
 }

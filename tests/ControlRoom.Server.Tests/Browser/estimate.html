@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Backlog estimate regression test</title>
+<!-- Run by hand after any change to the estimate or story functions in app.js (docs/estimates.md): open this file in a
+     browser and wait until #result no longer shows Running (PASS or FAIL: <reason>). It loads the real app.js; the
+     RoomKit and other app scripts it calls are replaced by the small stand-ins below, /api/backlogs and /api/story by
+     canned answers. Each step waits on the promise of load, loadStory, refreshStory or refreshBacklogs: no network, no
+     clock, no timer. -->
+<output id="result">Running</output>
+<header class="top" id="top"><h1 id="top-title">Backlogs</h1></header>
+<nav class="nav tab-bar">
+  <a href="#backlogs" data-view="backlogs">Backlogs</a>
+  <a href="#board" data-view="board">Jobs</a>
+  <button type="button" id="tab-more" aria-expanded="false">More</button>
+</nav>
+<div id="tab-more-menu" hidden><a href="#history" data-view="history">History</a></div>
+<main id="backlogs"><div id="backlog-search"></div></main>
+<main id="board" hidden></main>
+<main id="capture" hidden></main>
+<main id="history" hidden></main>
+<main id="doctor" hidden></main>
+<main id="week" hidden></main>
+<main id="job" hidden></main>
+<main id="story" hidden></main>
+<script>
+"use strict";
+
+// Stand-ins for the globals of the RoomKit scripts and the other app scripts that app.js calls.
+const roomKitHooks = { on() {} };
+function onTokenSaved() {}
+function hasToken() { return true; }
+function showTokenView() {}
+function tokenViewShown() { return false; }
+function loadBacklogCounts() {}
+function loadJobCounts() {}
+function startLiveChecks() {}
+function liveRouteChanged() {}
+function routeEditNotice() {}
+function leaveJob() {}
+function rememberBoardScroll() {}
+function showStatus() {}
+function showReleases() {}
+function showSearch() {}
+function focusSearch() {}
+function showBoard() {}
+function showUsage() {}
+function showCapture() {}
+function showHistory() {}
+function showDoctor() {}
+function showWeek() {}
+function showJob() {}
+function backlogSearchBox() { return document.getElementById("backlog-search"); }
+function parseJobHash() { return null; }
+function parseWeekHash() { return null; }
+const SearchRoute = "#search";
+const CaptureRoute = "#capture";
+const HistoryRoute = "#history";
+const DoctorRoute = "#doctor";
+const BoardRoute = "#board";
+
+function setRoomKitSearchProject() {}
+function setRoomKitBadge() {}
+function countJobs() { return null; }
+function refreshOpenJob() {}
+function recheckPendingCancel() {}
+function statusLine() { return document.createElement("p"); }
+function releaseBlock() { return document.createElement("p"); }
+
+// edit.js: no edit mode; the story bar buttons and the decision bar (the status chip and the position).
+// headerAtDecision is the header as it was before the decision bar placed those two.
+function dragHandle() { return null; }
+function editRow() { return null; }
+function editToggle() { return document.createElement("button"); }
+function addForm() { return null; }
+function appendStopEdit() {}
+function appendStopAfter() {}
+function addStopButton() { return null; }
+function barButton(className) {
+  const button = document.createElement("button");
+  button.className = className;
+  return button;
+}
+function storyEditButton() { return barButton("edit-story-button"); }
+function storyNoteButton() { return barButton("add-note-button"); }
+let headerAtDecision = null;
+function showStoryDecision() {
+  headerAtDecision = headerOrder();
+  showStoryStatus(" ");
+  showStoryPosition(1);
+}
+
+// Stand-in for authFetch: /api/backlogs answers from the hold queue, else with the current backlogs ("network" fails);
+// /api/story answers with the story of the asked number, or once with storyAnswer.
+// Item 5 is a bug, 7 a security item with a severity, 8 has a severity only (RoomKit never sends that; the header
+// copes with it).
+let backlogs = { projects: [] };
+let storyAnswer = null;
+const held = [];
+function json(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+async function authFetch(url) {
+  if (url === "/api/backlogs") {
+    if (held.length > 0) {
+      return held.shift();
+    }
+    if (backlogs === "network") {
+      throw new TypeError("Failed to fetch");
+    }
+    return json(200, structuredClone(backlogs));
+  }
+  if (!url.startsWith("/api/story?")) {
+    throw new Error("unexpected " + url);
+  }
+  if (storyAnswer !== null) {
+    const answer = storyAnswer;
+    storyAnswer = null;
+    return answer;
+  }
+  const number = Number(new URLSearchParams(url.split("?")[1]).get("number"));
+  return json(200, { project: "Test", number, title: "Item " + number, blocks: [], storyVersion: "v1",
+    category: { 5: "bug", 7: "security" }[number] || null, severity: number === 7 || number === 8 ? "high" : null });
+}
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
+<script>
+"use strict";
+
+const Row = "~35 min · ~6M tokens · 12 jobs";
+const Details = "Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project";
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function same(actual, expected, label) {
+  check(actual === expected, label + ": got " + JSON.stringify(actual) + ", want " + JSON.stringify(expected));
+}
+
+function spread(p25, median, p75) {
+  return { p25, median, p75 };
+}
+
+// The estimate of the spec's example, with changes on top.
+function estimate(changes) {
+  return { group: "project+category", matched: ["project", "category"], jobs: 12, waitsIncluded: 2,
+    runtime: spread(1500, 2100, 3000), tokens: { ...spread(4000000, 6000000, 8000000), jobs: 12 }, ...changes };
+}
+
+function entry(number, value, changes) {
+  return { title: "Item " + number, rest: "rest " + number, number, mark: " ", story: "backlog/00" + number + ".md",
+    after: [], waiting: false, category: "bug", severity: null, line: number, estimate: value, ...changes };
+}
+
+function answer(open, changes) {
+  return { projects: [{ name: "Test", readable: true, version: "v", open, approval: [], user: [], done: [], next: null,
+    stopped: false, blocked: [], stopLine: null, claims: [], ...changes }] };
+}
+
+function rowTexts() {
+  return [...document.querySelectorAll("#backlogs li.numbered")].map((row) => {
+    const lines = row.querySelectorAll(".estimate");
+    check(lines.length <= 1, "a row has two estimates");
+    check(lines.length === 0 || lines[0].previousElementSibling.matches("a.head"), "the line is not under the title");
+    return lines.length === 0 ? null : lines[0].textContent;
+  });
+}
+
+function storyText() {
+  const lines = document.querySelectorAll("#story .story-estimate");
+  check(lines.length <= 1, "the story has two estimates");
+  return lines.length === 0 ? null : lines[0].textContent;
+}
+
+async function rowOf(value) {
+  backlogs = answer([entry(5, value)]);
+  await load();
+  return rowTexts()[0];
+}
+
+// Shows a route. The hash is replaced only when it differs: WebKit allows 100 replaceState calls in 10 seconds.
+function goTo(hash) {
+  if (location.hash !== hash) {
+    history.replaceState(null, "", hash);
+  }
+  route();
+}
+
+async function openStory(number) {
+  goTo("#story/Test/" + number);
+  await loadStory(parseStoryHash(location.hash));
+}
+
+async function detailsOf(value) {
+  backlogs = answer([entry(5, value)]);
+  await openStory(5);
+  return storyText();
+}
+
+function headerOrder() {
+  return [...document.querySelector("#story .story").children].map((node) => node.classList[0]).join();
+}
+
+function showList() {
+  goTo("#backlogs");
+}
+
+function hold() {
+  let release;
+  held.push(new Promise((resolve) => { release = resolve; }));
+  return release;
+}
+
+async function rows() {
+  // AC-1, AC-3: one item with, one without, a proposal with, and the lines that never have one.
+  backlogs = answer([entry(5, estimate()), entry(6, null)], {
+    approval: [entry(7, estimate({ jobs: 1, group: "all" }), { mark: "?" })],
+    user: [entry(8, null, { mark: "h" })], done: [entry(9, null, { mark: "x" })] });
+  await load();
+  same(JSON.stringify(rowTexts()), JSON.stringify([Row, null, "~35 min · ~6M tokens · 1 job", null, null]), "rows");
+
+  // AC-7: the format edges; AC-9: no tokens.
+  for (const [seconds, text] of [[0, "1"], [29, "1"], [89, "1"], [90, "2"], [18000, "300"]]) {
+    same(await rowOf(estimate({ runtime: spread(seconds, seconds, seconds) })),
+      "~" + text + " min · ~6M tokens · 12 jobs", "runtime " + seconds);
+  }
+  for (const [tokens, text] of [[0, "1k"], [499, "1k"], [1499, "1k"], [1500, "2k"], [850000, "850k"],
+    [999499, "999k"], [999500, "1M"], [1049999, "1M"], [1050000, "1.1M"], [17400000, "17.4M"], [120000000, "120M"]]) {
+    same(await rowOf(estimate({ tokens: spread(tokens, tokens, tokens) })),
+      "~35 min · ~" + text + " tokens · 12 jobs", "tokens " + tokens);
+  }
+  same(await rowOf(estimate({ tokens: null })), "~35 min · 12 jobs", "row without tokens");
+}
+
+async function details() {
+  // AC-2, AC-7, AC-8, AC-9.
+  same(await detailsOf(estimate()), Details, "details");
+  for (const [group, many, one] of [
+    ["project+category", "similar jobs in this project", "similar job in this project"],
+    ["category", "similar jobs", "similar job"], ["all", "all jobs", "all job"]]) {
+    same(await detailsOf(estimate({ group })),
+      "Estimate: 25 to 50 min · 4M to 8M tokens · from 12 " + many, group);
+    same(await detailsOf(estimate({ group, jobs: 1 })),
+      "Estimate: 25 to 50 min · 4M to 8M tokens · from 1 " + one, group + ", one job");
+  }
+  same(await detailsOf(estimate({ runtime: spread(2100, 2100, 2101), tokens: spread(6000000, 6000000, 6000001) })),
+    "Estimate: 35 min · 6M tokens · from 12 similar jobs in this project", "equal ends");
+  same(await detailsOf(estimate({ tokens: spread(800000, 900000, 1200000) })),
+    "Estimate: 25 to 50 min · 800k to 1.2M tokens · from 12 similar jobs in this project", "k to M");
+  same(await detailsOf(estimate({ tokens: null })),
+    "Estimate: 25 to 50 min · from 12 similar jobs in this project", "details without tokens");
+}
+
+async function malformed() {
+  const good = spread(1, 2, 3);
+  const kinds = [undefined, null, 1, "x", true, [], [estimate()], {}, estimate({ group: "none" }),
+    estimate({ group: "toString" }), estimate({ group: null }), estimate({ group: ["all"] }), estimate({ jobs: 0 }),
+    estimate({ jobs: 1.5 }), estimate({ jobs: "12" }), estimate({ jobs: null }), estimate({ tokens: undefined })];
+  for (const bad of [null, 5, "x", [], {}, { ...good, p25: -1 }, { ...good, p25: 3 }, { ...good, median: 4 },
+    { ...good, median: 2.5 }, { ...good, p75: "3" }, { ...good, p75: null }, { p25: 1, median: 2 }]) {
+    kinds.push(estimate({ runtime: bad }));
+    if (bad !== null) {
+      kinds.push(estimate({ tokens: bad }));
+    }
+  }
+  // AC-10: the row is the one of an item without an estimate, the other item keeps its line, the story has none.
+  showList();
+  backlogs = answer([entry(5, null), entry(6, estimate())]);
+  await load();
+  const plain = document.querySelector("#backlogs li.numbered").outerHTML;
+  for (const kind of kinds) {
+    const label = "malformed " + JSON.stringify(kind);
+    backlogs = answer([entry(5, kind), entry(6, estimate())]);
+    await load();
+    same(document.querySelector("#backlogs li.numbered").outerHTML, plain, label);
+    same(rowTexts()[1], Row, label + ", the other row");
+  }
+  for (const kind of kinds) {
+    const label = "malformed " + JSON.stringify(kind);
+    backlogs = answer([entry(5, kind), entry(6, estimate())]);
+    await openStory(5);
+    same(storyText(), null, label + ", story");
+    check(document.querySelector("#story .story-title") !== null, label + ": no story");
+  }
+}
+
+async function storyOrders() {
+  // AC-8, from the list: the kept value is drawn before the story's own backlogs answer.
+  showList();
+  backlogs = answer([entry(5, estimate()), entry(6, null)]);
+  await load();
+  history.replaceState(null, "", "#story/Test/5");
+  route();
+  const release = hold();
+  const loading = loadStory(parseStoryHash(location.hash));
+  while (document.querySelector("#story .story") === null) {
+    await Promise.resolve();
+  }
+  same(storyText(), Details, "from the list, at once");
+  release(json(200, backlogs));
+  await loading;
+  same(storyText(), Details, "from the list");
+  same(headerOrder(), "story-title,category-chip,status-chip,story-position,story-estimate", "header order");
+
+  // Directly by link: nothing kept yet, then the line from the story's own answer.
+  keptEstimates = new Map();
+  await openStory(5);
+  same(storyText(), Details, "by link");
+
+  // Live refreshes keep it, once.
+  for (let time = 0; time < 2; time += 1) {
+    same(await refreshStory(), true, "refresh");
+    same(storyText(), Details, "after a refresh");
+  }
+
+  // The answer changed while the story is open: new numbers and group, then null, then back.
+  backlogs = answer([entry(5, estimate({ group: "category", jobs: 5, runtime: spread(60, 120, 180) }))]);
+  same(await refreshStory(), true, "changed refresh");
+  same(storyText(), "Estimate: 1 to 3 min · 4M to 8M tokens · from 5 similar jobs", "changed");
+  backlogs = answer([], { user: [entry(5, null, { mark: "h" })] });
+  same(await refreshStory(), true, "null refresh");
+  same(storyText(), null, "became [h]");
+  backlogs = answer([entry(5, estimate())]);
+  await loadStory(parseStoryHash(location.hash));
+  same(storyText(), Details, "reload");
+
+  // A failed backlogs request, and an error status: the line stays and the refresh asks to be tried again.
+  for (const failure of ["network", "500"]) {
+    if (failure === "500") {
+      held.push(json(500, {}));
+    } else {
+      backlogs = "network";
+    }
+    same(await refreshStory(), false, failure + ": refreshStory");
+    same(storyText(), Details, failure + ": line kept");
+    backlogs = answer([entry(5, estimate())]);
+  }
+
+  // A page that waited for its GitHub backlog gets the line with the story.
+  const waiting = () => json(503, { error: "loading", reason: "loading" });
+  backlogs = answer([], { readable: false, reason: "loading" });
+  storyAnswer = waiting();
+  history.replaceState(null, "", "#story/Test/5");
+  const first = loadStory(parseStoryHash(location.hash));
+  await first;
+  check(document.querySelector("#story p.error") !== null, "retry: not waiting");
+  backlogs = answer([entry(5, estimate())]);
+  same(await refreshStory(), true, "retry");
+  same(storyText(), Details, "retry: line");
+}
+
+async function severityHeader() {
+  // AC-8 with #188's severity pill: the line stays under every header chip, on the first load (before and after the
+  // status and position are placed) and on each live refresh.
+  for (const [number, chips] of [[7, "story-title,category-chip,severity-pill"], [8, "story-title,severity-pill"]]) {
+    const full = chips + ",status-chip,story-position,story-estimate";
+    const label = "severity header " + number;
+    showList();
+    backlogs = answer([entry(number, estimate(), { category: "security", severity: "high" })]);
+    await load();
+    await openStory(number);
+    same(headerAtDecision, chips + ",story-estimate", label + ", drawn");
+    same(headerOrder(), full, label + ", first load");
+    for (let time = 0; time < 2; time += 1) {
+      same(await refreshStory(), true, label + ", refresh");
+      same(headerAtDecision, full, label + ", carried over");
+      same(headerOrder(), full, label + ", after a refresh");
+    }
+
+    // By link: the line comes only after the status and position.
+    keptEstimates = new Map();
+    await openStory(number);
+    same(headerOrder(), full, label + ", by link");
+  }
+}
+
+async function lateAnswers() {
+  // A late answer for a story already left changes no line: another story, then another view.
+  backlogs = answer([entry(5, estimate()), entry(6, null)]);
+  await openStory(5);
+  let release = hold();
+  let pending = refreshStory();
+  await Promise.resolve();
+  while (held.length > 0) {
+    await Promise.resolve();
+  }
+  await openStory(6);
+  same(storyText(), null, "story 6");
+  release(json(200, answer([entry(5, estimate()), entry(6, estimate())])));
+  same(await pending, true, "late answer");
+  same(storyText(), null, "late answer: line of story 6");
+  // The older answer did not replace the newer kept estimates either.
+  same(keptEstimates.get("Test").has(6), false, "late answer: kept estimates");
+
+  await openStory(5);
+  release = hold();
+  pending = refreshStory();
+  while (held.length > 0) {
+    await Promise.resolve();
+  }
+  showList();
+  release(json(200, backlogs));
+  same(await pending, true, "left for the list");
+  same(document.getElementById("story").childElementCount, 0, "left for the list: story view");
+}
+
+async function liveList() {
+  // AC-11: a section is replaced when only its estimates changed, and left alone when nothing did.
+  showList();
+  backlogs = answer([entry(5, estimate())]);
+  await load();
+  const section = () => document.querySelector("#backlogs section.project");
+  let old = section();
+  same((await refreshBacklogs([])).length, 0, "no change");
+  check(section() === old, "an unchanged section was replaced");
+  backlogs = answer([entry(5, estimate({ jobs: 13 }))]);
+  await refreshBacklogs([]);
+  check(section() !== old, "a changed estimate kept the section");
+  same(rowTexts()[0], "~35 min · ~6M tokens · 13 jobs", "live row");
+  old = section();
+  backlogs = answer([entry(5, null)]);
+  await refreshBacklogs([]);
+  check(section() !== old && rowTexts()[0] === null, "a removed estimate stayed");
+}
+
+async function run() {
+  await rows();
+  await details();
+  await malformed();
+  await storyOrders();
+  await severityHeader();
+  await lateAnswers();
+  await liveList();
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
