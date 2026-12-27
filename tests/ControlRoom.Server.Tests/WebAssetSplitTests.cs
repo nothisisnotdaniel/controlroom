@@ -45,6 +45,13 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #232: "from 1 job" for every kind, and the row's hidden "Estimate: ".
+            ("  all: { one: \"job\", many: \"jobs\" },\n",
+                "  all: { one: \"all job\", many: \"all jobs\" },\n"),
+            ("// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null. A hidden\n// \"Estimate: \" comes first, for screen readers.\nfunction estimateLine(estimate) {",
+                "// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null.\nfunction estimateLine(estimate) {"),
+            ("  const line = element(\"span\", \"estimate\");\n  line.appendChild(element(\"span\", \"visually-hidden\", Texts.estimate));\n  line.append(parts.join(\" · \"));\n  return line;\n",
+                "  return element(\"span\", \"estimate\", parts.join(\" · \"));\n"),
             // #1036: the Project drop-down on the Jobs page instead of the pills.
             ("\n// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\n// Its project names go to the Jobs page's Project drop-down (board.js).\nasync function fetchBacklogs() {\n  estimateRequest += 1;\n",
                 "\n// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\nasync function fetchBacklogs() {\n  estimateRequest += 1;\n"),
@@ -656,14 +663,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v47\";";
+        block[0] = "const CacheVersion = \"v48\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v47\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v48\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
