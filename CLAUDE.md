@@ -49,9 +49,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     factory/jobs` in the factory root for `GET /api/doctor` (`ProjectGit.Run`, `GIT_OPTIONAL_LOCKS=0`), and the factory
     backlog rule below (#147: in the root the read-only `worktree list` and the `backlog` worktree setup calls of
     `BacklogWorktree`; commits and the `develop` push only in the develop worktree or a `backlog` worktree, never in
-    the root checkout). In a project repo `GET /api/status` runs only the
-    read-only `git rev-list --count refs/heads/main..refs/heads/develop` (`ProjectGit.AheadOfMain`); it never runs `gh`
-    or calls the network. `GET /api/releases` runs only the read-only `git for-each-ref
+    the root checkout). `GET /api/status` runs no git and no other program and
+    never calls the network (`docs/project-status.md`). `GET /api/releases` runs only the read-only `git for-each-ref
     --format=%(refname:strip=2)%09%(creatordate:unix) refs/tags/` (`ProjectGit.Tags`), `git rev-list --count <range>`
     (`CommitsSince`) and `git log --first-parent --format=%h%x1f%s --max-count=1000 <range>` (`LogSince`), `<range>`
     `refs/tags/<tag>..refs/heads/develop` (or `refs/heads/develop` without a tag), the tag used only after it matches
@@ -387,7 +386,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     `week.js`, `usage.js`, `room.js` and `room.css`.
   - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first
     `<script>` of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v45`), `CacheName`, `Shell` (the
+    `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v46`), `CacheName`, `Shell` (the
     shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
     `PushUpdatePrefix`. The script order below starts with `room.js`.
   - App badge (#476): in `app.js`, directly after the first `jobCounts` hook a second one sets the app icon's badge to
@@ -485,11 +484,11 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     target, never resolved) and `orphan` (`line` the file name), titles at most 80 chars, story files never opened;
     a project with an unreadable `backlog.md` or a failed git call is only named in `unreadable`), `DoctorEndpoint`
     (`GET|HEAD /api/doctor`: `{stuck, uncommitted, mergedBranches, stories, unreadable}`, `no-store`, no parameters),
-    `ProjectStatusEndpoint` (`GET|HEAD /api/status`: `{projects:[{name, ci, ahead}]}` in `ProjectFinder` order, `no-store`,
+    `ProjectStatusEndpoint` (`GET|HEAD /api/status`: `{projects:[{name, ci}]}` in `ProjectFinder` order, `no-store`,
     any query parameter `400 invalid`; `ci` `{status, url, sha, time}` from the project's (exact name) highest-numbered
     job (ties by id descending) with `ci.status` `success|failure|timeout|skipped`, `url` only a plain
     `https://github.com/…` URL up to 500 chars, `sha` 7–40 lowercase hex sent as 7 chars, `time` the job's `Updated`;
-    `ahead` from `ProjectGit.AheadOfMain` or `null`), `ReleasesEndpoint` (`GET|HEAD /api/releases`:
+    no git call, `docs/project-status.md`), `ReleasesEndpoint` (`GET|HEAD /api/releases`:
     `{projects:[{name, available, release, commits, log, suggested, bump}]}` in `ProjectFinder` order, `no-store`, any
     query parameter `400 invalid`; `release` `{tag, date}` the highest-SemVer strict `vX.Y.Z` tag (`date` its creator date,
     UTC) or `null`; `commits` the count since it (all of develop without one); `log` the newest 50 first-parent rows
@@ -615,9 +614,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
     show, never on a timer; fixed texts in `DoctorTexts`), `status.js` (a `div.project-status` line per readable project
     on Backlogs, between the head and `div.plan`: `CI passed|failed|timed out|skipped` or `No CI recorded` (a link,
     `target="_blank"` `rel="noopener noreferrer"`, only to the server-kept `https://github.com/` URL; `ci-bad` on
-    failed/timed out), the local time, then `N commits on develop not on main` / `develop is level with main` /
-    `Git status unavailable`; a failed call shows only `Status unavailable.`; fetched on every Backlogs show and, while
-    shown, after a changed `jobs` or `backlog` fingerprint; a refresh replaces only the lines, never one with focus;
+    failed/timed out), then the local time; a failed call shows only `Status unavailable.`; fetched on every Backlogs
+    show and, while shown, after a changed `jobs` or `backlog` fingerprint; a refresh replaces only the lines, never one with focus;
     fixed texts in `StatusTexts`), `releases.js` (a `div.project-release` block per readable project on Backlogs, directly
     after `div.project-status`: `Last release <tag> · <local date>` / `No release yet`, `N commits on develop since <tag>`
     / `1 commit …` / `Nothing on develop since <tag>` (without a tag `N commits on develop`), `Next release: v<x> (new
@@ -757,6 +755,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   read, the texts and rounding, what counts as malformed, when it refreshes and the linked-`factory` limit.
 - `docs/severity.md`: the severity pill of security items (#188): where the level comes from, its markup and colours,
   where it shows and the hand fixture.
+- `docs/project-status.md`: the project status line on Backlogs (#25, #224): what it shows, the `/api/status` fields,
+  that no git runs, and why it does not compare `develop` with `main`.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill` writes; read the records whose item or topic your job touches.
 - `docs/security-checklist.md`: the security points every spec and build of this project is checked against.
 

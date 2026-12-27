@@ -321,6 +321,28 @@ public sealed class WebAssetSplitTests
             ("  main.replaceChildren(bar, status, ...nodes, footer);\n  copyBoardStatus();\n",
                 "  main.replaceChildren(bar, ...nodes, footer);\n"),
         ],
+        // #224: the project status line without its git part (docs/project-status.md).
+        ["status.js"] =
+        [
+            ("// plan) with the last CI result the factory recorded and its time, from /api/status. Read-only. Fetched when the\n// Backlogs view is shown and, while shown, when live.js sees a changed jobs or backlog fingerprint (never on a timer\n// of its own, never while hidden). A refresh replaces only the status lines; a line with focus inside is left alone\n// and tried again on the next check. Loaded after doctor.js and before live.js and app.js; their functions (element,\n// asText, authFetch) are only called at run time. Every text is fixed and set with textContent; the CI link is used\n// only when the server kept it as an https://github.com/ URL.",
+                "// plan) with the last CI result the factory recorded and how many commits develop has that main does not, from\n// /api/status. Read-only. Fetched when the Backlogs view is shown and, while shown, when live.js sees a changed jobs\n// or backlog fingerprint (never on a timer of its own, never while hidden). A refresh replaces only the status lines;\n// a line with focus inside is left alone and tried again on the next check. Loaded after doctor.js and before\n// live.js and app.js; their functions (element, asText, authFetch) are only called at run time. Every text is fixed\n// and set with textContent; the CI link is used only when the server kept it as an https://github.com/ URL."),
+            ("  none: \"No CI recorded\",\n",
+                "  none: \"No CI recorded\",\n  aheadOne: \"1 commit on develop not on main\",\n  aheadMany: \" commits on develop not on main\",\n  level: \"develop is level with main\",\n  gitUnknown: \"Git status unavailable\",\n"),
+            ("a Map of project name -> { ci }.",
+                "a Map of project name -> { ci, ahead }."),
+            ("function statusLocalTime(",
+                "// The fixed develop/main text: singular for 1, level for 0, unavailable for null.\nfunction statusAheadText(ahead) {\n  if (typeof ahead !== \"number\" || !Number.isInteger(ahead) || ahead < 0) {\n    return StatusTexts.gitUnknown;\n  }\n  if (ahead === 0) {\n    return StatusTexts.level;\n  }\n  if (ahead === 1) {\n    return StatusTexts.aheadOne;\n  }\n  return String(ahead) + StatusTexts.aheadMany;\n}\n\nfunction statusLocalTime("),
+            ("as a Map of name -> { ci }, or",
+                "as a Map of name -> { ci, ahead }, or"),
+            ("{ ci: ci }",
+                "{ ci: ci, ahead: typeof item.ahead === \"number\" ? item.ahead : null }"),
+            ("the failed text, or the CI part and its time.",
+                "the failed text, or the CI part and the git part."),
+            ("|| { ci: null };",
+                "|| { ci: null, ahead: null };"),
+            ("  line.replaceChildren(...parts);",
+                "  parts.push(element(\"span\", \"status-ahead\", statusAheadText(status.ahead)));\n  line.replaceChildren(...parts);"),
+        ],
         ["releases.js"] = [("const ReleaseJobPattern = /^[0-9]{1,6}-[a-z0-9-]" + JobPatternNow,
             "const ReleaseJobPattern = /^[0-9]{1,6}-[a-z0-9-]" + JobPatternDevelop)],
         // #409: other machines' item claims.
@@ -618,14 +640,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v45\";";
+        block[0] = "const CacheVersion = \"v46\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v45\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v46\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
