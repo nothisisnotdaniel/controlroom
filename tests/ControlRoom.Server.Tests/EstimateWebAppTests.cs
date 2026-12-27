@@ -30,7 +30,9 @@ public sealed partial class EstimateWebAppTests : IClassFixture<EmptyRootServer>
             line, StringComparison.Ordinal);
         Assert.Contains("parts.push(estimate.jobs + (estimate.jobs === 1 ? Texts.job : Texts.jobs));", line,
             StringComparison.Ordinal);
-        Assert.Contains("return element(\"span\", \"estimate\", parts.join(\" · \"));", line, StringComparison.Ordinal);
+        Assert.Contains("const line = element(\"span\", \"estimate\"); "
+            + "line.appendChild(element(\"span\", \"visually-hidden\", Texts.estimate)); "
+            + "line.append(parts.join(\" · \")); return line;", line, StringComparison.Ordinal);
         Assert.Contains("minutes: \" min\", tokens: \" tokens\", job: \" job\", jobs: \" jobs\",", Collapse(js),
             StringComparison.Ordinal);
     }
@@ -55,7 +57,7 @@ public sealed partial class EstimateWebAppTests : IClassFixture<EmptyRootServer>
         Assert.Contains("estimate: \"Estimate: \", estimateFrom: \"from \", estimateTo: \" to \",", flat,
             StringComparison.Ordinal);
         Assert.Contains("\"project+category\": { one: \"similar job in this project\", many: \"similar jobs in this project\" }, "
-            + "category: { one: \"similar job\", many: \"similar jobs\" }, all: { one: \"all job\", many: \"all jobs\" },",
+            + "category: { one: \"similar job\", many: \"similar jobs\" }, all: { one: \"job\", many: \"jobs\" },",
             flat, StringComparison.Ordinal);
     }
 
@@ -153,6 +155,17 @@ public sealed partial class EstimateWebAppTests : IClassFixture<EmptyRootServer>
         Assert.Contains(".estimate { display: block; margin-top: 2px; color: var(--muted);", css, StringComparison.Ordinal);
         Assert.Contains(".story .story-estimate { margin: -4px 0 12px; color: var(--muted);", css, StringComparison.Ordinal);
         Assert.DoesNotMatch("estimate \\{[^}]*nowrap", css);
+    }
+
+    [Fact]
+    public void Docs_ShowTheAllJobsTextsAndTheHiddenLabel()
+    {
+        string docs = Collapse(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "docs", "estimates.md")));
+
+        Assert.Contains("| `all` | `jobs` |", docs, StringComparison.Ordinal);
+        Assert.Contains("`from 1 job`", docs, StringComparison.Ordinal);
+        Assert.Contains("`from 5 jobs`", docs, StringComparison.Ordinal);
+        Assert.Contains("hidden `Estimate: `", docs, StringComparison.Ordinal);
     }
 
     private static string Function(string js, string signature)

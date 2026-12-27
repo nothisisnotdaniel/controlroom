@@ -23,7 +23,8 @@ will use, worked out from the factory's past jobs (#1030).
 
 ## What is shown
 
-- **Backlog row:** its own muted line under the title, from the medians: `~35 min · ~6M tokens · 12 jobs`.
+- **Backlog row:** its own muted line under the title, from the medians: `~35 min · ~6M tokens · 12 jobs`. A visually
+  hidden `Estimate: ` comes before it, so a screen reader says what the numbers are.
 - **Story page:** a line under the header chips with the 25th to 75th percentile and the jobs it is based on:
   `Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project`. Ends that read the same show one
   number. `placeStoryEstimate` puts it after the last header part there is (title, category, severity, status,
@@ -34,7 +35,9 @@ will use, worked out from the factory's past jobs (#1030).
   |---------|------|
   | `project+category` | `similar jobs in this project` |
   | `category` | `similar jobs` |
-  | `all` | `all jobs` |
+  | `all` | `jobs` |
+
+  `all` means all counted jobs, so the story line ends `from 1 job` or `from 5 jobs`.
 
 - Minutes: seconds / 60, rounded, at least 1, always in `min` (`~300 min`).
 - Tokens: from 999,500 up in `M` with one decimal and no `.0` (`6M`, `17.4M`); below that in whole `k`, at least `1k`.

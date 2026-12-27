@@ -161,12 +161,22 @@ function answer(open, changes) {
     stopped: false, blocked: [], stopLine: null, claims: [], ...changes }] };
 }
 
+// A row's line without its hidden "Estimate: " label, which must be its first child.
+function visibleText(line) {
+  const label = line.firstElementChild;
+  check(label !== null && label === line.firstChild && label.className === "visually-hidden",
+    "the line does not start with a hidden label");
+  same(label.textContent, "Estimate: ", "hidden label");
+  same(line.childElementCount, 1, "children of the line");
+  return line.textContent.slice(label.textContent.length);
+}
+
 function rowTexts() {
   return [...document.querySelectorAll("#backlogs li.numbered")].map((row) => {
     const lines = row.querySelectorAll(".estimate");
     check(lines.length <= 1, "a row has two estimates");
     check(lines.length === 0 || lines[0].previousElementSibling.matches("a.head"), "the line is not under the title");
-    return lines.length === 0 ? null : lines[0].textContent;
+    return lines.length === 0 ? null : visibleText(lines[0]);
   });
 }
 
@@ -241,11 +251,15 @@ async function details() {
   same(await detailsOf(estimate()), Details, "details");
   for (const [group, many, one] of [
     ["project+category", "similar jobs in this project", "similar job in this project"],
-    ["category", "similar jobs", "similar job"], ["all", "all jobs", "all job"]]) {
+    ["category", "similar jobs", "similar job"], ["all", "jobs", "job"]]) {
     same(await detailsOf(estimate({ group })),
       "Estimate: 25 to 50 min · 4M to 8M tokens · from 12 " + many, group);
     same(await detailsOf(estimate({ group, jobs: 1 })),
       "Estimate: 25 to 50 min · 4M to 8M tokens · from 1 " + one, group + ", one job");
+  }
+  for (const [jobs, text] of [[1, "from 1 job"], [5, "from 5 jobs"]]) {
+    same(await detailsOf(estimate({ group: "all", jobs })),
+      "Estimate: 25 to 50 min · 4M to 8M tokens · " + text, "all, " + jobs);
   }
   same(await detailsOf(estimate({ runtime: spread(2100, 2100, 2101), tokens: spread(6000000, 6000000, 6000001) })),
     "Estimate: 35 min · 6M tokens · from 12 similar jobs in this project", "equal ends");

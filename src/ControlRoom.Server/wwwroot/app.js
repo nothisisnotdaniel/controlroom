@@ -49,7 +49,7 @@ const Texts = {
 const EstimateGroups = {
   "project+category": { one: "similar job in this project", many: "similar jobs in this project" },
   category: { one: "similar job", many: "similar jobs" },
-  all: { one: "all job", many: "all jobs" },
+  all: { one: "job", many: "jobs" },
 };
 
 const Groups = [
@@ -350,14 +350,18 @@ function rangeText(range, format) {
   return low === high ? low : low + Texts.estimateTo + high;
 }
 
-// A row's short line: "~35 min · ~6M tokens · 12 jobs", without the token part when tokens is null.
+// A row's short line: "~35 min · ~6M tokens · 12 jobs", without the token part when tokens is null. A hidden
+// "Estimate: " comes first, for screen readers.
 function estimateLine(estimate) {
   const parts = ["~" + minutesText(estimate.runtime.median) + Texts.minutes];
   if (estimate.tokens !== null) {
     parts.push("~" + tokensText(estimate.tokens.median) + Texts.tokens);
   }
   parts.push(estimate.jobs + (estimate.jobs === 1 ? Texts.job : Texts.jobs));
-  return element("span", "estimate", parts.join(" · "));
+  const line = element("span", "estimate");
+  line.appendChild(element("span", "visually-hidden", Texts.estimate));
+  line.append(parts.join(" · "));
+  return line;
 }
 
 // The story page's line: "Estimate: 25 to 50 min · 4M to 8M tokens · from 12 similar jobs in this project".
