@@ -100,7 +100,7 @@ public sealed partial class DocsLayoutTests
             ("Backlog worktrees live in", "docs/backlog-writes.md"),
             ("Update files live in", "docs/updates.md"),
             ("The server's only outbound calls", "docs/server-safety.md"),
-            ("Scripts never read the token", "docs/scripts.md"),
+            ("The launch-agent and updater scripts", "docs/scripts.md"),
             ("Release signing", "docs/release-workflow.md"),
         ];
         string[] rules = Bullet(Read("CLAUDE.md"), "Safety rules").Split("\n  - ")[1..];

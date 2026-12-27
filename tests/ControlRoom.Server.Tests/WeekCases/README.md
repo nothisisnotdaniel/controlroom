@@ -51,7 +51,7 @@ The job.py functions and the RoomKit members that copy them (each marked `/// jo
 RoomKit's own `tests/RoomKit.Tests/WeekCases/README.md`; ControlRoom has no week code of its own beyond
 `WeekEndpoint`, which wires the reader.
 
-By choice, unlike job.py (see the This week rule in `CLAUDE.md`): a GitHub backlog's items come from RoomKit's
+By choice, unlike job.py (see `docs/week.md`): a GitHub backlog's items come from RoomKit's
 watcher memory (`GithubBacklogReader.Snapshot()`), never from running job.py, and a GitHub backlog that is still
 loading or failed makes the whole answer `week_failed`; jobs only in the records clone are not read, refs and prerequisites take ASCII digits only, a last tag outside
 `^v[0-9A-Za-z._+-]{0,100}$` gives `missing`, and a project folder or `CLAUDE.md` that is a link is no project

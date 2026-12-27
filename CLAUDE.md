@@ -67,8 +67,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   - The server's only outbound calls: Web Push to the three allowed push hosts, the fixed GitHub update check, and
     git's push of `develop` after a backlog edit and its read-only claim reads. Endpoints, keys and the token are
     never logged; a push payload never holds record or backlog text: `docs/server-safety.md`.
-  - Scripts never read the token. They make only the network calls listed in `docs/scripts.md`, without
-    `Authorization`.
+  - The launch-agent and updater scripts (`.sh`, `.ps1`) never read the access token. They make only the network calls
+    listed in `docs/scripts.md`, without `Authorization`.
   - Release signing is off until `signing-cert.sha1` is committed; a file that is present but invalid always fails.
     The private key is only in the secrets and a per-run temp keychain. The pin is not tamper protection:
     `docs/release-workflow.md`.
@@ -193,4 +193,4 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - Before you commit, check that no line you added or changed is over 120 characters, in tests and in CLAUDE.md, and
   rewrap it.
 - When you change a behaviour, search CLAUDE.md and docs/ for sentences that describe it and correct each one in the
-  same commit. 
+  same commit.
