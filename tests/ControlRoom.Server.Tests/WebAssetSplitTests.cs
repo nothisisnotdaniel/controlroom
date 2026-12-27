@@ -45,6 +45,37 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #214: All projects in the Backlogs picker, which now sits above the search box (last change first).
+            ("    } else {\n      backlogSearchBox()",
+                "    } else if (picker !== null) {\n      picker.after(next);\n    } else {\n      backlogSearchBox()"),
+            ("  const wanted =",
+                "  const picker = main.querySelector(\":scope > div.backlog-picker\");\n  const wanted ="),
+            ("  show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);\n",
+                "  show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);\n"),
+            ("// The picker (when a project is readable) above the search box and every section below it; renderProject hides those\n// the choice leaves out.\n",
+                "// The picker (when a project is readable) and every section; renderProject hides all but the chosen one.\n"),
+            ("  const names = Array.from(select.options, (option) => option.value).slice(1); // without All projects\n",
+                "  const names = Array.from(select.options, (option) => option.value);\n"),
+            ("    backlogSearchBox().before(renderBacklogPicker());\n",
+                "    backlogSearchBox().after(renderBacklogPicker());\n"),
+            ("const project = chosenBacklogProject();",
+                "const project = chosenBacklogProject() ?? \"\";"),
+            ("uses the project the Backlogs picker shows; \"\" (All projects) searches every\n// project. Passed",
+                "uses the project the Backlogs picker shows; \"\" (no readable project) means all\n// projects. Passed"),
+            ("// A story link into another readable project makes it the choice (route()); unknown names change nothing, and All\n// projects stays All projects.\nfunction chooseBacklogProject(name) {\n  if (chosenBacklogProject() === \"\" || !readableProjects.includes(name)) {\n",
+                "// A story link into another readable project makes it the choice (route()); unknown names change nothing.\nfunction chooseBacklogProject(name) {\n  if (!readableProjects.includes(name)) {\n"),
+            ("if (select !== null && select.value !== chosen &&",
+                "if (select !== null && chosen !== null && select.value !== chosen &&"),
+            ("// The stored project when it is readable, else \"\" for All projects (#214): chosen, nothing stored or an unknown name.\n// The fallback is not stored.\nfunction chosenBacklogProject() {\n  const stored = storedBacklogProject();\n  if (stored !== null && readableProjects.includes(stored)) {\n    return stored;\n  }\n  return \"\";\n}\n\n// All projects shows every section, an unreadable project's too; a single project only its own.\nfunction backlogSectionHidden(name) {\n  const chosen = chosenBacklogProject();\n  return chosen !== \"\" && name !== chosen;\n}\n\n// All projects first, then the readable projects.\nfunction fillBacklogPicker(select) {\n  const options = [\"\", ...readableProjects].map((name) => {\n    const option = document.createElement(\"option\");\n    option.value = name;\n    option.textContent = name === \"\" ? Texts.allProjects : name;\n    return option;\n  });\n",
+                "// The stored project when it is readable, else the first readable one (not stored); null when none is readable.\nfunction chosenBacklogProject() {\n  const stored = storedBacklogProject();\n  if (stored !== null && readableProjects.includes(stored)) {\n    return stored;\n  }\n  return readableProjects.length > 0 ? readableProjects[0] : null;\n}\n\n// Only the chosen project's section is shown; with no readable project every section is.\nfunction backlogSectionHidden(name) {\n  const chosen = chosenBacklogProject();\n  return chosen !== null && name !== chosen;\n}\n\nfunction fillBacklogPicker(select) {\n  const options = readableProjects.map((name) => {\n    const option = document.createElement(\"option\");\n    option.value = name;\n    option.textContent = name;\n    return option;\n  });\n"),
+            ("  if (picker !== null) {\n    box.before(picker);\n  }\n  box.after(...nodes);\n}\n",
+                "  box.after(...nodes);\n}\n"),
+            ("// Replaces the backlog under the search box and the picker above it (none by default); the box (#133) is never removed\n// or moved, so its field keeps text and focus.\nfunction show(nodes, picker = null) {\n",
+                "// Replaces the backlog under the search box; the box (#133) stays the first child, so its field keeps text and focus.\nfunction show(nodes) {\n"),
+            ("// The project shown on Backlogs, kept on this device: only a project name or \"\" (All projects), never the token.\n",
+                "// The project shown on Backlogs, kept on this device: only a project name, never the token.\n"),
+            ("  project: \"Project\",\n  allProjects: \"All projects\",\n",
+                "  project: \"Project\",\n"),
             // #1030: the backlog items' factory estimates (docs/estimates.md).
             ("  estimate: \"Estimate: \",\n  estimateFrom: \"from \",\n  estimateTo: \" to \",\n  minutes: \" min\",\n  tokens: \" tokens\",\n  job: \" job\",\n  jobs: \" jobs\",\n};\n\n// The past jobs an estimate is based on (RoomKit's group names), as text after their count: for one job, for more.\n// A group outside this map makes the estimate malformed.\nconst EstimateGroups = {\n  \"project+category\": { one: \"similar job in this project\", many: \"similar jobs in this project\" },\n  category: { one: \"similar job\", many: \"similar jobs\" },\n  all: { one: \"all job\", many: \"all jobs\" },\n",
                 ""),
@@ -587,14 +618,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v44\";";
+        block[0] = "const CacheVersion = \"v45\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v44\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v45\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

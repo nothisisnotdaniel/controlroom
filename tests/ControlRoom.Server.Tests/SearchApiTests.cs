@@ -457,6 +457,49 @@ public sealed class SearchApiTests
         Assert.Equal(before, root.Snapshot());
     }
 
+    /// <summary>#214 AC-2: the project the Backlogs picker passes. All projects passes "" (search.js then leaves
+    /// <c>project</c> out; an empty one is the same) and finds the word in every project and the factory's develop
+    /// worktree; a name finds it only there.</summary>
+    [Fact]
+    public async Task Search_AllProjectsFindsAWordEverywhere_AndOneProjectOnlyInThatBacklog()
+    {
+        string own = Path.Combine(Path.GetTempPath(), "controlroom-search-" + Guid.NewGuid().ToString("N"));
+        string develop = Path.Combine(own, "develop");
+        try
+        {
+            using TempFactoryRoot root = new();
+            root.AddProject("Alpha", "- [ ] [#1](backlog/001-a.md) Quokka alpha\n- [ ] [#2](backlog/002-b.md) Other\n");
+            root.AddProject("Beta", "- [ ] [#3](backlog/003-c.md) Quokka beta\n");
+            Directory.CreateDirectory(own);
+            Directory.CreateDirectory(Path.Combine(root.Path, "factory"));
+            File.WriteAllText(
+                Path.Combine(root.Path, "factory", "backlog.md"), "- [ ] [#5](backlog/005-e.md) Quokka factory\n");
+            TempFactoryRoot.InitGit(root.Path, "main");
+            TempFactoryRoot.Git(root.Path, "branch", "develop");
+            TempFactoryRoot.Git(root.Path, "worktree", "add", "-q", develop, "develop");
+            using ServerFactory factory = new(root.Path) { FactoryDevelopDir = develop };
+            using HttpClient client = factory.CreateTokenClient();
+
+            using JsonDocument all = await Get(client, "?q=quokka");
+            using JsonDocument empty = await Get(client, "?q=quokka&project=");
+            using JsonDocument beta = await Get(client, "?q=quokka&project=Beta");
+            using JsonDocument factoryOnly = await Get(client, "?q=quokka&project=factory");
+
+            Assert.Equal(["Alpha#1", "Beta#3", "factory#5"], Keys(all.RootElement));
+            Assert.Equal(["Alpha#1", "Beta#3", "factory#5"], Keys(empty.RootElement));
+            Assert.Equal(["Beta#3"], Keys(beta.RootElement));
+            Assert.Equal(["factory#5"], Keys(factoryOnly.RootElement));
+        }
+        finally
+        {
+            if (Directory.Exists(own))
+            {
+                TempFactoryRoot.ClearReadOnly(own);
+                Directory.Delete(own, recursive: true);
+            }
+        }
+    }
+
     private static async Task<JsonDocument> Get(HttpClient client, string query)
     {
         using HttpResponseMessage response = await client.GetAsync(Route + query);

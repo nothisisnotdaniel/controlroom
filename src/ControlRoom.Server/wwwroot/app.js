@@ -25,6 +25,7 @@ const Texts = {
   missing: "No such item",
   pending: "Edits wait for the running job and go into develop after it.",
   project: "Project",
+  allProjects: "All projects",
   position: "position ",
   storyPosition: "Position ",
   stopLine: "Auto stops here",
@@ -77,7 +78,7 @@ const StoryStatuses = {
 
 const StoryRoute = "#story/";
 
-// The project shown on Backlogs, kept on this device: only a project name, never the token.
+// The project shown on Backlogs, kept on this device: only a project name or "" (All projects), never the token.
 const BacklogProjectKey = "controlroom-backlog-project";
 
 // Each group's open or closed state per project, kept on this device as {"<project>":{"<group>":true|false}}
@@ -840,13 +841,17 @@ function renderProject(project) {
   return section;
 }
 
-// Replaces the backlog under the search box; the box (#133) stays the first child, so its field keeps text and focus.
-function show(nodes) {
+// Replaces the backlog under the search box and the picker above it (none by default); the box (#133) is never removed
+// or moved, so its field keeps text and focus.
+function show(nodes, picker = null) {
   const box = backlogSearchBox();
   for (const child of [...document.getElementById("backlogs").children]) {
     if (child !== box) {
       child.remove();
     }
+  }
+  if (picker !== null) {
+    box.before(picker);
   }
   box.after(...nodes);
 }
@@ -874,26 +879,28 @@ function readableNames(projects) {
     .map((project) => asText(project.name));
 }
 
-// The stored project when it is readable, else the first readable one (not stored); null when none is readable.
+// The stored project when it is readable, else "" for All projects (#214): chosen, nothing stored or an unknown name.
+// The fallback is not stored.
 function chosenBacklogProject() {
   const stored = storedBacklogProject();
   if (stored !== null && readableProjects.includes(stored)) {
     return stored;
   }
-  return readableProjects.length > 0 ? readableProjects[0] : null;
+  return "";
 }
 
-// Only the chosen project's section is shown; with no readable project every section is.
+// All projects shows every section, an unreadable project's too; a single project only its own.
 function backlogSectionHidden(name) {
   const chosen = chosenBacklogProject();
-  return chosen !== null && name !== chosen;
+  return chosen !== "" && name !== chosen;
 }
 
+// All projects first, then the readable projects.
 function fillBacklogPicker(select) {
-  const options = readableProjects.map((name) => {
+  const options = ["", ...readableProjects].map((name) => {
     const option = document.createElement("option");
     option.value = name;
-    option.textContent = name;
+    option.textContent = name === "" ? Texts.allProjects : name;
     return option;
   });
   select.replaceChildren(...options);
@@ -920,7 +927,7 @@ function renderBacklogPicker() {
 function applyBacklogChoice() {
   const chosen = chosenBacklogProject();
   const select = document.getElementById("backlog-project");
-  if (select !== null && chosen !== null && select.value !== chosen && document.activeElement !== select) {
+  if (select !== null && select.value !== chosen && document.activeElement !== select) {
     select.value = chosen;
   }
   for (const section of document.querySelectorAll("#backlogs > section.project")) {
@@ -928,9 +935,10 @@ function applyBacklogChoice() {
   }
 }
 
-// A story link into another readable project makes it the choice (route()); unknown names change nothing.
+// A story link into another readable project makes it the choice (route()); unknown names change nothing, and All
+// projects stays All projects.
 function chooseBacklogProject(name) {
-  if (!readableProjects.includes(name)) {
+  if (chosenBacklogProject() === "" || !readableProjects.includes(name)) {
     return;
   }
   storeBacklogProject(name);
@@ -938,12 +946,12 @@ function chooseBacklogProject(name) {
   syncSearchProject();
 }
 
-// Search (RoomKit's search.js) uses the project the Backlogs picker shows; "" (no readable project) means all
-// projects. Passed only when it changed, so a live refresh or a new show does not search again for nothing.
+// Search (RoomKit's search.js) uses the project the Backlogs picker shows; "" (All projects) searches every
+// project. Passed only when it changed, so a live refresh or a new show does not search again for nothing.
 let searchProjectPassed = null;
 
 function syncSearchProject() {
-  const project = chosenBacklogProject() ?? "";
+  const project = chosenBacklogProject();
   if (project === searchProjectPassed) {
     return;
   }
@@ -962,24 +970,25 @@ function updateBacklogPicker(main) {
     return;
   }
   if (picker === null) {
-    backlogSearchBox().after(renderBacklogPicker());
+    backlogSearchBox().before(renderBacklogPicker());
     return;
   }
   const select = picker.querySelector("select");
   if (document.activeElement === select) {
     return;
   }
-  const names = Array.from(select.options, (option) => option.value);
+  const names = Array.from(select.options, (option) => option.value).slice(1); // without All projects
   if (JSON.stringify(names) !== JSON.stringify(readableProjects)) {
     fillBacklogPicker(select);
   }
 }
 
-// The picker (when a project is readable) and every section; renderProject hides all but the chosen one.
+// The picker (when a project is readable) above the search box and every section below it; renderProject hides those
+// the choice leaves out.
 function showProjects(projects) {
   readableProjects = readableNames(projects);
   const sections = projects.map(renderProject);
-  show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);
+  show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);
   syncSearchProject();
 }
 
@@ -1041,7 +1050,6 @@ async function refreshBacklogs(names) {
     restoreListScroll(main, scroll);
     return [];
   }
-  const picker = main.querySelector(":scope > div.backlog-picker");
   const wanted = new Set(names);
   const left = [];
   const listed = new Set();
@@ -1064,8 +1072,6 @@ async function refreshBacklogs(names) {
       old.replaceWith(next);
     } else if (previous) {
       previous.after(next);
-    } else if (picker !== null) {
-      picker.after(next);
     } else {
       backlogSearchBox().after(next);
     }
