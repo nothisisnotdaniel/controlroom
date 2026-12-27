@@ -92,16 +92,23 @@ public sealed partial class SearchWebAppTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>#214 AC-8: the picker goes before the search box and the sections after it; the box itself is never
+    /// removed or moved. Matched with whitespace collapsed.</summary>
     [Fact]
-    public async Task AppJs_KeepsTheSearchBoxFirstWhenRenderingTheBacklog()
+    public async Task AppJs_KeepsTheSearchBoxInPlaceBetweenThePickerAndTheBacklog()
     {
-        string app = await Fetch("/app.js");
+        string app = string.Join(
+            ' ', (await Fetch("/app.js")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         Assert.Contains(
-            "function show(nodes) {\n  const box = backlogSearchBox();\n  for (const child of [...document.getElementById(\"backlogs\").children]) {\n    if (child !== box) {\n      child.remove();\n    }\n  }\n  box.after(...nodes);\n}",
+            "function show(nodes, picker = null) { const box = backlogSearchBox(); "
+            + "for (const child of [...document.getElementById(\"backlogs\").children]) { "
+            + "if (child !== box) { child.remove(); } } "
+            + "if (picker !== null) { box.before(picker); } box.after(...nodes); }",
             app, StringComparison.Ordinal);
-        Assert.Contains("backlogSearchBox().after(renderBacklogPicker());", app, StringComparison.Ordinal);
+        Assert.Contains("backlogSearchBox().before(renderBacklogPicker());", app, StringComparison.Ordinal);
         Assert.Contains("backlogSearchBox().after(next);", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("backlogSearchBox().after(renderBacklogPicker());", app, StringComparison.Ordinal);
         Assert.DoesNotContain("main.prepend(", app, StringComparison.Ordinal);
         Assert.Single(ReplaceView().Matches(app)); // only the story view's own main
     }

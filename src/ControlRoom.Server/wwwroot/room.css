@@ -388,3 +388,9 @@ a.week-task-text,
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* The Backlogs Project picker sets what search covers, so it stays while a search is active (#214). The :not() beats
+   RoomKit's "#backlogs.searching > :not(#backlog-search)", which hides everything but the search box. */
+#backlogs.searching > .backlog-picker:not(#backlog-search) {
+  display: flex;
+}

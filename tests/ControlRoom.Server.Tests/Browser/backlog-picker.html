@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Backlogs Project picker test</title>
+<!-- Run by hand after any change to the Backlogs Project picker in app.js or its room.css rule (#214): open this file in
+     a browser and wait until #result no longer shows Running (PASS or FAIL: <reason>). It loads the real app.js and
+     room.css; the RoomKit and other app scripts are replaced by the small stand-ins below, /api/backlogs by canned
+     answers. It awaits the promises of load and refreshBacklogs: no network, no clock, no timer. The stored choice of
+     this browser is put back at the end. -->
+<style>
+/* RoomKit's app.css rule, which room.css has to win over. */
+#backlogs.searching > :not(#backlog-search) {
+  display: none;
+}
+</style>
+<link rel="stylesheet" href="../../../src/ControlRoom.Server/wwwroot/room.css">
+<output id="result">Running</output>
+<header class="top" id="top"><h1 id="top-title">Backlogs</h1></header>
+<nav class="nav tab-bar">
+  <a href="#backlogs" data-view="backlogs">Backlogs</a>
+  <a href="#board" data-view="board">Jobs</a>
+  <button type="button" id="tab-more" aria-expanded="false">More</button>
+</nav>
+<div id="tab-more-menu" hidden><a href="#history" data-view="history">History</a></div>
+<main id="backlogs"><div id="backlog-search"><input id="search-field"></div><p class="status">Loading…</p></main>
+<main id="board" hidden></main>
+<main id="capture" hidden></main>
+<main id="history" hidden></main>
+<main id="doctor" hidden></main>
+<main id="week" hidden></main>
+<main id="job" hidden></main>
+<main id="story" hidden></main>
+<script>
+"use strict";
+
+// Stand-ins for the globals of the RoomKit scripts and the other app scripts that app.js calls.
+const roomKitHooks = { on() {} };
+function onTokenSaved() {}
+function hasToken() { return true; }
+function showTokenView() {}
+function tokenViewShown() { return false; }
+function loadBacklogCounts() {}
+function loadJobCounts() {}
+function startLiveChecks() {}
+function liveRouteChanged() {}
+function routeEditNotice() {}
+function leaveJob() {}
+function rememberBoardScroll() {}
+function showStatus() {}
+function showReleases() {}
+function showSearch() {}
+function focusSearch() {}
+function showBoard() {}
+function showUsage() {}
+function showCapture() {}
+function showHistory() {}
+function showDoctor() {}
+function showWeek() {}
+function showJob() {}
+function backlogSearchBox() { return document.getElementById("backlog-search"); }
+function parseJobHash() { return null; }
+function parseWeekHash() { return null; }
+const SearchRoute = "#search";
+const CaptureRoute = "#capture";
+const HistoryRoute = "#history";
+const DoctorRoute = "#doctor";
+const BoardRoute = "#board";
+function setRoomKitBadge() {}
+function countJobs() { return null; }
+function refreshOpenJob() {}
+function recheckPendingCancel() {}
+function statusLine() { return document.createElement("p"); }
+function releaseBlock() { return document.createElement("p"); }
+
+// edit.js: no edit mode.
+function dragHandle() { return null; }
+function editRow() { return null; }
+function editToggle() { return document.createElement("button"); }
+function addForm() { return null; }
+function appendStopEdit() {}
+function appendStopAfter() {}
+function addStopButton() { return null; }
+function storyEditButton() { return document.createElement("button"); }
+function storyNoteButton() { return document.createElement("button"); }
+function showStoryDecision() {}
+
+// search.js: records every project passed; each one would start a search.
+const passed = [];
+function setRoomKitSearchProject(name) { passed.push(name); }
+
+// Stand-in for authFetch: /api/backlogs answers with the current backlogs, a story with an empty one.
+let backlogs = { projects: [] };
+async function authFetch(url) {
+  if (url === "/api/backlogs") {
+    return { ok: true, status: 200, json: async () => backlogs };
+  }
+  if (url.startsWith("/api/story?")) {
+    return { ok: true, status: 200, json: async () => ({ project: "Beta", number: 1, title: "A story", blocks: [] }) };
+  }
+  throw new Error("unexpected " + url);
+}
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
+<script>
+"use strict";
+
+const main = document.getElementById("backlogs");
+const box = backlogSearchBox();
+const field = document.getElementById("search-field");
+const boxMoves = new MutationObserver(() => {});
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function same(actual, expected, label) {
+  check(JSON.stringify(actual) === JSON.stringify(expected), label + ": " + JSON.stringify(actual));
+}
+
+function project(name, readable = true) {
+  return readable
+    ? { name, readable: true, version: "v1", open: [{ number: 1, mark: " ", title: name + " item", line: 1 }] }
+    : { name, readable: false };
+}
+
+function answer(...projects) {
+  backlogs = { projects };
+}
+
+function picker() {
+  return document.getElementById("backlog-project");
+}
+
+function options() {
+  return Array.from(picker().options, (option) => [option.value, option.textContent]);
+}
+
+function shown() {
+  return Array.from(main.querySelectorAll(":scope > section.project"))
+    .filter((section) => !section.hidden).map((section) => section.dataset.project);
+}
+
+function stored() {
+  return localStorage.getItem(BacklogProjectKey);
+}
+
+function store(name) {
+  if (name === null) {
+    localStorage.removeItem(BacklogProjectKey);
+  } else {
+    localStorage.setItem(BacklogProjectKey, name);
+  }
+}
+
+function choose(name) {
+  picker().value = name;
+  picker().dispatchEvent(new Event("change"));
+}
+
+// The picker directly before the box, everything else after it, and the box never taken out of the page.
+function checkPlace(label) {
+  check(main.firstElementChild === picker().parentElement, label + ": the picker is not first");
+  check(picker().parentElement.nextElementSibling === box, label + ": the box is not right after the picker");
+  const removed = boxMoves.takeRecords().flatMap((record) => [...record.removedNodes]);
+  check(!removed.includes(box), label + ": the box was removed or moved");
+  check(field.value === "typed", label + ": the typed text is gone");
+}
+
+const All = ["Alpha", "Beta", "Broken", "factory"];
+function answerAll() {
+  answer(project("Alpha"), project("Beta"), project("Broken", false), project("factory"));
+}
+
+async function freshLoad(name) {
+  store(name);
+  answerAll();
+  await load();
+}
+
+async function checkFallbackAndStored() {
+  for (const name of [null, "Gone", "Broken", ""]) {
+    const label = "stored " + JSON.stringify(name);
+    await freshLoad(name);
+    same(options(), [["", "All projects"], ["Alpha", "Alpha"], ["Beta", "Beta"], ["factory", "factory"]], label);
+    check(picker().value === "", label + ": the picker shows " + picker().value);
+    same(shown(), All, label + " sections");
+    check(main.querySelector("section[data-project=Broken] p.error").textContent === Texts.unreadable,
+      label + ": no error text");
+    check(stored() === name, label + ": the fallback was stored");
+    check(passed.at(-1) === "", label + ": search got " + passed.at(-1));
+    checkPlace(label);
+  }
+  await freshLoad("Beta");
+  check(picker().value === "Beta", "a stored project is not chosen");
+  same(shown(), ["Beta"], "stored Beta sections");
+  check(passed.at(-1) === "Beta", "search did not get the stored project");
+}
+
+async function checkChange() {
+  await freshLoad("");
+  main.classList.add("searching");
+  check(getComputedStyle(picker().parentElement).display === "flex", "the picker is hidden during a search");
+  check(getComputedStyle(main.querySelector("section.project")).display === "none", "a section shows during a search");
+  passed.length = 0;
+  choose("factory");
+  check(stored() === "factory", "the choice was not stored");
+  same(shown(), ["factory"], "factory sections");
+  choose("factory");
+  choose("");
+  check(stored() === "", "All projects was not stored as an empty text");
+  same(shown(), All, "All projects sections");
+  same(passed, ["factory", ""], "passed to search");
+  checkPlace("change");
+  main.classList.remove("searching");
+}
+
+function openLink(hash) {
+  history.replaceState(null, "", hash);
+  route();
+}
+
+async function checkStoryLinks() {
+  for (const name of [null, "Gone", ""]) {
+    await freshLoad(name);
+    passed.length = 0;
+    openLink("#story/Beta/1");
+    check(stored() === name, "a story link stored " + stored() + " over " + name);
+    check(picker().value === "", "a story link left All projects");
+    same(shown(), All, "sections after a story link");
+    same(passed, [], "passed after a story link");
+    openLink("#backlogs");
+  }
+  await freshLoad("Alpha");
+  openLink("#story/Beta/1");
+  check(stored() === "Beta" && picker().value === "Beta", "a story link did not switch from Alpha to Beta");
+  same(shown(), ["Beta"], "sections after the switch");
+  check(passed.at(-1) === "Beta", "search did not follow the switch");
+  openLink("#story/Gone/1");
+  check(stored() === "Beta", "an unknown project changed the choice");
+  openLink("#backlogs");
+}
+
+async function checkRefresh() {
+  // The same names: the options and the choice stay, and nothing is searched again.
+  await freshLoad("Beta");
+  passed.length = 0;
+  let first = picker().options[0];
+  await refreshBacklogs(["Alpha", "Beta"]);
+  check(picker().options[0] === first, "the options were rebuilt for the same names");
+  check(picker().value === "Beta", "a refresh lost the choice");
+  same(shown(), ["Beta"], "sections after a refresh");
+  same(passed, [], "passed after a refresh");
+  checkPlace("refresh");
+
+  // A new name while the select has focus: left alone; without focus: rebuilt, the choice kept.
+  answer(project("Alpha"), project("Beta"), project("Gamma"), project("factory"));
+  picker().focus();
+  check(document.activeElement === picker(), "the select takes no focus");
+  await refreshBacklogs(["Broken", "Gamma"]);
+  check(picker().options[0] === first && picker().options.length === 4, "the options changed under the focus");
+  picker().blur();
+  await refreshBacklogs([]);
+  same(options().map((option) => option[0]), ["", "Alpha", "Beta", "Gamma", "factory"], "options after a new name");
+  check(picker().value === "Beta", "new options lost the choice");
+
+  // All projects shows a new project at once. A new first section goes after the box.
+  choose("");
+  answer(project("Aaa"), project("Alpha"), project("Beta"), project("Gamma"), project("factory"));
+  await refreshBacklogs(["Aaa"]);
+  same(shown(), ["Aaa", "Alpha", "Beta", "Gamma", "factory"], "sections after a new first project");
+  check(box.nextElementSibling.dataset.project === "Aaa", "the first section is not right after the box");
+  checkPlace("new first section");
+
+  // No readable project: no picker and every section; the picker comes back above the box.
+  answer(project("Alpha", false));
+  await refreshBacklogs(["Aaa", "Alpha", "Beta", "Gamma", "factory"]);
+  check(picker() === null, "a picker without a readable project");
+  same(shown(), ["Alpha"], "sections without a readable project");
+  answer(project("Alpha"));
+  await refreshBacklogs(["Alpha"]);
+  checkPlace("picker added by a refresh");
+}
+
+async function run() {
+  const before = stored();
+  try {
+    field.value = "typed";
+    boxMoves.observe(main, { childList: true });
+    await checkFallbackAndStored();
+    await checkChange();
+    await checkStoryLinks();
+    await checkRefresh();
+  } finally {
+    store(before);
+  }
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
+</html>

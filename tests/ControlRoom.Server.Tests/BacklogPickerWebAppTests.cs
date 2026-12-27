@@ -10,7 +10,7 @@ namespace ControlRoom.Server.Tests;
 public sealed class BacklogPickerWebAppTests
 {
     [Fact]
-    public async Task AppJs_PickerIsALabelledSelectOfReadableProjectsWithoutAnAllOption()
+    public async Task AppJs_PickerIsALabelledSelectOfAllProjectsThenTheReadableProjects()
     {
         string app = await FetchAppJs();
         string picker = FunctionText(app, "function renderBacklogPicker() {");
@@ -23,29 +23,33 @@ public sealed class BacklogPickerWebAppTests
         Assert.Contains("label.htmlFor = \"backlog-project\";", picker, StringComparison.Ordinal);
         Assert.Contains("select.id = \"backlog-project\";", picker, StringComparison.Ordinal);
         Assert.Contains("project && project.readable === true", names, StringComparison.Ordinal);
-        Assert.Contains("readableProjects.map((name) => {", fill, StringComparison.Ordinal);
+        Assert.Contains("allProjects: \"All projects\",", app, StringComparison.Ordinal);
+        Assert.Contains("const options = [\"\", ...readableProjects].map((name) => {", fill, StringComparison.Ordinal);
         Assert.Contains("option.value = name;", fill, StringComparison.Ordinal);
-        Assert.Contains("option.textContent = name;", fill, StringComparison.Ordinal);
-        Assert.DoesNotContain("All", fill, StringComparison.Ordinal);
-        Assert.DoesNotContain("All", picker, StringComparison.Ordinal);
+        Assert.Contains("option.textContent = name === \"\" ? Texts.allProjects : name;", fill, StringComparison.Ordinal);
+        Assert.Contains("select.replaceChildren(...options); select.value = chosenBacklogProject();", fill,
+            StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task AppJs_PickerComesFirstOnlyWhenAProjectIsReadable()
+    public async Task AppJs_PickerSitsAboveTheSearchBoxOnlyWhenAProjectIsReadable()
     {
         string app = await FetchAppJs();
         string showProjects = FunctionText(app, "function showProjects(projects) {");
+        string show = FunctionText(app, "function show(nodes, picker = null) {");
         string load = FunctionText(app, "async function load() {");
 
         Assert.Contains("readableProjects = readableNames(projects);", showProjects, StringComparison.Ordinal);
         Assert.Contains(
-            "show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections);", showProjects,
+            "show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);", showProjects,
+            StringComparison.Ordinal);
+        Assert.Contains("if (picker !== null) { box.before(picker); } box.after(...nodes); }", show,
             StringComparison.Ordinal);
         Assert.Contains("showProjects(projects);", load, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task AppJs_RenderProjectHidesAllButTheChosenSection()
+    public async Task AppJs_AllProjectsHidesNoSection_AndASingleProjectAllOthers()
     {
         string app = await FetchAppJs();
         string render = FunctionText(app, "function renderProject(project) {");
@@ -55,11 +59,11 @@ public sealed class BacklogPickerWebAppTests
         int unreadable = render.IndexOf("Texts.unreadable", StringComparison.Ordinal);
         Assert.True(set >= 0 && unreadable > set);
         Assert.Contains("const chosen = chosenBacklogProject();", hidden, StringComparison.Ordinal);
-        Assert.Contains("return chosen !== null && name !== chosen;", hidden, StringComparison.Ordinal);
+        Assert.Contains("return chosen !== \"\" && name !== chosen;", hidden, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task AppJs_ChoiceIsStoredSafelyAndFallsBackWithoutStoring()
+    public async Task AppJs_ChoiceIsStoredSafelyAndFallsBackToAllProjectsWithoutStoring()
     {
         string app = await FetchAppJs();
         string read = FunctionText(app, "function storedBacklogProject() {");
@@ -74,8 +78,7 @@ public sealed class BacklogPickerWebAppTests
         Assert.Equal(1, Count(read, "localStorage."));
         Assert.Equal(1, Count(write, "localStorage."));
         Assert.Equal(2, Count(app, "BacklogProjectKey)") + Count(app, "BacklogProjectKey, "));
-        Assert.Contains("if (stored !== null && readableProjects.includes(stored)) {", chosen, StringComparison.Ordinal);
-        Assert.Contains("return readableProjects.length > 0 ? readableProjects[0] : null;", chosen,
+        Assert.Contains("if (stored !== null && readableProjects.includes(stored)) { return stored; } return \"\"; }", chosen,
             StringComparison.Ordinal);
         Assert.DoesNotContain("setItem", chosen, StringComparison.Ordinal);
         Assert.DoesNotContain("storeBacklogProject", chosen, StringComparison.Ordinal);
@@ -99,7 +102,7 @@ public sealed class BacklogPickerWebAppTests
     }
 
     [Fact]
-    public async Task AppJs_StoryRouteChoosesItsProjectWhenReadable()
+    public async Task AppJs_StoryRouteChoosesItsProjectWhenReadable_AndKeepsAllProjects()
     {
         string app = await FetchAppJs();
         string route = FunctionText(app, "function route() {");
@@ -109,7 +112,8 @@ public sealed class BacklogPickerWebAppTests
             "if (next === \"story\") { window.scrollTo(0, 0); const target = parseStoryHash(location.hash); "
             + "if (target !== null && !openedFromList) { chooseBacklogProject(target.project); } loadStory(target);",
             route, StringComparison.Ordinal);
-        int check = choose.IndexOf("if (!readableProjects.includes(name)) { return;", StringComparison.Ordinal);
+        int check = choose.IndexOf(
+            "if (chosenBacklogProject() === \"\" || !readableProjects.includes(name)) { return;", StringComparison.Ordinal);
         int store = choose.IndexOf("storeBacklogProject(name);", StringComparison.Ordinal);
         Assert.True(check >= 0 && store > check);
         Assert.Contains("applyBacklogChoice();", choose, StringComparison.Ordinal);
@@ -124,9 +128,12 @@ public sealed class BacklogPickerWebAppTests
 
         Assert.Contains("readableProjects = readableNames(projects);", refresh, StringComparison.Ordinal);
         Assert.Contains("updateBacklogPicker(main); applyBacklogChoice();", refresh, StringComparison.Ordinal);
-        Assert.Contains("const picker = main.querySelector(\":scope > div.backlog-picker\");", refresh,
+        Assert.Contains("} else if (previous) { previous.after(next); } else { backlogSearchBox().after(next); }", refresh,
             StringComparison.Ordinal);
-        Assert.Contains("} else if (picker !== null) { picker.after(next);", refresh, StringComparison.Ordinal);
+        Assert.Contains("if (picker === null) { backlogSearchBox().before(renderBacklogPicker()); return; }", update,
+            StringComparison.Ordinal);
+        Assert.Contains("const names = Array.from(select.options, (option) => option.value).slice(1);", update,
+            StringComparison.Ordinal);
         int focus = update.IndexOf("if (document.activeElement === select) { return;", StringComparison.Ordinal);
         int compare = update.IndexOf("if (JSON.stringify(names) !== JSON.stringify(readableProjects)) {",
             StringComparison.Ordinal);
@@ -214,19 +221,19 @@ public sealed class BacklogPickerWebAppTests
     }
 
     [Fact]
-    public async Task AppJs_ChoiceFallsBackToTheFirstReadableBacklog()
+    public async Task AppJs_ChoiceFallsBackToAllProjectsNeverToAProject()
     {
         string app = await FetchAppJs();
         string chosen = FunctionText(app, "function chosenBacklogProject() {");
 
         Assert.Contains("if (stored !== null && readableProjects.includes(stored)) { return stored;", chosen,
             StringComparison.Ordinal);
-        Assert.Contains("return readableProjects.length > 0 ? readableProjects[0] : null;", chosen,
-            StringComparison.Ordinal);
+        Assert.EndsWith("} return \"\"; }", chosen, StringComparison.Ordinal);
+        Assert.DoesNotContain("readableProjects[0]", app, StringComparison.Ordinal);
     }
 
     /// <summary>#222 AC-4: search (RoomKit 0.8.0's search.js) follows the picker. syncSearchProject passes the shown
-    /// project (or "" when none is readable) to setRoomKitSearchProject, only when it changed, and it runs on load, on a
+    /// project ("" for All projects) to setRoomKitSearchProject, only when it changed, and it runs on load, on a
     /// picker change, on a story link's choice and after a live refresh. Statements are matched with whitespace
     /// collapsed.</summary>
     [Fact]
@@ -239,12 +246,12 @@ public sealed class BacklogPickerWebAppTests
         string choose = FunctionText(app, "function chooseBacklogProject(name) {");
         string refresh = FunctionText(app, "async function refreshBacklogs(names) {");
 
-        Assert.Contains("const project = chosenBacklogProject() ?? \"\";", sync, StringComparison.Ordinal);
+        Assert.Contains("const project = chosenBacklogProject();", sync, StringComparison.Ordinal);
         Assert.Contains("if (project === searchProjectPassed) { return; } searchProjectPassed = project; "
             + "setRoomKitSearchProject(project);", sync, StringComparison.Ordinal);
         Assert.Contains("let searchProjectPassed = null;", app, StringComparison.Ordinal);
         Assert.Equal(1, CountOf(app, "setRoomKitSearchProject("));
-        Assert.Contains("show(readableProjects.length > 0 ? [renderBacklogPicker(), ...sections] : sections); "
+        Assert.Contains("show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null); "
             + "syncSearchProject();", showProjects, StringComparison.Ordinal);
         Assert.Contains("storeBacklogProject(select.value); applyBacklogChoice(); syncSearchProject(); });", picker,
             StringComparison.Ordinal);
@@ -258,6 +265,23 @@ public sealed class BacklogPickerWebAppTests
         using HttpClient client = factory.CreateClient();
         string search = await client.GetStringAsync("/search.js");
         Assert.Contains("function setRoomKitSearchProject(name) {", search, StringComparison.Ordinal);
+    }
+
+    /// <summary>#214 AC-3: room.css keeps the picker shown while #backlogs has the class searching. Its selector holds
+    /// two ids and two classes, so it wins over RoomKit's rule that hides everything but the search box (two ids and one
+    /// class). Matched with whitespace collapsed.</summary>
+    [Fact]
+    public async Task RoomCss_KeepsThePickerShownWhileSearching()
+    {
+        using TempFactoryRoot root = new();
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateClient();
+        string kit = Collapse(await client.GetStringAsync("/app.css"));
+        string room = Collapse(await client.GetStringAsync("/room.css"));
+
+        Assert.Contains("#backlogs.searching > :not(#backlog-search) { display: none; }", kit, StringComparison.Ordinal);
+        Assert.Contains("#backlogs.searching > .backlog-picker:not(#backlog-search) { display: flex; }", room,
+            StringComparison.Ordinal);
     }
 
     private static int CountOf(string text, string part)
@@ -310,6 +334,11 @@ public sealed class BacklogPickerWebAppTests
         using ServerFactory factory = new(root.Path);
         using HttpClient client = factory.CreateClient();
         string app = await client.GetStringAsync("/app.js");
-        return string.Join(' ', app.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return Collapse(app);
+    }
+
+    private static string Collapse(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 }
