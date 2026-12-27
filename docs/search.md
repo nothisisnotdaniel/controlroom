@@ -36,3 +36,19 @@ text and filters.
 
 After a change to the picker, open `tests/ControlRoom.Server.Tests/Browser/backlog-picker.html` in a browser: `#result`
 must show `PASS`.
+
+## Endpoint and script
+
+- `SearchEndpoint` (`GET /api/search?q=&mark=&project=&category=`: `{items, total, projects, unreadable}`, items
+  `{project, number, mark, title, rest, story, match, category}`, `no-store`; `#N`/`Name#N` (name ignoring case), else
+  every word (ordinal, ignore case) in title or rest, else in the story through `StoryReader.Read` (read only for an
+  item that passes the filters and missed on title, for the `category` filter, or for a returned item's category; at
+  most once per item); `mark` (`open|approval|task|done`), `project` (exact name) and `category` (one of the nine)
+  filters; order number, title, story, filter, each by project then file line; at most 100 items; a repeated
+  parameter, unknown mark, category or project, or `q` over 200 chars gives `400 {"error":"invalid"}`),
+- `search.js` (search at the top of Backlogs (#133), read-only: the form (field `Search backlogs`, mark and category
+  selects; the project is the Backlogs picker's (`docs/search.md`)) is built once into `div#backlog-search` and kept,
+  so Back finds it as it was; while the field or a filter is set `#backlogs` has the class `searching` and CSS hides
+  every child but the box and the picker (results in place of the backlog), cleared it shows the backlog again; one
+  `/api/search` per change through `authFetch`, older answers dropped by a request counter, nothing sent with an empty
+  field and no filter; only the results are replaced; fixed texts in `SearchTexts`),

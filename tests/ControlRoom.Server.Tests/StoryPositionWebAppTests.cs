@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The backlog position in the story view (#126), checked in <c>app.js</c>, <c>edit.js</c>, <c>app.css</c> and
-/// <c>CLAUDE.md</c> as text (there is no JS test runtime yet, see #59), and the <c>/api/backlogs</c> order it is
+/// <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59), and the <c>/api/backlogs</c> order it is
 /// taken from.</summary>
 public sealed class StoryPositionWebAppTests
 {
@@ -104,9 +104,9 @@ public sealed class StoryPositionWebAppTests
     }
 
     [Fact]
-    public void ClaudeMd_DescribesThePosition()
+    public void BacklogPageDoc_DescribesThePosition()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-page.md");
 
         Assert.Contains("the backlog position (#126, `storyPosition`: `span.story-position` `Position N`", text,
             StringComparison.Ordinal);
@@ -206,18 +206,6 @@ public sealed class StoryPositionWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)
