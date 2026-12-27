@@ -2,9 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Done in the story bar of a <c>[h]</c> item (#134), checked in <c>edit.js</c> and <c>docs/backlog-page.md</c> as text
-/// (there is no JS test runtime yet, see #59). The server side of the <c>done</c> change is covered by
-/// <c>BacklogChangeApiTests.Done_*</c> and <c>BacklogEditorTests.Done_*</c>. Tapping the button is checked by hand.</summary>
+/// <summary>Done in the story bar of a <c>[h]</c> item (#134), checked in <c>edit.js</c> and
+/// <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59). The server side of the <c>done</c>
+/// change is covered by <c>BacklogChangeApiTests.Done_*</c> and <c>BacklogEditorTests.Done_*</c>. Tapping the button is
+/// checked by hand.</summary>
 public sealed partial class StoryDoneWebAppTests
 {
     [Fact]
@@ -14,7 +15,8 @@ public sealed partial class StoryDoneWebAppTests
         string button = Between(edit, "function storyDoneButton(target, number) {", "\n}\n");
 
         Assert.Contains("markDone: \"Done\",", edit, StringComparison.Ordinal);
-        Assert.Contains("editButton(EditTexts.markDone, \"edit-primary story-done-button\", () => {\n    doneStory(target, number);\n  });",
+        Assert.Contains("editButton(EditTexts.markDone, \"edit-primary story-done-button\", () => {\n"
+            + "    doneStory(target, number);\n  });",
             button, StringComparison.Ordinal);
         Assert.Contains("done.setAttribute(\"aria-label\", EditTexts.markDone + \" #\" + number);", button,
             StringComparison.Ordinal);
@@ -28,10 +30,11 @@ public sealed partial class StoryDoneWebAppTests
         string show = Between(edit, "async function showStoryDecision(target, data) {", "\n}\n");
         string done = Between(edit, "function showStoryDone(bar, target, number, found) {", "\n}\n");
 
-        Assert.Contains("showStoryCategory(bar, target, data, found);\n  showStoryDone(bar, target, number, found);", show,
-            StringComparison.Ordinal);
+        Assert.Contains("showStoryCategory(bar, target, data, found);\n  showStoryDone(bar, target, number, found);",
+            show, StringComparison.Ordinal);
         Assert.Contains(
-            "if (found === null || found.group !== \"user\") {\n    if (old !== null) {\n      old.remove();\n    }\n    return;\n  }",
+            "if (found === null || found.group !== \"user\") {\n    if (old !== null) {\n"
+            + "      old.remove();\n    }\n    return;\n  }",
             done, StringComparison.Ordinal);
         Assert.Contains("if (old === null) {\n    bar.appendChild(storyDoneButton(target, number));\n  }", done,
             StringComparison.Ordinal);
@@ -44,7 +47,8 @@ public sealed partial class StoryDoneWebAppTests
         string edit = await Fetch("/edit.js");
         string category = Between(edit, "function showStoryCategory(bar, target, data, found) {", "\n}\n");
 
-        Assert.Contains("const decision = bar.querySelector(\".story-approve-button, .story-done-button\");\n    bar.insertBefore(next, decision);",
+        Assert.Contains("const decision = bar.querySelector(\".story-approve-button, .story-done-button\");\n"
+            + "    bar.insertBefore(next, decision);",
             category, StringComparison.Ordinal);
     }
 
@@ -56,13 +60,16 @@ public sealed partial class StoryDoneWebAppTests
 
         Assert.Contains("found = await findStoryLine(target.project, number);", send, StringComparison.Ordinal);
         Assert.Contains(
-            "const ok = await sendChange({ project: target.project, version: found.version, line: found.line, action: \"done\" });",
+            "const ok = await sendChange({ project: target.project, version: found.version, "
+            + "line: found.line, action: \"done\" });",
             send, StringComparison.Ordinal);
         Assert.Single(SendChangeCall().Matches(send));
         Assert.Contains(
-            "if (found === null || found.group !== \"user\") {\n    showEditNotice(ChangeErrors.changed, true);\n    loadStory(target);\n    return;\n  }",
+            "if (found === null || found.group !== \"user\") {\n    showEditNotice(ChangeErrors.changed, true);\n"
+            + "    loadStory(target);\n    return;\n  }",
             send, StringComparison.Ordinal);
-        Assert.Contains("} catch {\n    if (!tokenViewShown()) {\n      showEditNotice(ChangeErrors.unreachable, true);\n    }\n    return;\n  }",
+        Assert.Contains("} catch {\n    if (!tokenViewShown()) {\n"
+            + "      showEditNotice(ChangeErrors.unreachable, true);\n    }\n    return;\n  }",
             send, StringComparison.Ordinal);
         Assert.Contains("if (changeBusy || storyFormOpen()) {\n    return;\n  }", send, StringComparison.Ordinal);
         Assert.DoesNotContain("authFetch", send, StringComparison.Ordinal);

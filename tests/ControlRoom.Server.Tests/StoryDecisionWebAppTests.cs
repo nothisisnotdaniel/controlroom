@@ -2,8 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Approve and Drop in the story bar of a <c>[?]</c> item (#105; both leave the story since #128), checked in <c>edit.js</c>, <c>app.js</c>
-/// and <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59). Tapping the buttons is checked by hand.</summary>
+/// <summary>Approve and Drop in the story bar of a <c>[?]</c> item (#105; both leave the story since #128), checked in
+/// <c>edit.js</c>, <c>app.js</c> and <c>docs/backlog-page.md</c> as text (there is no JS test runtime yet, see #59).
+/// Tapping the buttons is checked by hand.</summary>
 public sealed partial class StoryDecisionWebAppTests
 {
     [Fact]
@@ -38,10 +39,12 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.Contains("} catch {\n      entry = null;\n    }", show, StringComparison.Ordinal);
         Assert.Contains("const found = notDone(entry);", show, StringComparison.Ordinal);
         Assert.Contains(
-            "if (found === null || found.group !== \"approval\") {\n    for (const button of shown) {\n      button.remove();\n    }\n    return;\n  }",
+            "if (found === null || found.group !== \"approval\") {\n    for (const button of shown) {\n"
+            + "      button.remove();\n    }\n    return;\n  }",
             show, StringComparison.Ordinal);
         Assert.Contains("if (shown.length === 0) {\n    bar.append(", show, StringComparison.Ordinal);
-        Assert.Contains("if (request !== storyDecisionRequest || story !== storyRequest || currentView !== \"story\") {",
+        Assert.Contains("if (request !== storyDecisionRequest || story !== storyRequest || "
+            + "currentView !== \"story\") {",
             show, StringComparison.Ordinal);
     }
 
@@ -56,7 +59,8 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.Contains("showLoadedStory(target, data, true);", load, StringComparison.Ordinal);
         Assert.Contains("    title.focus({ preventScroll: true });\n  }\n  showStoryDecision(target, data);",
             Between(app, "function showLoadedStory(target, data, focusTitle) {", "\n}\n"), StringComparison.Ordinal);
-        Assert.Contains("showStoryDecision(target, data);\n  window.scrollTo(0, scroll);", refresh, StringComparison.Ordinal);
+        Assert.Contains("showStoryDecision(target, data);\n  window.scrollTo(0, scroll);",
+            refresh, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -67,11 +71,13 @@ public sealed partial class StoryDecisionWebAppTests
 
         Assert.Contains("found = await findStoryLine(target.project, number);", decide, StringComparison.Ordinal);
         Assert.Contains(
-            "const ok = await sendChange({ project: target.project, version: found.version, line: found.line, action: action });",
+            "const ok = await sendChange({ project: target.project, version: found.version, "
+            + "line: found.line, action: action });",
             decide, StringComparison.Ordinal);
         Assert.Contains("decideStory(target, number, \"approve\");", edit, StringComparison.Ordinal);
         Assert.Contains(
-            "if (found === null || found.group !== \"approval\") {\n    showEditNotice(ChangeErrors.changed, true);\n    loadStory(target);\n    return;\n  }",
+            "if (found === null || found.group !== \"approval\") {\n    showEditNotice(ChangeErrors.changed, true);\n"
+            + "    loadStory(target);\n    return;\n  }",
             decide, StringComparison.Ordinal);
         Assert.Contains("showEditNotice(ChangeErrors.unreachable, true);", decide, StringComparison.Ordinal);
         Assert.Single(ChangeApi().Matches(edit));
@@ -84,8 +90,8 @@ public sealed partial class StoryDecisionWebAppTests
         string edit = await Fetch("/edit.js");
         string buttons = Between(edit, "function storyDecisionButtons(target, number) {", "\n}\n");
 
-        Assert.Contains("if (confirm(EditTexts.confirmDrop)) {\n      decideStory(target, number, \"drop\");\n    }", buttons,
-            StringComparison.Ordinal);
+        Assert.Contains("if (confirm(EditTexts.confirmDrop)) {\n      decideStory(target, number, \"drop\");\n    }",
+            buttons, StringComparison.Ordinal);
         Assert.Single(ConfirmCall().Matches(buttons));
     }
 
@@ -113,7 +119,8 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.True(failed >= 0);
         Assert.True(failed < decide.IndexOf("leaveDecidedStory();", StringComparison.Ordinal));
         Assert.Single(LeaveCall().Matches(decide));
-        Assert.Contains("} catch {\n    if (!tokenViewShown()) {\n      showEditNotice(ChangeErrors.unreachable, true);\n    }\n    return;\n  }",
+        Assert.Contains("} catch {\n    if (!tokenViewShown()) {\n"
+            + "      showEditNotice(ChangeErrors.unreachable, true);\n    }\n    return;\n  }",
             decide, StringComparison.Ordinal);
     }
 
@@ -126,7 +133,8 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.Contains("openedFromList = true;\n  location.hash = storyHash(project, number);", open,
             StringComparison.Ordinal);
         Assert.Contains(
-            "if (event.target instanceof Element && event.target.closest(\"a\")) {\n      openedFromList = true;\n      return;\n    }\n    openStory(projectName, number);",
+            "if (event.target instanceof Element && event.target.closest(\"a\")) {\n      openedFromList = true;\n"
+            + "      return;\n    }\n    openStory(projectName, number);",
             app, StringComparison.Ordinal);
     }
 
@@ -139,11 +147,13 @@ public sealed partial class StoryDecisionWebAppTests
         string route = Between(app, "function route() {", "\n}\n");
 
         Assert.Contains(
-            "keepEditNotice();\n  if (openedFromList) {\n    history.back();\n    return;\n  }\n  history.replaceState(null, \"\", BacklogsRoute);\n  route();",
+            "keepEditNotice();\n  if (openedFromList) {\n    history.back();\n    return;\n  }\n"
+            + "  history.replaceState(null, \"\", BacklogsRoute);\n  route();",
             leave, StringComparison.Ordinal);
         Assert.Contains("currentView = next;\n  routeEditNotice();", route, StringComparison.Ordinal);
         Assert.DoesNotContain("hideEditNotice", route, StringComparison.Ordinal);
-        Assert.Contains("if (kept !== null) {\n    showEditNotice(kept.text, kept.isError);\n  } else {\n    hideEditNotice();\n  }",
+        Assert.Contains("if (kept !== null) {\n    showEditNotice(kept.text, kept.isError);\n"
+            + "  } else {\n    hideEditNotice();\n  }",
             edit, StringComparison.Ordinal);
         Assert.Contains("keptEditNotice = null;", edit, StringComparison.Ordinal);
     }
@@ -156,7 +166,9 @@ public sealed partial class StoryDecisionWebAppTests
         string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
 
         Assert.Contains(
-            "\"#story .edit-story-button, #story .add-note-button, #story .story-category, #story .story-approve-button, \"\n    + \"#story .story-drop-button, #story .story-done-button\")",
+            "\"#story .edit-story-button, #story .add-note-button, #story .story-category, "
+            + "#story .story-approve-button, \"\n"
+            + "    + \"#story .story-drop-button, #story .story-done-button\")",
             edit, StringComparison.Ordinal);
         Assert.Contains("const hidden = storyFormOpen();\n  approve.hidden = hidden;\n  drop.hidden = hidden;", buttons,
             StringComparison.Ordinal);
@@ -172,8 +184,9 @@ public sealed partial class StoryDecisionWebAppTests
         Assert.Contains("Approve and Drop in the story bar of a `[?]` item only (`story-approve-button`", text,
             StringComparison.Ordinal);
         Assert.Contains("(`routeEditNotice`)", text, StringComparison.Ordinal);
-        Assert.Contains("after either succeeds the view goes `history.back()` or to `#backlogs` (#128, #135, `leaveDecidedStory`)", text,
-            StringComparison.Ordinal);
+        Assert.Contains("after either succeeds the view goes `history.back()` or to `#backlogs` "
+            + "(#128, #135, `leaveDecidedStory`)",
+            text, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve reloads the story", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve reloads the story", RepoDocs.Claude(), StringComparison.Ordinal);
     }

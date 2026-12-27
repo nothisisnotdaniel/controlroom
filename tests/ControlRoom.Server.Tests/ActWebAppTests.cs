@@ -1,9 +1,10 @@
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The "Your decision" section in <c>act.js</c>, its hooks in <c>board.js</c>, <c>index.html</c>,
-/// <c>app.css</c> and <c>sw.js</c>, and the rules in <c>docs/job-page.md</c>, checked as text (there is no JS test
-/// runtime; the files are served synchronously): fixed texts, script order, rework note validation, the needs-human
-/// rule and the live-refresh guard. Tapping through on the phone is checked by hand.</summary>
+/// <c>app.css</c> and <c>sw.js</c>, and the rules in <c>docs/job-page.md</c> and <c>docs/server-units.md</c>, checked
+/// as text (there is no JS test runtime; the files are served synchronously): fixed texts, script order, rework note
+/// validation, the needs-human rule and the live-refresh guard. Tapping through on the phone is checked by
+/// hand.</summary>
 public sealed class ActWebAppTests
 {
     [Fact]
