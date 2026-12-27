@@ -993,6 +993,7 @@ function showProjects(projects) {
 }
 
 // The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.
+// Its project names go to the Jobs page's Project drop-down (board.js).
 async function fetchBacklogs() {
   estimateRequest += 1;
   const request = estimateRequest;
@@ -1002,6 +1003,7 @@ async function fetchBacklogs() {
   }
   const data = await response.json();
   keepEstimates(data, request);
+  keepBoardProjects(data, request);
   return data;
 }
 

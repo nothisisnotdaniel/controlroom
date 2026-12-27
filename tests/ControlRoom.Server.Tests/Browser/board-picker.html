@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Jobs page Project drop-down test</title>
+<!-- Run by hand after any change to the Jobs page's Project drop-down in board.js or to fetchBacklogs in app.js (#1036):
+     open this file in a browser and wait until #result no longer shows Running (PASS or FAIL: <reason>). It loads the
+     real board.js and app.js; the RoomKit and other app scripts are replaced by the small stand-ins below, /api/board
+     and /api/backlogs by canned answers. It awaits the promises of pollBoard and fetchBacklogs: no network, no timer.
+     The stored choices of this browser are put back at the end. -->
+<output id="result">Running</output>
+<header class="top" id="top"><h1 id="top-title">Jobs</h1></header>
+<nav class="nav tab-bar">
+  <a href="#backlogs" data-view="backlogs">Backlogs</a>
+  <a href="#jobs" data-view="board">Jobs</a>
+  <button type="button" id="tab-more" aria-expanded="false">More</button>
+</nav>
+<div id="tab-more-menu" hidden><a href="#history" data-view="history">History</a></div>
+<main id="backlogs"><div id="backlog-search"></div><p class="status">Loading…</p></main>
+<main id="board" hidden>
+  <div class="board-bar">
+    <p class="live-status" id="board-status">Loading…</p>
+    <div class="backlog-picker" id="board-filter">
+      <label for="board-project">Project</label>
+      <select id="board-project"></select>
+    </div>
+  </div>
+  <div id="board-content"></div>
+</main>
+<main id="capture" hidden></main>
+<main id="history" hidden></main>
+<main id="doctor" hidden></main>
+<main id="week" hidden></main>
+<main id="job" hidden></main>
+<main id="story" hidden></main>
+<script>
+"use strict";
+
+// Stand-ins for the globals of the RoomKit scripts and the other app scripts that board.js and app.js use.
+const roomKitHooks = { on() {} };
+function onTokenSaved() {}
+function hasToken() { return true; }
+function showTokenView() {}
+function tokenViewShown() { return false; }
+function loadBacklogCounts() {}
+function loadJobCounts() {}
+function startLiveChecks() {}
+function liveRouteChanged() {}
+function connectionLost() { return false; }
+const LiveTexts = { lost: "Connection lost. Reconnecting…" };
+function routeEditNotice() {}
+function showPushSection() {}
+function showStatus() {}
+function showReleases() {}
+function showSearch() {}
+function focusSearch() {}
+function showUsage() {}
+function showCapture() {}
+function showHistory() {}
+function showDoctor() {}
+function showWeek() {}
+function setRoomKitSearchProject() {}
+function setRoomKitBadge() {}
+function recheckPendingCancel() {}
+function backlogSearchBox() { return document.getElementById("backlog-search"); }
+function parseWeekHash() { return null; }
+const SearchRoute = "#search";
+const CaptureRoute = "#capture";
+const HistoryRoute = "#history";
+const DoctorRoute = "#doctor";
+
+// counts.js: the badge numbers each board answer gives.
+let badge = null;
+function countJobs(jobs) { return Array.isArray(jobs) ? jobs.length : null; }
+function setJobCounts(counts) { badge = counts; }
+
+// Stand-in for authFetch. Each answer is fixed when the request is made; a held one waits for its release.
+let jobs = [];
+let projects = null; // null: /api/backlogs fails
+let held = null;
+const requested = [];
+async function authFetch(url) {
+  requested.push(url);
+  if (url === "/api/board") {
+    const body = JSON.stringify({ jobs: jobs, tasks: [] });
+    return { ok: true, status: 200, text: async () => body };
+  }
+  if (url === "/api/backlogs") {
+    const answer = projects === null
+      ? { ok: false, status: 500 }
+      : { ok: true, status: 200, json: ((data) => async () => data)({ projects: projects }) };
+    if (held !== null) {
+      await held;
+    }
+    return answer;
+  }
+  return { ok: false, status: 404 };
+}
+</script>
+<script src="../../../src/ControlRoom.Server/wwwroot/board.js"></script>
+<script src="../../../src/ControlRoom.Server/wwwroot/app.js"></script>
+<script>
+"use strict";
+
+const select = document.getElementById("board-project");
+const content = document.getElementById("board-content");
+const Names = ["Alpha", "Beta", "Empty", "factory"];
+
+function check(condition, reason) {
+  if (!condition) {
+    throw new Error(reason);
+  }
+}
+
+function same(actual, expected, label) {
+  check(JSON.stringify(actual) === JSON.stringify(expected), label + ": " + JSON.stringify(actual));
+}
+
+function job(number, project, stage) {
+  return { id: number + "-job", project: project, title: "Job " + number, stage: stage };
+}
+
+// "Empty" is a project without jobs, "Gone" one whose folder is gone.
+function someJobs() {
+  return [job(1, "Beta", "build"), job(2, "Alpha", "needs-human"), job(3, "Alpha", "done"), job(4, "Beta", "needs-human"),
+    job(5, "Gone", "review")];
+}
+
+function entries(...names) {
+  return names.map((name) => ({ name: name, readable: name !== "Beta" }));
+}
+
+function options() {
+  return Array.from(select.options, (option) => option.value);
+}
+
+function ids(selector) {
+  return Array.from(content.querySelectorAll(selector), (card) => decodeURIComponent(card.hash.slice(JobRoute.length)));
+}
+
+function stored() {
+  return localStorage.getItem(ProjectKey);
+}
+
+function store(key, name) {
+  if (name === null) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, name);
+  }
+}
+
+function choose(name) {
+  select.value = name;
+  select.dispatchEvent(new Event("change"));
+}
+
+// The page as after a reload with this stored choice, on the Jobs page, before any answer.
+function reload(name) {
+  store(ProjectKey, name);
+  document.activeElement.blur();
+  select.replaceChildren();
+  content.replaceChildren();
+  boardText = null;
+  boardJobs = [];
+  listedProjects = null;
+  selectedProject = readSavedProject();
+  shownProject = "";
+  jobs = someJobs();
+  projects = entries(...Names);
+  held = null;
+  applyBoardProjects();
+}
+
+async function failedBacklogs() {
+  const before = projects;
+  projects = null;
+  let failed = false;
+  try {
+    await fetchBacklogs();
+  } catch {
+    failed = true;
+  }
+  projects = before;
+  check(failed, "a failed answer did not throw");
+}
+
+async function checkBoardFirst() {
+  reload(null);
+  same(options(), [""], "options before any answer");
+  await pollBoard();
+  same(options(), ["", "Alpha", "Beta", "Gone"], "options from the jobs");
+  same(ids(".card").length, 5, "cards of all projects");
+
+  // The stored project has no job yet known: it is listed, filters, and is not lost.
+  reload("Empty");
+  same(options(), ["", "Empty"], "options with a stored project");
+  await pollBoard();
+  same(options(), ["", "Alpha", "Beta", "Gone", "Empty"], "options from the jobs and the stored project");
+  check(select.value === "Empty" && content.textContent === "No jobs for this project.", "the stored choice does not filter");
+  await failedBacklogs();
+  check(select.value === "Empty", "a failed answer changed the choice");
+  await fetchBacklogs();
+  same(options(), ["", ...Names], "options of the backlogs answer");
+  same(Array.from(select.options, (option) => option.textContent), ["All projects", ...Names], "option texts");
+  check(select.value === "Empty" && stored() === "Empty", "the stored choice was lost");
+}
+
+async function checkBacklogsFirst() {
+  for (const name of ["Empty", "Beta", null]) {
+    reload(name);
+    await fetchBacklogs();
+    same(options(), ["", ...Names], "options before the board answer");
+    check(content.childNodes.length === 0, "a text before the board answer");
+    choose("Alpha");
+    check(content.childNodes.length === 0, "a choice before the board answer rendered the board");
+    await pollBoard();
+    same(ids(".stuck .card"), ["2-job"], "Stuck of Alpha");
+    same(ids(".stages .card"), ["3-job"], "stages of Alpha");
+  }
+}
+
+async function checkChoice() {
+  reload("Beta");
+  await pollBoard();
+  await fetchBacklogs();
+  check(select.value === "Beta", "the stored choice is not shown");
+  same(ids(".stuck .card"), ["4-job"], "Stuck of Beta");
+  same(ids(".stages .card"), ["1-job"], "stages of Beta");
+  check(badge === 5, "the badges follow the filter: " + badge);
+
+  requested.length = 0;
+  store(BacklogProjectKey, "Alpha");
+  choose("Empty");
+  check(content.textContent === "No jobs for this project.", "a project without jobs: " + content.textContent);
+  check(stored() === "Empty", "the choice was not stored");
+  choose("");
+  check(stored() === "", "All projects was not stored as an empty text");
+  same(ids(".card").length, 5, "cards of all projects");
+  same(requested, [], "requests after a choice");
+  check(localStorage.getItem(BacklogProjectKey) === "Alpha", "the Backlogs choice changed");
+
+  // No jobs at all: today's text, whatever is chosen.
+  jobs = [];
+  await pollBoard();
+  check(content.textContent === "No jobs yet.", "an empty board: " + content.textContent);
+  choose("Empty");
+  check(content.textContent === "No jobs yet.", "an empty board with a choice: " + content.textContent);
+}
+
+async function checkFallback() {
+  reload("Gone");
+  await pollBoard();
+  same(ids(".card"), ["5-job"], "the stored choice before the list");
+  await fetchBacklogs();
+  check(select.value === "", "an unknown name is still chosen");
+  same(ids(".card").length, 5, "cards after the fallback");
+  check(stored() === "Gone", "the fallback was stored");
+}
+
+async function checkAnswerOrder() {
+  reload("");
+  await pollBoard();
+  let release;
+  held = new Promise((resolve) => { release = resolve; });
+  projects = entries("Old");
+  const late = fetchBacklogs();
+  held = null;
+  projects = entries(...Names);
+  await fetchBacklogs();
+  const first = select.options[0];
+  release();
+  await late;
+  same(options(), ["", ...Names], "options after a late answer");
+  await failedBacklogs();
+  same(options(), ["", ...Names], "options after a failed answer");
+  await fetchBacklogs();
+  check(select.options[0] === first, "the options were rebuilt for the same names");
+}
+
+async function checkFocus() {
+  reload("Beta");
+  await pollBoard();
+  await fetchBacklogs();
+  select.focus();
+  check(document.activeElement === select, "the select takes no focus");
+  const before = Array.from(select.options);
+  projects = entries("Alpha", "New");
+  await fetchBacklogs();
+  jobs = [job(1, "Beta", "review"), job(6, "Other", "build")];
+  await pollBoard();
+  check(select.options.length === before.length && before.every((option, at) => select.options[at] === option),
+    "the options changed under the focus");
+  check(select.value === "Beta", "the value changed under the focus");
+  same(ids(".card"), ["1-job"], "the filter changed under the focus");
+  check(content.querySelector(".card").closest(".stage").textContent.startsWith("Review (1)"), "the card did not move");
+  select.blur();
+  same(options(), ["", "Alpha", "New"], "options after the blur");
+  check(select.value === "" && stored() === "Beta", "the choice after the blur");
+  same(ids(".card"), ["6-job", "1-job"], "cards after the blur");
+
+  // A held list that keeps the filter leaves the cards alone, so the press that took the focus still opens its card.
+  const card = content.querySelector(".card");
+  select.focus();
+  projects = entries("Alpha", "New", "Newer");
+  await fetchBacklogs();
+  select.blur();
+  same(options(), ["", "Alpha", "New", "Newer"], "options after the second blur");
+  check(content.querySelector(".card") === card, "the cards were rebuilt for the same filter");
+  check(document.getElementById("board-project") === select, "the select was replaced");
+}
+
+async function run() {
+  const before = [ProjectKey, BacklogProjectKey].map((key) => [key, localStorage.getItem(key)]);
+  try {
+    document.getElementById("board").hidden = false;
+    await checkBoardFirst();
+    await checkBacklogsFirst();
+    await checkChoice();
+    await checkFallback();
+    await checkAnswerOrder();
+    await checkFocus();
+  } finally {
+    for (const [key, name] of before) {
+      store(key, name);
+    }
+  }
+}
+
+run().then(
+  () => { document.getElementById("result").textContent = "PASS"; },
+  (error) => { document.getElementById("result").textContent = "FAIL: " + error.message; });
+</script>
+</html>

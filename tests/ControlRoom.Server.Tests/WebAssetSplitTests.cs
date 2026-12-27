@@ -45,6 +45,11 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #1036: the Project drop-down on the Jobs page instead of the pills.
+            ("\n// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\n// Its project names go to the Jobs page's Project drop-down (board.js).\nasync function fetchBacklogs() {\n  estimateRequest += 1;\n",
+                "\n// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\nasync function fetchBacklogs() {\n  estimateRequest += 1;\n"),
+            ("  const data = await response.json();\n  keepEstimates(data, request);\n  keepBoardProjects(data, request);\n  return data;\n}\n",
+                "  const data = await response.json();\n  keepEstimates(data, request);\n  return data;\n}\n"),
             // #214: All projects in the Backlogs picker, which now sits above the search box (last change first).
             ("    } else {\n      backlogSearchBox()",
                 "    } else if (picker !== null) {\n      picker.after(next);\n    } else {\n      backlogSearchBox()"),
@@ -246,6 +251,17 @@ public sealed class WebAssetSplitTests
         ],
         ["board.js"] =
         [
+            // #1036: the Project drop-down on the Jobs page instead of the pills.
+            ("  unreachable: \"Can't reach the server.\",\n  noJobs: \"No jobs yet.\",\n  noProjectJobs: \"No jobs for this project.\",\n  loading: \"Loading…\",\n  jobFailed: \"Can't load this job.\",\n",
+                "  unreachable: \"Can't reach the server.\",\n  noJobs: \"No jobs yet.\",\n  loading: \"Loading…\",\n  jobFailed: \"Can't load this job.\",\n"),
+            ("let boardPolling = false;\nlet mergedOpen = false;\n// The stored choice, and the project the board is filtered by: the choice when the drop-down lists it, else \"\" (All\n// projects).\nlet selectedProject = readSavedProject();\nlet shownProject = \"\";\n// The project names of the last good /api/backlogs answer (null before the first) and the number of its request.\nlet listedProjects = null;\nlet listedProjectsFrom = 0;\n\n// Set when a card on the board opened the job page, so Back can go back in history.\n",
+                "let boardPolling = false;\nlet mergedOpen = false;\nlet selectedProject = readSavedProject();\n\n// Set when a card on the board opened the job page, so Back can go back in history.\n"),
+            ("}\n\n// The options after All projects: the names of the last good /api/backlogs answer, in its order; until the first one,\n// the projects of the loaded jobs and the stored project.\nfunction projectNames() {\n  if (listedProjects !== null) {\n    return listedProjects;\n  }\n  const names = new Set();\n  for (const job of boardJobs) {\n",
+                "}\n\nfunction projectNames() {\n  const names = new Set();\n  for (const job of boardJobs) {\n"),
+            ("    }\n  }\n  const sorted = [...names].sort();\n  return selectedProject && !names.has(selectedProject) ? [...sorted, selectedProject] : sorted;\n}\n\n// Called by app.js with every /api/backlogs answer (fetchBacklogs) and its request number: a late answer never\n// replaces a newer one, and one without a project list changes nothing.\nfunction keepBoardProjects(data, request) {\n  if (request < listedProjectsFrom || !Array.isArray(data?.projects)) {\n    return;\n  }\n  listedProjects = data.projects.map((project) => asText(project && project.name)).filter((name) => name !== \"\");\n  listedProjectsFrom = request;\n  applyBoardProjects();\n}\n\n// Brings the Project select up to date and returns true when that changed the filter. The select itself is never\n// replaced, its options only when the names changed, and nothing changes while it has focus (it may be open): its blur\n// listener runs this again. A chosen name that is not in the list shows All projects, without storing that.\nfunction syncBoardPicker() {\n  const select = document.getElementById(\"board-project\");\n  if (document.activeElement === select) {\n    return false;\n  }\n  const names = [\"\", ...projectNames()];\n  if (JSON.stringify(Array.from(select.options, (option) => option.value)) !== JSON.stringify(names)) {\n    select.replaceChildren(...names.map((name) => {\n      const option = document.createElement(\"option\");\n      option.value = name;\n      option.textContent = name === \"\" ? BoardTexts.allProjects : name;\n      return option;\n    }));\n  }\n  const project = names.includes(selectedProject) ? selectedProject : \"\";\n  select.value = project;\n  const changed = project !== shownProject;\n  shownProject = project;\n  return changed;\n}\n\n// The cards are rebuilt only when the filter changed, so a card pressed while the select loses focus still opens.\nfunction applyBoardProjects() {\n  if (syncBoardPicker()) {\n    renderBoard();\n  }\n}\n\nfunction chooseBoardProject(name) {\n  selectedProject = name;\n  shownProject = name;\n  saveProject(name);\n  renderBoard();\n}\n\n// The hand fixtures without the drop-down load this file too, so a missing select is fine here.\nconst boardProjectSelect = document.getElementById(\"board-project\");\nboardProjectSelect?.addEventListener(\"change\", () => chooseBoardProject(boardProjectSelect.value));\nboardProjectSelect?.addEventListener(\"blur\", applyBoardProjects);\n\nfunction renderBoard() {\n  syncBoardPicker();\n  if (boardText === null) {\n    return; // no board answer yet: Loading… stays\n  }\n  const shown = shownProject ? boardJobs.filter((job) => job.project === shownProject) : boardJobs;\n  const stuck = shown.filter((job) => job.stage === \"needs-human\");\n  const nodes = stuck.length > 0 ? [renderStuck(stuck)] : [];\n  if (boardJobs.length === 0) {\n    nodes.push(element(\"p\", \"empty\", BoardTexts.noJobs));\n  } else if (shown.length === 0) {\n    nodes.push(element(\"p\", \"empty\", BoardTexts.noProjectJobs));\n  } else {\n    const stages = element(\"div\", \"stages\");\n",
+                "    }\n  }\n  return [...names].sort();\n}\n\nfunction renderFilter(names) {\n  const filter = document.getElementById(\"board-filter\");\n  filter.hidden = names.length < 2;\n  const buttons = [];\n  for (const name of [\"\", ...names]) {\n    const button = element(\"button\", \"filter-button\", name || BoardTexts.allProjects);\n    button.type = \"button\";\n    button.setAttribute(\"aria-pressed\", name === selectedProject ? \"true\" : \"false\");\n    button.addEventListener(\"click\", () => {\n      selectedProject = name;\n      saveProject(name);\n      renderBoard();\n    });\n    buttons.push(button);\n  }\n  filter.replaceChildren(...buttons);\n}\n\nfunction renderBoard() {\n  const names = projectNames();\n  if (selectedProject && !names.includes(selectedProject)) {\n    selectedProject = \"\";\n  }\n  renderFilter(names);\n  const shown = selectedProject ? boardJobs.filter((job) => job.project === selectedProject) : boardJobs;\n  const stuck = shown.filter((job) => job.stage === \"needs-human\");\n  const nodes = stuck.length > 0 ? [renderStuck(stuck)] : [];\n  if (boardJobs.length === 0) {\n    nodes.push(element(\"p\", \"empty\", BoardTexts.noJobs));\n  } else {\n    const stages = element(\"div\", \"stages\");\n"),
+            ("  openedFromBoard = false;\n  leaveJob();\n  applyBoardProjects();\n  window.scrollTo(0, boardScroll);\n  pollBoard();\n",
+                "  openedFromBoard = false;\n  leaveJob();\n  window.scrollTo(0, boardScroll);\n  pollBoard();\n"),
             // #31: a card chip reads "<reviewer> · <state>" in lower case.
             ("// On the card a chip reads \"<reviewer> · <state>\" in lower case, so pending, pass, changes and unknown values differ\n// without colour; on the job page it reads \"<reviewer> <value>\" as the value is.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key + \" · \" + String(value).toLowerCase();\n",
                 "// On the card a chip shows only its reviewer (the value is in title); on the job page it also shows the value.\nfunction chipText(key, value, visible) {\n  return visible ? key + \" \" + value : key;\n"),
@@ -640,14 +656,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v46\";";
+        block[0] = "const CacheVersion = \"v47\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v46\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v47\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
@@ -687,6 +703,15 @@ public sealed class WebAssetSplitTests
         "      <h2 class=\"usage-title\" id=\"usage-title\">Plan usage</h2>",
         "      <div class=\"usage-body\" id=\"usage-body\"></div>",
         "    </section>",
+    ];
+
+    // #1036: the Project drop-down on the board.
+    private static readonly string[] BoardPicker =
+    [
+        "      <div class=\"backlog-picker\" id=\"board-filter\">",
+        "        <label for=\"board-project\">Project</label>",
+        "        <select id=\"board-project\"></select>",
+        "      </div>",
     ];
 
     // #475: the nav's last item and the More menu now, and the two tabs develop had in their place.
@@ -740,6 +765,12 @@ public sealed class WebAssetSplitTests
         Assert.True(card >= 0);
         Assert.Equal(UsageCard, index.GetRange(card, UsageCard.Length));
         index.RemoveRange(card, UsageCard.Length);
+        // #1036: the Project drop-down in the place of the project pills.
+        int picker = index.IndexOf(BoardPicker[0]);
+        Assert.True(picker >= 0);
+        Assert.Equal(BoardPicker, index.GetRange(picker, BoardPicker.Length));
+        index.RemoveRange(picker, BoardPicker.Length);
+        index.Insert(picker, "      <div class=\"filter\" id=\"board-filter\" role=\"group\" aria-label=\"Filter by project\" hidden></div>");
         Assert.Equal(develop, index);
     }
 

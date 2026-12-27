@@ -286,7 +286,7 @@ public sealed partial class WebAppTests
         Assert.Contains("<main id=\"board\" hidden>", html, StringComparison.Ordinal);
         Assert.Contains("<main id=\"job\" hidden></main>", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"live-status\" id=\"board-status\">", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"board-filter\"", html, StringComparison.Ordinal);
+        Assert.Contains("<select id=\"board-project\"></select>", html, StringComparison.Ordinal);
         Assert.Contains("<div id=\"board-content\"></div>", html, StringComparison.Ordinal);
         int board = html.IndexOf("<script src=\"/board.js\" defer></script>", StringComparison.Ordinal);
         int app = html.IndexOf("<script src=\"/app.js\" defer></script>", StringComparison.Ordinal);
@@ -429,9 +429,8 @@ public sealed partial class WebAppTests
         Assert.Contains("localStorage.getItem(ProjectKey)", js, StringComparison.Ordinal);
         Assert.Contains("localStorage.setItem(ProjectKey, name);", js, StringComparison.Ordinal);
         Assert.Contains("allProjects: \"All projects\"", js, StringComparison.Ordinal);
-        Assert.Contains("filter.hidden = names.length < 2;", js, StringComparison.Ordinal);
-        Assert.Contains("if (selectedProject && !names.includes(selectedProject)) {", js, StringComparison.Ordinal);
-        Assert.Contains("boardJobs.filter((job) => job.project === selectedProject)", js, StringComparison.Ordinal);
+        Assert.Contains("names.includes(selectedProject) ? selectedProject : \"\";", js, StringComparison.Ordinal);
+        Assert.Contains("boardJobs.filter((job) => job.project === shownProject)", js, StringComparison.Ordinal);
     }
 
     [Fact]
