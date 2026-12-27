@@ -48,9 +48,13 @@ public sealed class WebAssetSplitTests
             // #232: "from 1 job" for every kind, and the row's hidden "Estimate: ".
             ("  all: { one: \"job\", many: \"jobs\" },\n",
                 "  all: { one: \"all job\", many: \"all jobs\" },\n"),
-            ("// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null. A hidden\n// \"Estimate: \" comes first, for screen readers.\nfunction estimateLine(estimate) {",
-                "// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null.\nfunction estimateLine(estimate) {"),
-            ("  const line = element(\"span\", \"estimate\");\n  line.appendChild(element(\"span\", \"visually-hidden\", Texts.estimate));\n  line.append(parts.join(\" · \"));\n  return line;\n",
+            ("// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null."
+                + " A hidden\n// \"Estimate: \" comes first, for screen readers.\nfunction estimateLine(estimate) {",
+                "// A row's short line: \"~35 min · ~6M tokens · 12 jobs\", without the token part when tokens is null."
+                + "\nfunction estimateLine(estimate) {"),
+            ("  const line = element(\"span\", \"estimate\");\n"
+                + "  line.appendChild(element(\"span\", \"visually-hidden\", Texts.estimate));\n"
+                + "  line.append(parts.join(\" · \"));\n  return line;\n",
                 "  return element(\"span\", \"estimate\", parts.join(\" · \"));\n"),
             // #1036: the Project drop-down on the Jobs page instead of the pills.
             ("\n// The backlogs response, whose estimates are kept (keepEstimates); throws on a network error or an error status.\n// Its project names go to the Jobs page's Project drop-down (board.js).\nasync function fetchBacklogs() {\n  estimateRequest += 1;\n",
