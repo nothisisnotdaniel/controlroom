@@ -167,3 +167,18 @@ hand with `Browser/story-retry.html` (after any change to the story functions in
 browser and wait until `#result` no longer shows `Running` (it must show `PASS`). It loads the real `app.js` with
 stand-ins for the RoomKit globals and a fake `authFetch` that serves queued `/api/story` answers and counts calls;
 each step calls `loadStory` or `refreshStory` directly, as live.js does, and waits on its promise, never on a timer.
+
+## Safety rule
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+
+- GitHub backlogs (#193, `docs/backlog.md`): the server runs the factory's `job.py` only through RoomKit
+  (`IJobPyRunner`): `<root>/factory/tools/job.py` by the config key `FACTORY_PYTHON` (default `python3`, `python`
+  on Windows) with a fixed argument list and no shell, in the factory root: `backlog show --project=<P> --stories` from
+  RoomKit's watcher (once at start, then every 30 s) and every write of `/api/backlog/change` (order, stop line,
+  approve, done, drop, add, capture, title, story, note and category, with the story text on job.py's stdin). Requests
+  read only the watcher's memory (one `GithubBacklogReader.Snapshot()` per request), never run job.py and never read
+  such a project's `backlog.md`; file projects never run it. Since RoomKit 0.7.1 the `factory` row counts too (#211):
+  with `"backlog": "github"` the factory is read the same way (`--project=factory`); without it the factory keeps its
+  file backlog and never runs job.py. job.py inherits RoomKit's whole environment (it needs `gh`'s login and `PATH`), so
+  `FACTORY_PYTHON` and that environment are trusted operator input.

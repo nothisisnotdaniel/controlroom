@@ -73,3 +73,21 @@ The pull request checks are in `docs/pull-requests.md`; the release blocks on Ba
   on the `security list-keychains -d user` search list, keeping the others in order; `check <keychain> <sha1>`
   through `find-identity -p codesigning` without `-v`; never prints `security`'s output, no password argument; exit 1
   on a `security` failure, 2 on wrong usage); `.github/signing/entitlements.plist`.
+
+## Signing rule
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+"Both scripts" are `launch-agent.sh` and `updater.sh` (`docs/scripts.md`).
+
+- Release signing (self-signed certificate, no Developer ID or notarization) is off until `signing-cert.sha1` (the
+  certificate's SHA-1 fingerprint) is committed at the repo root. The rule everywhere: a regular file (not a
+  symlink) of exactly 40 hex characters plus at most one trailing line break; missing is off, present but invalid
+  always fails. Once on, `check_and_extract` (both scripts) runs `codesign --verify --strict` with
+  `-R=identifier "ControlRoom.Server" and certificate leaf = H"<sha1>"` on the server and
+  `-R=certificate leaf = H"<sha1>"` on every top-level `*.dylib` and `createdump`; a failure or no absolute
+  `codesign` on `PATH` is the check-failed result. `SIGNING_CERT_SHA1` is set only from the file, never from the
+  environment. `install --release` reads `<repo>/signing-cert.sha1` before any download and writes its copy
+  `<support>/signing-cert.sha1` (`0600`, `put_file`; removed when signing is off and with the updater); the updater
+  reads that copy (must be `0600`, owned by the user, not a symlink, else `check_failed`). The private key is only
+  in the `SIGNING_CERT_P12`/`SIGNING_CERT_PASSWORD` secrets and a per-run temp keychain. The pin covers only the
+  Mach-O files (identity for macOS permissions), not the managed `*.dll` files: it is not tamper protection.

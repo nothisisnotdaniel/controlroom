@@ -104,7 +104,7 @@ public sealed class NotesWebAppTests
     [Fact]
     public void Docs_DescribeTheNoteAction()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("backlog-writes.md");
 
         Assert.Contains("and `note` (on a numbered open", text, StringComparison.Ordinal);
         Assert.Contains("at most 1000", text, StringComparison.Ordinal);
@@ -122,18 +122,6 @@ public sealed class NotesWebAppTests
         int to = text.IndexOf(end, from + start.Length, StringComparison.Ordinal);
         Assert.True(to > from, end);
         return text[from..to];
-    }
-
-    private static string RepoFolder()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "ControlRoom.slnx")))
-        {
-            current = current.Parent;
-        }
-
-        Assert.NotNull(current);
-        return current.FullName;
     }
 
     private static async Task<string> Fetch(string path)

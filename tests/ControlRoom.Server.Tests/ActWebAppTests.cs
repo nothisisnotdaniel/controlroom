@@ -221,7 +221,7 @@ public sealed class ActWebAppTests
     [Fact]
     public void Docs_StateTheWriteRuleRouteMethodRuleAndSchema()
     {
-        string text = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md"));
+        string text = RepoDocs.Doc("job-page.md");
 
         Assert.Contains("`human.json`", text, StringComparison.Ordinal);
         Assert.Contains("`POST /api/job/act`", text, StringComparison.Ordinal);
@@ -230,7 +230,7 @@ public sealed class ActWebAppTests
             StringComparison.Ordinal);
         Assert.Contains("{\"action\":\"rework\",\"round\":R,\"note\":\"…\",\"requested\":\"…\"}", text,
             StringComparison.Ordinal);
-        Assert.Contains("`act.js`", RepoDocs.Doc("job-page.md"), StringComparison.Ordinal);
+        Assert.Contains("`act.js`", text, StringComparison.Ordinal);
     }
 
     [Fact]

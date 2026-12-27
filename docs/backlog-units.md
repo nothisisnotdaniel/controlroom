@@ -3,8 +3,7 @@
 The server units that read, plan, change and serve backlogs and stories.
 Moved word for word from the Layout part of `CLAUDE.md` (#237).
 
-"The claim reads above" of `ClaimWatcher` are the rule "Other machines' item claims (#409)" under Safety rules in
-`CLAUDE.md`.
+"The claim reads above" of `ClaimWatcher` are the rule "Other machines' item claims (#409)" under "Claim reads" below.
 
 - `BacklogReader` (safe `backlog.md` read),
 - `BacklogParser` (lines to entries, old and numbered `[#N](…)` format; `StopLineText`, `IsStopLine` and
@@ -53,3 +52,19 @@ Moved word for word from the Layout part of `CLAUDE.md` (#237).
 - `TasksEndpoint` (`GET /api/tasks`: every `[h]` line as `{project, version, line, number, title, rest, story, after}`
   split into `ready` and `waiting` by `BacklogWaiting` (`after` only the unmet dependencies, `project` always set),
   plus `unreadable` names, `no-store`; project order, then file order),
+
+## Claim reads
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+
+- Other machines' item claims (#409, `ClaimWatcher`): a hosted service, never a request, runs every 60 s in each
+  project repo and in the factory root (both only when `git remote` lists `origin`, at most once per repo per
+  minute) the read-only `ls-remote origin refs/factory/claims/*`, then (only when a ref is new or changed)
+  `fetch --no-tags --quiet origin +refs/factory/claims/*:refs/factory/remote-claims/*` (it writes only
+  `refs/factory/remote-claims/*`; the repo's own `reference-transaction` hook may run), `cat-file -t <sha>`,
+  `cat-file -s <sha>` and `log -1 --format=%B <sha>` (the sha only 40 or 64 lower-case hex from `ls-remote`; only a
+  `commit` is read, any other object type keeps the claim with unknown fields, so a tag is never peeled). It never
+  pushes, deletes or writes a claim. A ref name counts only as `refs/factory/claims/<1-6 digits>`, at most 200 per repo;
+  a message over 4 KiB keeps the claim with unknown fields; `Job` only by `JobReader.IdPattern`, `Machine` cleaned
+  (category C removed, at most 120 chars), `Claimed` only `YYYY-MM-DDTHH:MM:SSZ`. A failed read keeps the last claims
+  marked stale (a fixed log text, no path); claims older than 10 min are dropped.

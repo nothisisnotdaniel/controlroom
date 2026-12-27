@@ -2,12 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace ControlRoom.Server.Tests;
 
-/// <summary>AC-9, AC-11: ControlRoom works the week out itself and starts no Python. The server code, the week
-/// files, the This week rule in <c>CLAUDE.md</c> and <c>README.md</c> hold none of the runner's names or a job.py
-/// call; every process the server starts is git. This file and <c>WeekCases/README.md</c> are not checked.</summary>
+/// <summary>AC-9, AC-11: ControlRoom works the week out itself and starts no Python. The server code, the week files,
+/// the This week rule in <c>docs/week.md</c>, its short line in <c>CLAUDE.md</c> and <c>README.md</c> hold none of the
+/// runner's names or a job.py call; every process the server starts is git. This file and <c>WeekCases/README.md</c>
+/// are not checked.</summary>
 public sealed partial class WeekNoPythonTests
 {
     private static readonly string[] Banned = ["FACTORY_PYTHON", "IWeekRunner", "WeekRunner", "job.py week --"];
+
+    private const string RuleStart = "- This week (#192";
 
     private static readonly string[] WeekTests =
     [
@@ -33,8 +36,13 @@ public sealed partial class WeekNoPythonTests
                 .Select(word => Path.GetRelativePath(Repo, file) + ": " + word));
         }
 
-        hits.AddRange(Banned.Where(word => WeekRule().Contains(word, StringComparison.Ordinal))
-            .Select(word => "CLAUDE.md This week rule: " + word));
+        foreach (string file in new[] { "docs/week.md", "CLAUDE.md" })
+        {
+            string rule = RepoDocs.Bullet(file, RuleStart);
+            hits.AddRange(Banned.Where(word => rule.Contains(word, StringComparison.Ordinal))
+                .Select(word => file + " This week rule: " + word));
+        }
+
         Assert.Empty(hits);
     }
 
@@ -65,33 +73,15 @@ public sealed partial class WeekNoPythonTests
     }
 
     [Fact]
-    public void ClaudeMdRule_NamesTheConfigKeysAndBothGitCalls()
+    public void WeekDocRule_NamesTheConfigKeysAndBothGitCalls()
     {
-        string rule = WeekRule();
+        string rule = RepoDocs.Bullet("docs/week.md", RuleStart);
 
         Assert.Contains("FACTORY_PLANS_DIR", rule, StringComparison.Ordinal);
         Assert.Contains("FACTORY_DEVELOP_DIR", rule, StringComparison.Ordinal);
         Assert.Contains("tag --list v* --sort=-version:refname", rule, StringComparison.Ordinal);
         Assert.Contains("rev-list --count --merges --first-parent", rule, StringComparison.Ordinal);
         Assert.Contains("factory/jobs", rule, StringComparison.Ordinal);
-    }
-
-    /// <summary>The <c>CLAUDE.md</c> bullet that starts <c>This week (#192</c>: its line and the deeper indented ones
-    /// after it.</summary>
-    private static string WeekRule()
-    {
-        string[] lines = File.ReadAllText(Path.Combine(Repo, "CLAUDE.md")).Split('\n');
-        int start = Array.FindIndex(lines, line => line.TrimStart().StartsWith("- This week (#192", StringComparison.Ordinal));
-        Assert.True(start >= 0, "CLAUDE.md has no This week rule");
-        int indent = lines[start].Length - lines[start].TrimStart().Length;
-        int end = start + 1;
-        while (end < lines.Length && lines[end].Trim().Length > 0
-            && lines[end].Length - lines[end].TrimStart().Length > indent)
-        {
-            end++;
-        }
-
-        return string.Join('\n', lines[start..end]);
     }
 
     /// <summary>Every file under the folder, without <c>bin</c> or <c>obj</c> (a stale build copy is not code).</summary>

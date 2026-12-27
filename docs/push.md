@@ -31,3 +31,17 @@ Moved word for word from the Layout part of `CLAUDE.md` (#237).
 
 - `push.js` (Notifications section on the board: state texts, Turn on (permission only from the tap), done and update
   switches, Send test, Turn off),
+
+## Push files
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+Where a push may be sent and what it may hold is in `docs/server-safety.md`.
+
+- Push files live next to the token file (never in the factory root): `push-keys.json` (VAPID P-256 key pair,
+  a secret like the token) and `push.json` (subscriptions, `notifyDone`, `notifyUpdate` (default on) and
+  `updateNotified`, `updateResultNotified` (the last updater run sent)). Both `0600`, written atomically (`0600` temp
+  file, then rename); their folder must be `0700` and owned by the current user (created `0700` when missing; owner read
+  with `lstat` in `UnixOwner`). A symlinked, loose-mode or invalid file or folder (or one owned by someone else) makes
+  every `/api/push*` route return `500 {"error":"push_store"}` and is never overwritten. `POST /api/push/test` sends at
+  most once per 10 s server-wide (`PushTestLimiter` on `TimeProvider`); a call inside that window returns `429
+  {"error":"too_many_requests"}` and sends nothing.

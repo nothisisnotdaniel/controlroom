@@ -63,7 +63,8 @@ public sealed class UpdateLastCheckWebAppTests
         string updates = RepoDocs.Doc("updates.md");
         Assert.Contains("command, autoUpdate, channel, updateInterval, lastCheck}`", updates, StringComparison.Ordinal);
         Assert.Contains("RoomKit's `last-check` stamp", updates, StringComparison.Ordinal);
-        Assert.Contains("`last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)", text, StringComparison.Ordinal);
+        Assert.Contains("`last-check` is written only by the updater (`scripts/updater.sh`, `updater.ps1`)", updates,
+            StringComparison.Ordinal);
         Assert.Contains("`p.update-last-check`", RepoDocs.Doc("jobs-board.md"), StringComparison.Ordinal);
     }
 

@@ -69,3 +69,12 @@ RoomKit variables `--line`, `--card`, `--fg`, `--muted` and `--error`.
 `UsageWebAppTests` (markup, script order, texts and rules of `usage.js`) and the hand fixture
 `tests/ControlRoom.Server.Tests/Browser/usage-card.html`. `ServerFactory.PrwatchStatusFile` points a test's server
 at its own file; the default is a missing file under the test root.
+
+## Safety rule
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+
+- Plan usage (#26, `PlanUsageReader`, `docs/usage.md`): `GET /api/usage` reads one file, PRWatch's `status.json`
+  (config key `PRWATCH_STATUS_FILE`, never a request), as a regular file (no link, no FIFO) of at most 16 MiB, and
+  answers only the `planUsage` fields; it starts no process, no `claude` call and no network call, and reads no
+  credential.

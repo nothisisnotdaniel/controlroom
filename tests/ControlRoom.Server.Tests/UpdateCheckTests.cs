@@ -530,11 +530,7 @@ public sealed partial class UpdateCheckTests : IDisposable
         Assert.Equal("https://github.com/" + UpdateChecker.RepoSlug + "/releases/tag/", UpdateChecker.ReleasePrefix);
         Assert.Equal("https://api.github.com/repos/" + UpdateChecker.RepoSlug + "/releases?per_page=100", UpdateChecker.ListUrl);
 
-        string claude = File.ReadAllText(Path.Combine(RepoFolder(), "CLAUDE.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
-        int outbound = claude.IndexOf("  - The only outbound calls are", StringComparison.Ordinal);
-        Assert.True(outbound >= 0);
-        int end = claude.IndexOf("\n- **", outbound, StringComparison.Ordinal);
-        string rule = Whitespace().Replace(claude[outbound..end], " ");
+        string rule = RepoDocs.Bullet("docs/server-safety.md", "- The only outbound calls are");
         Assert.Contains("api.github.com", rule, StringComparison.Ordinal);
         Assert.Contains("A payload holds only `kind`, `project`, `job`, `stage`, `version`,", rule, StringComparison.Ordinal);
         string updates = RepoDocs.Doc("updates.md");
@@ -701,7 +697,4 @@ public sealed partial class UpdateCheckTests : IDisposable
 
     [GeneratedRegex("^RELEASES=\"https://github\\.com/([^/\"]+/[^/\"]+)/releases\"$", RegexOptions.Multiline)]
     private static partial Regex ReleasesLine();
-
-    [GeneratedRegex("\\s+")]
-    private static partial Regex Whitespace();
 }

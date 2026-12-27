@@ -121,3 +121,29 @@ Layout part, as of commit `90ed012`. A piece runs up to the first words of the n
 | - `scripts/restore.sh`: POSIX | `docs/scripts.md` |
 | - `scripts/updater.sh`: POSIX | `docs/scripts.md` |
 | - `.github/workflows/pull-request.yml` and | `docs/release-workflow.md` |
+
+## Safety rules (#239)
+
+The Safety rules part of `CLAUDE.md` as of commit `f5573b4`. A piece runs up to the first words of the next row.
+`CLAUDE.md` keeps one short line for each moved rule.
+
+| Piece starts with | File |
+|---|---|
+| - **Safety rules:** | `CLAUDE.md` |
+| - Estimates (#1030 | `docs/estimates.md` |
+| - GitHub backlogs (#193 | `docs/backlog.md` |
+| - The server never runs a shell command | `docs/server-safety.md` |
+| - Plan usage (#26 | `docs/usage.md` |
+| - This week (#192, #202 | `docs/week.md` |
+| - Other machines' item claims (#409 | `docs/backlog-units.md` |
+| - The factory's own backlog (#147 | `docs/backlog-writes.md` |
+| - Paths come only from | `docs/server-safety.md` |
+| - Writes are limited to | `docs/backlog-writes.md` |
+| - `POST /api/job/act` (body | `docs/job-page.md` |
+| - Text from files (backlog lines | `docs/server-safety.md` |
+| - Push files live next to | `docs/push.md` |
+| - Backlog worktrees live in | `docs/backlog-writes.md` |
+| - Update files live in | `docs/updates.md` |
+| - The only outbound calls are | `docs/server-safety.md` |
+| - Scripts (`launch-agent.sh` | `docs/scripts.md` |
+| - Release signing (self-signed | `docs/release-workflow.md` |

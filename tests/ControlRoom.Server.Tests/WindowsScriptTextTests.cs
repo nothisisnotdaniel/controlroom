@@ -3,9 +3,9 @@ using System.Text.RegularExpressions;
 namespace ControlRoom.Server.Tests;
 
 /// <summary>The Windows texts of #154, read as text: the update hint in the served <c>board.js</c>, the Windows part of
-/// CLAUDE.md's Scripts rule, and the updater error and status sentences of the PowerShell scripts (byte-identical to
-/// RoomKit 0.8.0, <c>RoomKitScriptTests</c>). Statements are matched with whitespace collapsed, never line
-/// breaks.</summary>
+/// the Scripts rule in <c>docs/scripts.md</c>, and the updater error and status sentences of the PowerShell scripts
+/// (byte-identical to RoomKit 0.8.0, <c>RoomKitScriptTests</c>). Statements are matched with whitespace collapsed,
+/// never line breaks.</summary>
 public sealed partial class WindowsScriptTextTests
 {
     private const string PolicyStep = "Set-ExecutionPolicy -Scope Process RemoteSigned";
@@ -44,13 +44,9 @@ public sealed partial class WindowsScriptTextTests
     }
 
     [Fact]
-    public void ClaudeMd_ScriptsRuleListsTheOutboundCallsOfBothPowerShellScripts()
+    public void ScriptsDoc_ScriptsRuleListsTheOutboundCallsOfBothPowerShellScripts()
     {
-        string text = Collapse(File.ReadAllText(Path.Combine(RepoCopy.RepoFolder(), "CLAUDE.md")));
-        int start = text.IndexOf("- Scripts (`launch-agent.sh`, `updater.sh`)", StringComparison.Ordinal);
-        int end = text.IndexOf("- Release signing", start + 1, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, "CLAUDE.md has the Scripts rule");
-        string rule = text[start..end];
+        string rule = RepoDocs.Bullet("docs/scripts.md", "- Scripts (`launch-agent.sh`, `updater.sh`)");
 
         foreach (string part in new[]
                  {

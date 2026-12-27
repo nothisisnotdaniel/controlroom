@@ -57,3 +57,10 @@ will use, worked out from the factory's past jobs (#1030).
 
 `tests/ControlRoom.Server.Tests/Browser/estimate.html` checks the rendered texts in a browser: open it by hand after a
 change to these functions; `#result` must show `PASS`.
+
+## Safety rule
+
+Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
+
+- Estimates (#1030, `docs/estimates.md`): the server never runs job.py for the estimate; RoomKit works it out from
+  the jobs' `state.json` files, in the records clone too, `factory/records.json` and the story files.
