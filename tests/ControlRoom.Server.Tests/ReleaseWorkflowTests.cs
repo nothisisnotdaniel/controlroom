@@ -11,10 +11,11 @@ using static ControlRoom.Server.Tests.WorkflowYaml;
 namespace ControlRoom.Server.Tests;
 
 /// <summary><c>.github/workflows/release.yml</c>, README, CLAUDE.md and the docs files that took its text
-/// (<c>docs/release-workflow.md</c>, <c>docs/scripts.md</c>, <c>docs/updates.md</c>), read as text: the trigger,
-/// the version job's <c>if:</c>, the seven jobs (<c>changes</c>, then <c>version</c>, then the tests in two parts per OS (<c>windows-tests</c>,
-/// <c>macos-tests</c>), then <c>windows</c> and <c>macos</c> in parallel, then <c>release</c>), every permission block, the SHA pins, PR fields and hashes only through <c>env:</c>, and the
-/// steps of each job in order.</summary>
+/// (<c>docs/release-workflow.md</c>, <c>docs/scripts.md</c>, <c>docs/updates.md</c>), read as text: the trigger, the
+/// version job's <c>if:</c>, the seven jobs (<c>changes</c>, then <c>version</c>, then the tests in two parts per OS
+/// (<c>windows-tests</c>, <c>macos-tests</c>), then <c>windows</c> and <c>macos</c> in parallel, then <c>release</c>),
+/// every permission block, the SHA pins, PR fields and hashes only through <c>env:</c>, and the steps of each job in
+/// order.</summary>
 public sealed partial class ReleaseWorkflowTests
 {
     private const string Slug = "nothisisnotdaniel/controlroom";
@@ -43,7 +44,8 @@ public sealed partial class ReleaseWorkflowTests
         string yaml = Workflow();
 
         // The job's if: (indented four spaces); the only other if: is the keychain cleanup's always().
-        string condition = Assert.Single(yaml.Split('\n'), line => line.StartsWith("    if:", StringComparison.Ordinal));
+        string condition = Assert.Single(yaml.Split('\n'),
+            line => line.StartsWith("    if:", StringComparison.Ordinal));
         Assert.Equal(
             ["if: always()"],
             yaml.Split('\n').Where(line => line.TrimStart().StartsWith("if:", StringComparison.Ordinal)
@@ -131,10 +133,13 @@ public sealed partial class ReleaseWorkflowTests
             "if [ \"${#MERGE_SHA}\" -ne 40 ]; then",
             "if [ \"$(git rev-parse HEAD)\" != \"$MERGE_SHA\" ]; then",
             "if ! git merge-base --is-ancestor \"$MERGE_SHA\" origin/main; then",
-            "          else\n            echo \"Only a push to develop or a merged release pull request makes a release\" >&2\n            exit 1\n",
+            "          else\n"
+                + "            echo \"Only a push to develop or a merged release pull request makes a release\" >&2\n"
+                + "            exit 1\n",
             "if ! TAGS=\"$(git tag --list 'v*')\"; then echo \"Could not list the tags\" >&2; exit 1; fi\n",
             "if [ \"$GITHUB_EVENT_NAME\" = \"push\" ]; then",
-            "RELEASE_VERSION=\"$(printf '%s\\n' \"$TAGS\" | sh .github/scripts/develop-version.sh \"$GITHUB_RUN_NUMBER\")\"",
+            "RELEASE_VERSION=\"$(printf '%s\\n' \"$TAGS\" | "
+                + "sh .github/scripts/develop-version.sh \"$GITHUB_RUN_NUMBER\")\"",
             "RELEASE_TARGET=\"$GITHUB_SHA\"",
             "RELEASE_VERSION=\"$(printf '%s\\n' \"$TAGS\" | sh .github/scripts/release-version.sh \"$PR_TITLE\")\"",
             "RELEASE_TARGET=\"$MERGE_SHA\"",
@@ -142,7 +147,8 @@ public sealed partial class ReleaseWorkflowTests
             "echo \"RELEASE_TARGET=$RELEASE_TARGET\" >> \"$GITHUB_OUTPUT\"",
             "dotnet test -c Release --filter \"$TEST_FILTER\"\n",
             "dotnet test -c Release --filter \"$TEST_FILTER\"\n",
-            "dotnet publish src/ControlRoom.Server -c Release -r osx-arm64 --self-contained -p:Version=\"$RELEASE_VERSION\"",
+            "dotnet publish src/ControlRoom.Server -c Release -r osx-arm64 --self-contained "
+                + "-p:Version=\"$RELEASE_VERSION\"",
             "ACTUAL=\"$(\"$RUNNER_TEMP/publish/ControlRoom.Server\" version)\"",
             "if [ \"$ACTUAL\" != \"ControlRoom $RELEASE_VERSION\" ]; then",
             "NAME=\"controlroom-$RELEASE_VERSION-osx-arm64\"",
@@ -153,12 +159,16 @@ public sealed partial class ReleaseWorkflowTests
             "uses: actions/attest-build-provenance@",
             "subject-path: |\n            dist/controlroom-${{ env.RELEASE_VERSION }}-osx-arm64.tar.gz",
             "case \"$RELEASE_VERSION\" in\n            *-*) PRERELEASE=\"--prerelease\" ;;",
-            "gh release create \"v$RELEASE_VERSION\" \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" dist/SHA256SUMS ",
+            "gh release create \"v$RELEASE_VERSION\" \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" "
+                + "dist/SHA256SUMS ",
             "--target \"$RELEASE_TARGET\" $PRERELEASE",
             "- name: Prune old prereleases\n        continue-on-error: true\n",
             "case \"$RELEASE_VERSION\" in\n",
-            "*-*)\n              echo \"Version $RELEASE_VERSION is a prerelease; nothing to prune\"\n              exit 0\n",
-            "if ! TAGS=\"$(gh release list --limit 1000 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName')\"; then echo \"Could not list the prereleases\" >&2; exit 1; fi\n",
+            "*-*)\n              echo \"Version $RELEASE_VERSION is a prerelease; nothing to prune\"\n"
+                + "              exit 0\n",
+            "if ! TAGS=\"$(gh release list --limit 1000 --json tagName,isPrerelease "
+                + "--jq '.[] | select(.isPrerelease) | .tagName')\"; then "
+                + "echo \"Could not list the prereleases\" >&2; exit 1; fi\n",
             "set -o pipefail\n",
             "printf '%s\\n' \"$TAGS\" |\n",
             "sh .github/scripts/old-prereleases.sh \"$RELEASE_VERSION\" |",
@@ -197,7 +207,8 @@ public sealed partial class ReleaseWorkflowTests
         // One gh release create for stable releases and prereleases alike (only $PRERELEASE differs).
         Assert.Single(Regex.Matches(yaml, "gh release create "));
         Assert.Contains(
-            "gh release create \"v$RELEASE_VERSION\" \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" dist/SHA256SUMS "
+            "gh release create \"v$RELEASE_VERSION\" \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" "
+            + "dist/SHA256SUMS "
             + "\"dist/controlroom-$RELEASE_VERSION-win-x64.zip\" --title ", yaml, StringComparison.Ordinal);
         // The two signing secrets and the four dotnet steps' GITHUB_TOKEN.
         Assert.Equal(6, Regex.Matches(yaml, "secrets\\.").Count);
@@ -259,8 +270,9 @@ public sealed partial class ReleaseWorkflowTests
 
         Assert.Equal(expected.Values.Sum(names => names.Length), dotnetSteps);
         // Only on the steps: never in a job-level or workflow-level env:, never elsewhere.
-        Assert.Equal(dotnetSteps, yaml.Split('\n').Count(line => line.Contains("NuGetPackageSourceCredentials", StringComparison.Ordinal)
-            && !line.TrimStart().StartsWith('#')));
+        Assert.Equal(dotnetSteps, yaml.Split('\n')
+            .Count(line => line.Contains("NuGetPackageSourceCredentials", StringComparison.Ordinal)
+                && !line.TrimStart().StartsWith('#')));
         Assert.Equal(dotnetSteps, Regex.Matches(yaml, Regex.Escape("${{ secrets.GITHUB_TOKEN }}")).Count);
         Assert.DoesNotContain("packages: write", yaml, StringComparison.Ordinal);
     }
@@ -295,11 +307,13 @@ public sealed partial class ReleaseWorkflowTests
             Assert.Single(Regex.Matches(sums, Regex.Escape(name)));
             Assert.Single(Regex.Matches(Step(release, "Create GitHub release"), Regex.Escape(name)));
             Assert.Single(Regex.Matches(Step(release, "Attest build provenance"),
-                Regex.Escape(name.Replace("$RELEASE_VERSION", "${{ env.RELEASE_VERSION }}", StringComparison.Ordinal))));
+                Regex.Escape(name.Replace("$RELEASE_VERSION", "${{ env.RELEASE_VERSION }}",
+                    StringComparison.Ordinal))));
         }
 
         string smoke = File.ReadAllText(Path.Combine(RepoFolder(), ".github", "scripts", "windows-release.ps1"));
-        AssertInOrder(smoke, ["-r win-x64 --self-contained", "'controlroom.exe','launch-agent.ps1','updater.ps1','wwwroot'",
+        AssertInOrder(smoke, ["-r win-x64 --self-contained",
+            "'controlroom.exe','launch-agent.ps1','updater.ps1','wwwroot'",
             "Copy-Item -LiteralPath", "CreateFromDirectory($package, $zip)", "ExtractToDirectory",
             "& $exe version", "'Factory Root'", "'--FactoryRoot',$root", "GetStringAsync('health')",
             "$health.version -cne $release", "@('/', 'index.html'), @('/app.css', 'app.css')",
@@ -334,7 +348,8 @@ public sealed partial class ReleaseWorkflowTests
 
         string[] lines = [.. yaml.Split('\n').Where(line => !line.TrimStart().StartsWith('#'))];
         Assert.DoesNotContain(lines, line => line.Contains("GITHUB_ENV", StringComparison.OrdinalIgnoreCase));
-        string[] envLines = [.. lines.Where(line => line.Contains("GITHUB_OUTPUT", StringComparison.OrdinalIgnoreCase))];
+        string[] envLines = [.. lines
+            .Where(line => line.Contains("GITHUB_OUTPUT", StringComparison.OrdinalIgnoreCase))];
         string[] written = [.. envLines.Select(line => GithubOutputWrite().Match(line)).Where(match => match.Success)
             .Select(match => match.Groups["name"].Value)];
         Assert.Equal(envLines.Length, written.Length);
@@ -346,13 +361,15 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Contains("ZIP_SHA256", keys);
         Assert.Contains("TARBALL_SHA256", keys);
         Assert.DoesNotContain("ROOMKIT_SHA256", keys);
-        Assert.All(written.Concat(keys), name => Assert.DoesNotContain(name, msBuildProperties, StringComparer.OrdinalIgnoreCase));
+        Assert.All(written.Concat(keys),
+            name => Assert.DoesNotContain(name, msBuildProperties, StringComparer.OrdinalIgnoreCase));
         Assert.Empty(BareVersionOrTarget().Matches(yaml));
 
         int version = yaml.IndexOf("\n      - name: Version\n", StringComparison.Ordinal);
         int test = yaml.IndexOf("\n      - name: Test\n", StringComparison.Ordinal);
         int publish = yaml.IndexOf("\n      - name: Publish\n", StringComparison.Ordinal);
-        Assert.True(version >= 0 && test > version && publish > test, "Test must come after Version and before Publish");
+        Assert.True(version >= 0 && test > version && publish > test,
+            "Test must come after Version and before Publish");
         Assert.Equal(CredentialEnv + TestStepBody, Step(JobBlock(yaml, "macos-tests"), "Test").TrimEnd('\n') + "\n");
         Assert.Contains("TEST_PART", keys);
     }
@@ -385,10 +402,12 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Equal(
             ["Publish", "Sign", "Verify signature", "Remove signing keychain", "Smoke check the published server"],
             names[publish..(publish + 5)]);
-        Assert.StartsWith("        if: always()\n        run: |\n", Step(yaml, "Remove signing keychain"), StringComparison.Ordinal);
+        Assert.StartsWith("        if: always()\n        run: |\n",
+            Step(yaml, "Remove signing keychain"), StringComparison.Ordinal);
         string remove = Step(yaml, "Remove signing keychain");
         Assert.Contains("if [ -e \"$RUNNER_TEMP/signing.keychain-db\" ]; then", remove, StringComparison.Ordinal);
-        Assert.Contains("security delete-keychain \"$RUNNER_TEMP/signing.keychain-db\"", remove, StringComparison.Ordinal);
+        Assert.Contains("security delete-keychain \"$RUNNER_TEMP/signing.keychain-db\"",
+            remove, StringComparison.Ordinal);
         Assert.Contains("rm -f \"$RUNNER_TEMP/signing.p12\"", remove, StringComparison.Ordinal);
     }
 
@@ -406,7 +425,8 @@ public sealed partial class ReleaseWorkflowTests
             + "          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}\n        run: |\n",
             sign, StringComparison.Ordinal);
         Assert.All(RunBlocks(yaml), run => Assert.DoesNotContain("secrets.", run, StringComparison.Ordinal));
-        Assert.StartsWith(CredentialEnv + "        run: |\n", Step(JobBlock(yaml, "macos-tests"), "Test"), StringComparison.Ordinal);
+        Assert.StartsWith(CredentialEnv + "        run: |\n",
+            Step(JobBlock(yaml, "macos-tests"), "Test"), StringComparison.Ordinal);
         Assert.DoesNotContain("secrets", TopLevelBlock(yaml, "jobs:").Split("    steps:")[0], StringComparison.Ordinal);
         Assert.DoesNotContain("set -x", yaml, StringComparison.Ordinal);
         Assert.DoesNotContain("echo \"$SIGNING_CERT", yaml, StringComparison.Ordinal);
@@ -424,7 +444,8 @@ public sealed partial class ReleaseWorkflowTests
             "echo \"::warning::signing-cert.sha1 is missing, so this build is only ad-hoc signed\"",
             "exit 0",
             "if [ -z \"$SIGNING_CERT_P12\" ] || [ -z \"$SIGNING_CERT_PASSWORD\" ]; then",
-            "echo \"signing-cert.sha1 is committed, but the SIGNING_CERT_P12 or SIGNING_CERT_PASSWORD secret is empty\" >&2",
+            "echo \"signing-cert.sha1 is committed, but the SIGNING_CERT_P12 or SIGNING_CERT_PASSWORD "
+                + "secret is empty\" >&2",
             "exit 1",
             "KEYCHAIN=\"$RUNNER_TEMP/signing.keychain-db\"",
         ];
@@ -445,9 +466,11 @@ public sealed partial class ReleaseWorkflowTests
             "chmod 600 \"$P12\"",
             "security create-keychain -p \"$KEYCHAIN_PASSWORD\" \"$KEYCHAIN\"",
             "security unlock-keychain -p \"$KEYCHAIN_PASSWORD\" \"$KEYCHAIN\"",
-            "security import \"$P12\" -k \"$KEYCHAIN\" -f pkcs12 -P \"$SIGNING_CERT_PASSWORD\" -T /usr/bin/codesign > /dev/null",
+            "security import \"$P12\" -k \"$KEYCHAIN\" -f pkcs12 -P \"$SIGNING_CERT_PASSWORD\" "
+                + "-T /usr/bin/codesign > /dev/null",
             "rm -f \"$P12\"",
-            "security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k \"$KEYCHAIN_PASSWORD\" \"$KEYCHAIN\" > /dev/null",
+            "security set-key-partition-list -S apple-tool:,apple:,codesign: -s "
+                + "-k \"$KEYCHAIN_PASSWORD\" \"$KEYCHAIN\" > /dev/null",
             "for file in \"$PUBLISH\"/*.dylib \"$PUBLISH/createdump\"; do",
             "codesign --force --options runtime --timestamp=none --keychain \"$KEYCHAIN\" --sign \"$SHA1\" \"$file\"",
             "done",
@@ -472,7 +495,8 @@ public sealed partial class ReleaseWorkflowTests
             "security import \"$P12\"",
             "security set-key-partition-list ",
             "if ! sh .github/scripts/signing-keychain.sh check \"$KEYCHAIN\" \"$SHA1\"; then\n",
-            "echo \"The SIGNING_CERT_P12 secret holds no code-signing identity with the fingerprint in signing-cert.sha1 "
+            "echo \"The SIGNING_CERT_P12 secret holds no code-signing identity with the "
+                + "fingerprint in signing-cert.sha1 "
                 + "($SHA1)\" >&2\n",
             "exit 1\n",
             "fi\n",
@@ -510,7 +534,8 @@ public sealed partial class ReleaseWorkflowTests
         Assert.DoesNotContain("KEYCHAIN_PASSWORD", script, StringComparison.Ordinal);
         Assert.DoesNotContain("set -x", script, StringComparison.Ordinal);
         Assert.DoesNotContain(" -p \"", script, StringComparison.Ordinal);
-        string[] calls = [.. yaml.Split('\n').Where(line => line.Contains("sh .github/scripts/signing-keychain.sh ", StringComparison.Ordinal)
+        string[] calls = [.. yaml.Split('\n')
+            .Where(line => line.Contains("sh .github/scripts/signing-keychain.sh ", StringComparison.Ordinal)
                 && !line.TrimStart().StartsWith('#'))];
         Assert.Equal(3, calls.Length);
         Assert.All(calls, line =>
@@ -533,7 +558,8 @@ public sealed partial class ReleaseWorkflowTests
             "exit 0",
             "REQUIREMENT=\"designated => identifier \\\"ControlRoom.Server\\\" and certificate leaf = H\\\"$SHA1\\\"\"",
             "for file in \"$PUBLISH\"/*.dylib \"$PUBLISH/createdump\" \"$PUBLISH/ControlRoom.Server\"; do",
-            "codesign --verify --strict -R=\"identifier \\\"ControlRoom.Server\\\" and certificate leaf = H\\\"$SHA1\\\"\" \"$file\"",
+            "codesign --verify --strict -R=\"identifier \\\"ControlRoom.Server\\\" "
+                + "and certificate leaf = H\\\"$SHA1\\\"\" \"$file\"",
             "codesign --verify --strict -R=\"certificate leaf = H\\\"$SHA1\\\"\" \"$file\"",
             "INFO=\"$(codesign -dv \"$file\" 2>&1)\"",
             "grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\\([^)]*runtime[^)]*\\)'",
@@ -719,9 +745,11 @@ public sealed partial class ReleaseWorkflowTests
         });
 
         // The only job-level if: is the version job's.
-        Assert.Single(JobBlock(yaml, "version").Split('\n'), line => line.StartsWith("    if:", StringComparison.Ordinal));
+        Assert.Single(JobBlock(yaml, "version").Split('\n'),
+            line => line.StartsWith("    if:", StringComparison.Ordinal));
         Assert.All(Jobs.Where(job => job != "version"), job =>
-            Assert.DoesNotContain(JobBlock(yaml, job).Split('\n'), line => line.StartsWith("    if:", StringComparison.Ordinal)));
+            Assert.DoesNotContain(JobBlock(yaml, job).Split('\n'),
+                line => line.StartsWith("    if:", StringComparison.Ordinal)));
         Assert.Contains("\n    runs-on: ubuntu-latest\n", JobBlock(yaml, "release"), StringComparison.Ordinal);
         Assert.Contains("\n    runs-on: ubuntu-latest\n", JobBlock(yaml, "changes"), StringComparison.Ordinal);
         Assert.Contains("\n    runs-on: macos-15\n", JobBlock(yaml, "macos"), StringComparison.Ordinal);
@@ -740,7 +768,8 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Equal("changes", JobNames(yaml)[0]);
         Assert.Equal(
             "\n  changes:\n"
-            + "    # Decides whether a push needs the tests and builds; see the header. Fails open: any doubt says tests: true.\n"
+            + "    # Decides whether a push needs the tests and builds; see the header. "
+            + "Fails open: any doubt says tests: true.\n"
             + "    runs-on: ubuntu-latest\n"
             + "    permissions:\n"
             + "      contents: read\n"
@@ -770,10 +799,13 @@ public sealed partial class ReleaseWorkflowTests
 
         // #471: version needs changes; its if: skips a push only on tests: false and keeps the merged-PR branch.
         Assert.StartsWith(
-            "\n  version:\n    needs: changes\n    # A push to develop runs when changes says tests: true; a pull_request "
+            "\n  version:\n    needs: changes\n    # A push to develop runs when changes says tests: true; "
+            + "a pull_request "
             + "event runs only for a merged PR from\n    # develop in this repository.\n"
-            + "    if: (github.event_name == 'push' && needs.changes.outputs.tests == 'true') || (github.event.pull_request.merged "
-            + "== true && github.event.pull_request.head.ref == 'develop' && github.event.pull_request.head.repo.full_name "
+            + "    if: (github.event_name == 'push' && needs.changes.outputs.tests == 'true') || "
+            + "(github.event.pull_request.merged "
+            + "== true && github.event.pull_request.head.ref == 'develop' && "
+            + "github.event.pull_request.head.repo.full_name "
             + "== github.repository)\n    # macos-15 is an Apple silicon (arm64) runner; the first step checks it.\n",
             JobBlock(yaml, "version"), StringComparison.Ordinal);
 
@@ -828,7 +860,8 @@ public sealed partial class ReleaseWorkflowTests
         foreach (string job in new[] { "windows-tests", "macos-tests" })
         {
             string block = JobBlock(yaml, job);
-            Assert.Contains("\n    permissions:\n      contents: read\n      packages: read\n    strategy:\n", block, StringComparison.Ordinal);
+            Assert.Contains("\n    permissions:\n      contents: read\n      packages: read\n    strategy:\n",
+                block, StringComparison.Ordinal);
             // The only secret is the package feed credential on the test step.
             Assert.Single(Regex.Matches(block, "secrets"));
             Assert.Contains(CredentialLine + "\n", block, StringComparison.Ordinal);
@@ -842,7 +875,8 @@ public sealed partial class ReleaseWorkflowTests
                 + "          ref: ${{ needs.version.outputs.release_target }}\n"
                 + "          persist-credentials: false\n"
                 + "\n",
-                Step(block, job == "windows-tests" ? "Check out the release commit" : "Check out the release commit on macOS"));
+                Step(block, job == "windows-tests"
+                    ? "Check out the release commit" : "Check out the release commit on macOS"));
             Assert.Equal(
                 "        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1\n"
                 + "        with:\n"
@@ -894,8 +928,9 @@ public sealed partial class ReleaseWorkflowTests
             Assert.Equal(body, Step(macos, name));
         }
 
-        foreach ((string name, string body) in MovedStepBodies.Where(step => step.Name.StartsWith("Check out", StringComparison.Ordinal)
-                     || step.Name.StartsWith("Set up", StringComparison.Ordinal)))
+        foreach ((string name, string body) in MovedStepBodies
+                     .Where(step => step.Name.StartsWith("Check out", StringComparison.Ordinal)
+                         || step.Name.StartsWith("Set up", StringComparison.Ordinal)))
         {
             Assert.Equal(body, Step(tests, name));
         }
@@ -903,7 +938,8 @@ public sealed partial class ReleaseWorkflowTests
         // The two long signing steps, by the SHA-256 of their bodies before #169; their lines are checked one by
         // one in the Sign_* and VerifySignature_* tests.
         Assert.Equal("6b2e842d7e0e6389d41eba6cfa887cec6e5449da9678b944e0b9fc08151d455d", Sha256(Step(macos, "Sign")));
-        Assert.Equal("2fac1b196861cc5b0a4f42d99e49038ca9438e0231b443cc73ae4ad91f5b5050", Sha256(Step(macos, "Verify signature")));
+        Assert.Equal("2fac1b196861cc5b0a4f42d99e49038ca9438e0231b443cc73ae4ad91f5b5050",
+            Sha256(Step(macos, "Verify signature")));
 
         string release = JobBlock(yaml, "release");
         foreach (string run in RunBlocks(release))
@@ -950,7 +986,8 @@ public sealed partial class ReleaseWorkflowTests
 
         foreach (string job in Jobs)
         {
-            string[] uses = [.. JobBlock(yaml, job).Split('\n').Where(line => line.Contains("uses:", StringComparison.Ordinal))];
+            string[] uses = [.. JobBlock(yaml, job).Split('\n')
+                .Where(line => line.Contains("uses:", StringComparison.Ordinal))];
             Assert.All(uses, line => Assert.Matches(PinnedUse(), line));
             Assert.Equal(expected[job], uses.Select(line => line.Trim().Replace("- ", "", StringComparison.Ordinal)
                 .Split('@')[0]["uses: ".Length..]));
@@ -965,14 +1002,16 @@ public sealed partial class ReleaseWorkflowTests
         string windows = JobBlock(yaml, "windows");
 
         Assert.Contains(
-            "    outputs:\n      tarball_sha256: ${{ steps.hash.outputs.tarball_sha256 }}\n    env:\n", macos, StringComparison.Ordinal);
+            "    outputs:\n      tarball_sha256: ${{ steps.hash.outputs.tarball_sha256 }}\n    env:\n",
+            macos, StringComparison.Ordinal);
         string[] names = StepNames(macos);
         Assert.Equal(["Pack", "Hash the macOS files", "Save the verified macOS files"], names[^3..]);
         Assert.Equal(
             "        id: hash\n"
             + "        run: |\n"
             + "          set -o pipefail\n"
-            + "          TARBALL_SHA256=\"$(shasum -a 256 \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" | cut -d ' ' -f 1)\"\n"
+            + "          TARBALL_SHA256=\"$(shasum -a 256 \"dist/controlroom-$RELEASE_VERSION-osx-arm64.tar.gz\" "
+            + "| cut -d ' ' -f 1)\"\n"
             + "          echo \"tarball_sha256=$TARBALL_SHA256\" >> \"$GITHUB_OUTPUT\"\n"
             + "\n",
             Step(macos, "Hash the macOS files"));
@@ -985,7 +1024,8 @@ public sealed partial class ReleaseWorkflowTests
             + "          compression-level: 0\n",
             Step(macos, "Save the verified macOS files"));
 
-        Assert.Contains("    outputs:\n      zip_sha256: ${{ steps.hash.outputs.zip_sha256 }}\n", windows, StringComparison.Ordinal);
+        Assert.Contains("    outputs:\n      zip_sha256: ${{ steps.hash.outputs.zip_sha256 }}\n",
+            windows, StringComparison.Ordinal);
         Assert.Equal(
             ["Check out the release commit", "Set up .NET on Windows", "Build and smoke check the Windows ZIP",
                 "Hash the verified ZIP", "Save the verified ZIP"],
@@ -994,7 +1034,8 @@ public sealed partial class ReleaseWorkflowTests
             "        id: hash\n"
             + "        shell: bash\n"
             + "        run: |\n"
-            + "          ZIP_SHA256=\"$(sha256sum \"dist/controlroom-$RELEASE_VERSION-win-x64.zip\" | cut -d ' ' -f 1)\"\n"
+            + "          ZIP_SHA256=\"$(sha256sum \"dist/controlroom-$RELEASE_VERSION-win-x64.zip\" "
+            + "| cut -d ' ' -f 1)\"\n"
             + "          echo \"zip_sha256=$ZIP_SHA256\" >> \"$GITHUB_OUTPUT\"\n"
             + "\n",
             Step(windows, "Hash the verified ZIP"));
@@ -1034,8 +1075,10 @@ public sealed partial class ReleaseWorkflowTests
             + "        run: |\n",
             check, StringComparison.Ordinal);
         Assert.DoesNotContain("${{", Assert.Single(RunBlocks(check)), StringComparison.Ordinal);
-        Assert.StartsWith("        continue-on-error: true\n", Step(release, "Prune old prereleases"), StringComparison.Ordinal);
-        Assert.Contains("sh .github/scripts/old-prereleases.sh \"$RELEASE_VERSION\" |", release, StringComparison.Ordinal);
+        Assert.StartsWith("        continue-on-error: true\n",
+            Step(release, "Prune old prereleases"), StringComparison.Ordinal);
+        Assert.Contains("sh .github/scripts/old-prereleases.sh \"$RELEASE_VERSION\" |",
+            release, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -1068,7 +1111,8 @@ public sealed partial class ReleaseWorkflowTests
                 ["TARBALL_SHA256"] = ("controlroom-1.2.3-develop.4-osx-arm64.tar.gz", "tarball bytes"),
                 ["ZIP_SHA256"] = ("controlroom-1.2.3-develop.4-win-x64.zip", "zip bytes"),
             };
-            Dictionary<string, string> hashes = files.ToDictionary(pair => pair.Key, pair => Sha256(pair.Value.Content));
+            Dictionary<string, string> hashes =
+                files.ToDictionary(pair => pair.Key, pair => Sha256(pair.Value.Content));
             foreach ((string file, string content) in files.Values)
             {
                 File.WriteAllText(Path.Combine(dist, file), content);
@@ -1153,8 +1197,8 @@ public sealed partial class ReleaseWorkflowTests
     [InlineData("pull_request", "no tags", 0, "RELEASE_VERSION=0.2.0\nRELEASE_TARGET=" + MergeSha + "\n", "")]
     [InlineData("pull_request", "fails after a tag", 1, "", "Could not list the tags\n")]
     [InlineData("pull_request", "fails silently", 1, "", "Could not list the tags\n")]
-    public async Task VersionStep_FailsWhenGitFailsAndStillWorksWithOrWithoutTags(string eventName, string git, int exit,
-        string output, string error)
+    public async Task VersionStep_FailsWhenGitFailsAndStillWorksWithOrWithoutTags(string eventName, string git,
+        int exit, string output, string error)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -1223,7 +1267,8 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     /// <summary>The prune step (#195): a failing <c>gh release list</c>, with or without output, fails the step
-    /// before any delete; a good listing deletes exactly the old develop prereleases; a prerelease lists nothing.</summary>
+    /// before any delete; a good listing deletes exactly the old develop prereleases; a prerelease lists
+    /// nothing.</summary>
     [Theory]
     [InlineData("0.2.1", "0", 0)]
     [InlineData("0.2.1", "list", 1)]
@@ -1282,7 +1327,8 @@ public sealed partial class ReleaseWorkflowTests
             {
                 Assert.Equal("", errors);
                 Assert.Equal(
-                    "release list --limit 1000 --json tagName,isPrerelease --jq .[] | select(.isPrerelease) | .tagName\n"
+                    "release list --limit 1000 --json tagName,isPrerelease "
+                    + "--jq .[] | select(.isPrerelease) | .tagName\n"
                     + "release delete v0.2.1-develop.7 --cleanup-tag --yes\n"
                     + "release delete v0.1.9-develop.12 --cleanup-tag --yes\n",
                     calls);
@@ -1301,7 +1347,8 @@ public sealed partial class ReleaseWorkflowTests
         }
     }
 
-    /// <summary>Writes each fake program into <c>bin/</c> of the test's folder, executable, and returns that folder.</summary>
+    /// <summary>Writes each fake program into <c>bin/</c> of the test's folder, executable, and returns that
+    /// folder.</summary>
     [UnsupportedOSPlatform("windows")]
     private static string FakeBin(string folder, params (string Name, string Body)[] programs)
     {
@@ -1319,8 +1366,8 @@ public sealed partial class ReleaseWorkflowTests
 
     /// <summary>Runs a step's script as GitHub's default <c>run:</c> shell does (<c>bash -e</c>) in the folder, with
     /// only the given variables, HOME and a PATH that finds the fakes first.</summary>
-    private static async Task<(int Code, string Output, string Errors)> RunBash(string folder, string bin, string script,
-        Dictionary<string, string> env)
+    private static async Task<(int Code, string Output, string Errors)> RunBash(string folder, string bin,
+        string script, Dictionary<string, string> env)
     {
         string scriptFile = Path.Combine(folder, "step.sh");
         File.WriteAllText(scriptFile, script + "\n");
@@ -1402,7 +1449,8 @@ public sealed partial class ReleaseWorkflowTests
         Assert.True(File.Exists(Path.Combine(repo, "tests", "ControlRoom.Server.Tests", "TestPartsGuardTests.cs")));
     }
 
-    private static readonly string[] Jobs = ["changes", "version", "windows-tests", "macos-tests", "windows", "macos", "release"];
+    private static readonly string[] Jobs =
+        ["changes", "version", "windows-tests", "macos-tests", "windows", "macos", "release"];
 
     /// <summary>The package feed credential, the only line of each dotnet step's <c>env:</c> (#151).</summary>
     private const string CredentialLine =
@@ -1414,7 +1462,8 @@ public sealed partial class ReleaseWorkflowTests
     /// <c>shell: bash</c> first).</summary>
     private const string TestStepBody =
         "        run: |\n"
-        + "          if ! TEST_FILTER=\"$(sh .github/scripts/test-filter.sh .github/test-part-1.txt \"$TEST_PART\")\"; then\n"
+        + "          if ! TEST_FILTER=\"$(sh .github/scripts/test-filter.sh "
+        + ".github/test-part-1.txt \"$TEST_PART\")\"; then\n"
         + "            echo \"No test filter for part $TEST_PART from .github/test-part-1.txt\" >&2\n"
         + "            exit 1\n"
         + "          fi\n"
@@ -1436,14 +1485,17 @@ public sealed partial class ReleaseWorkflowTests
             + "\n"),
         ("Publish",
             CredentialEnv
-            + "        run: dotnet publish src/ControlRoom.Server -c Release -r osx-arm64 --self-contained -p:Version=\"$RELEASE_VERSION\" -o \"$RUNNER_TEMP/publish\"\n"
+            + "        run: dotnet publish src/ControlRoom.Server -c Release -r osx-arm64 "
+            + "--self-contained -p:Version=\"$RELEASE_VERSION\" -o \"$RUNNER_TEMP/publish\"\n"
             + "\n"),
         ("Remove signing keychain",
             "        if: always()\n"
             + "        run: |\n"
             + "          rm -f \"$RUNNER_TEMP/signing.p12\"\n"
             + "          if [ -e \"$RUNNER_TEMP/signing.keychain-db\" ]; then\n"
-            + "            sh .github/scripts/signing-keychain.sh remove \"$RUNNER_TEMP/signing.keychain-db\" || echo \"::warning::Could not take the signing keychain off the keychain search list\"\n"
+            + "            sh .github/scripts/signing-keychain.sh remove \"$RUNNER_TEMP/signing.keychain-db\" "
+            + "|| echo \"::warning::Could not take the signing keychain "
+            + "off the keychain search list\"\n"
             + "            security delete-keychain \"$RUNNER_TEMP/signing.keychain-db\"\n"
             + "          fi\n"
             + "\n"),
@@ -1451,13 +1503,15 @@ public sealed partial class ReleaseWorkflowTests
             "        run: |\n"
             + "          ACTUAL=\"$(\"$RUNNER_TEMP/publish/ControlRoom.Server\" version)\"\n"
             + "          if [ \"$ACTUAL\" != \"ControlRoom $RELEASE_VERSION\" ]; then\n"
-            + "            echo \"ControlRoom.Server version printed '$ACTUAL', expected 'ControlRoom $RELEASE_VERSION'\" >&2\n"
+            + "            echo \"ControlRoom.Server version printed '$ACTUAL', "
+            + "expected 'ControlRoom $RELEASE_VERSION'\" >&2\n"
             + "            exit 1\n"
             + "          fi\n"
             + "\n"),
         ("Pack",
             "        env:\n"
-            + "          # No ._ AppleDouble entries for extended attributes: the tarball holds only the publish output.\n"
+            + "          # No ._ AppleDouble entries for extended attributes: "
+            + "the tarball holds only the publish output.\n"
             + "          COPYFILE_DISABLE: \"1\"\n"
             + "        run: |\n"
             + "          NAME=\"controlroom-$RELEASE_VERSION-osx-arm64\"\n"

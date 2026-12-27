@@ -1,8 +1,9 @@
 namespace ControlRoom.Server.Tests;
 
-/// <summary>Add note in <c>edit.js</c> and <c>app.js</c>, and its rules in <c>docs/backlog-writes.md</c>, checked as
-/// text (there is no JS test runtime): fixed texts, the class names, the request fields, text-only rendering and the
-/// <c>refreshStory</c> guard. Opening, saving and the live refresh are checked by hand.</summary>
+/// <summary>Add note in <c>edit.js</c> and <c>app.js</c>, and its rules in <c>docs/backlog-writes.md</c> and
+/// <c>docs/backlog-page.md</c>, checked as text (there is no JS test runtime): fixed texts, the class names, the
+/// request fields, text-only rendering and the <c>refreshStory</c> guard. Opening, saving and the live refresh are
+/// checked by hand.</summary>
 public sealed class NotesWebAppTests
 {
     [Fact]

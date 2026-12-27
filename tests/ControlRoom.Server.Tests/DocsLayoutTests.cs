@@ -149,7 +149,8 @@ public sealed partial class DocsLayoutTests
             .Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
-    /// <summary>The top-level bullet <c>- **name:**</c>, from its first character up to the next top-level bullet.</summary>
+    /// <summary>The top-level bullet <c>- **name:**</c>, from its first character up to the next top-level
+    /// bullet.</summary>
     private static string Bullet(string text, string name)
     {
         string start = "- **" + name + ":**";
