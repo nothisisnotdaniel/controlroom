@@ -41,8 +41,6 @@ public sealed partial class StatusWebAppTests
                  {
                      "failed: \"Status unavailable.\"", "success: \"CI passed\"", "failure: \"CI failed\"",
                      "timeout: \"CI timed out\"", "skipped: \"CI skipped\"", "none: \"No CI recorded\"",
-                     "aheadOne: \"1 commit on develop not on main\"", "aheadMany: \" commits on develop not on main\"",
-                     "level: \"develop is level with main\"", "gitUnknown: \"Git status unavailable\"",
                  })
         {
             Assert.Contains(text, js, StringComparison.Ordinal);
@@ -52,17 +50,23 @@ public sealed partial class StatusWebAppTests
     }
 
     [Fact]
-    public async Task StatusJs_AheadTextUsesSingularForOneLevelForZeroAndUnavailableForNull()
+    public async Task StatusJs_HasNoComparisonOfDevelopWithMain()
     {
         string js = await Fetch("/status.js");
-        string helper = Between(js, "function statusAheadText(ahead) {", "\n}\n");
 
-        Assert.Contains(
-            "if (typeof ahead !== \"number\" || !Number.isInteger(ahead) || ahead < 0) {\n    return StatusTexts.gitUnknown;",
-            helper, StringComparison.Ordinal);
-        Assert.Contains("if (ahead === 0) {\n    return StatusTexts.level;", helper, StringComparison.Ordinal);
-        Assert.Contains("if (ahead === 1) {\n    return StatusTexts.aheadOne;", helper, StringComparison.Ordinal);
-        Assert.Contains("return String(ahead) + StatusTexts.aheadMany;", helper, StringComparison.Ordinal);
+        foreach (string text in new[]
+                 {
+                     "commits on develop not on main", "1 commit on develop not on main", "develop is level with main",
+                     "Git status unavailable", "status-ahead",
+                 })
+        {
+            Assert.DoesNotContain(text, js, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("ahead", js, StringComparison.OrdinalIgnoreCase);
+        string fill = Between(js, "function fillStatusLine(line) {", "\n}\n");
+        Assert.Contains("const parts = [ciPart];", fill, StringComparison.Ordinal);
+        Assert.Single(PartsPush().Matches(fill));
     }
 
     [Fact]
@@ -155,7 +159,7 @@ public sealed partial class StatusWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v45\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v46\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", room, StringComparison.Ordinal);
@@ -180,4 +184,7 @@ public sealed partial class StatusWebAppTests
 
     [GeneratedRegex(@"authFetch\(")]
     private static partial Regex AuthFetchCall();
+
+    [GeneratedRegex(@"parts\.push\(")]
+    private static partial Regex PartsPush();
 }

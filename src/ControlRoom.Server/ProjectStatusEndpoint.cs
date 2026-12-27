@@ -9,18 +9,17 @@ namespace ControlRoom.Server;
 /// <c>YYYY-MM-DDTHH:MM:SSZ</c> or <c>null</c>.</summary>
 internal sealed record ProjectCi(string Status, string? Url, string? Sha, string? Time);
 
-/// <summary>One project's status: its last CI result (or <c>null</c>) and the commits on <c>develop</c> not on
-/// <c>main</c> (or <c>null</c> when unknown).</summary>
-internal sealed record ProjectStatus(string Name, ProjectCi? Ci, int? Ahead);
+/// <summary>One project's status: its last CI result (or <c>null</c>).</summary>
+internal sealed record ProjectStatus(string Name, ProjectCi? Ci);
 
 /// <summary>The <c>GET /api/status</c> response.</summary>
 internal sealed record ProjectStatusResponse(IReadOnlyList<ProjectStatus> Projects);
 
 /// <summary><c>GET|HEAD /api/status</c>: per discovered project (in <see cref="ProjectFinder"/> order) the CI result
 /// of its newest job that has a valid <c>ci</c> object (highest numeric id prefix, ties by id ordinal descending; the
-/// project name must match exactly) and <see cref="ProjectGit.AheadOfMain"/>. Read-only, <c>no-store</c>; any query
-/// parameter gives <c>400 {"error":"invalid"}</c>. Runs only the one fixed git call per project, never <c>gh</c> or
-/// the network. A job's <c>ci.url</c> is kept only as an <c>https://github.com/</c> URL, so a crafted
+/// project name must match exactly). Read-only, <c>no-store</c>; any query parameter gives
+/// <c>400 {"error":"invalid"}</c>. Runs no git, no <c>gh</c> and no other program, and never
+/// calls the network. A job's <c>ci.url</c> is kept only as an <c>https://github.com/</c> URL, so a crafted
 /// <c>state.json</c> cannot become a <c>javascript:</c> link.</summary>
 internal static partial class ProjectStatusEndpoint
 {
@@ -37,7 +36,7 @@ internal static partial class ProjectStatusEndpoint
 
     public static void Map(WebApplication app)
     {
-        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (FactoryRoot root, HttpContext context) =>
+        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], (FactoryRoot root, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             if (context.Request.Query.Count > 0)
@@ -45,19 +44,18 @@ internal static partial class ProjectStatusEndpoint
                 return Results.Content(InvalidBody, "application/json", statusCode: StatusCodes.Status400BadRequest);
             }
 
-            return Results.Json(await Build(root.Path));
+            return Results.Json(Build(root.Path));
         });
     }
 
-    public static async Task<ProjectStatusResponse> Build(string factoryRoot)
+    public static ProjectStatusResponse Build(string factoryRoot)
     {
         IReadOnlyList<ProjectFolder> projects = ProjectFinder.Find(factoryRoot);
         IReadOnlyList<JobSummary> jobs = JobReader.ReadAll(factoryRoot);
         List<ProjectStatus> statuses = [];
         foreach (ProjectFolder project in projects)
         {
-            int? ahead = await ProjectGit.AheadOfMain(project.Path);
-            statuses.Add(new ProjectStatus(project.Name, LastCi(project.Name, jobs), ahead));
+            statuses.Add(new ProjectStatus(project.Name, LastCi(project.Name, jobs)));
         }
 
         return new ProjectStatusResponse(statuses);
