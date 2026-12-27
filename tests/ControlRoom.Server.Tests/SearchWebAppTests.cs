@@ -92,16 +92,23 @@ public sealed partial class SearchWebAppTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>#214 AC-8: the picker goes before the search box and the sections after it; the box itself is never
+    /// removed or moved. Matched with whitespace collapsed.</summary>
     [Fact]
-    public async Task AppJs_KeepsTheSearchBoxFirstWhenRenderingTheBacklog()
+    public async Task AppJs_KeepsTheSearchBoxInPlaceBetweenThePickerAndTheBacklog()
     {
-        string app = await Fetch("/app.js");
+        string app = string.Join(
+            ' ', (await Fetch("/app.js")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         Assert.Contains(
-            "function show(nodes) {\n  const box = backlogSearchBox();\n  for (const child of [...document.getElementById(\"backlogs\").children]) {\n    if (child !== box) {\n      child.remove();\n    }\n  }\n  box.after(...nodes);\n}",
+            "function show(nodes, picker = null) { const box = backlogSearchBox(); "
+            + "for (const child of [...document.getElementById(\"backlogs\").children]) { "
+            + "if (child !== box) { child.remove(); } } "
+            + "if (picker !== null) { box.before(picker); } box.after(...nodes); }",
             app, StringComparison.Ordinal);
-        Assert.Contains("backlogSearchBox().after(renderBacklogPicker());", app, StringComparison.Ordinal);
+        Assert.Contains("backlogSearchBox().before(renderBacklogPicker());", app, StringComparison.Ordinal);
         Assert.Contains("backlogSearchBox().after(next);", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("backlogSearchBox().after(renderBacklogPicker());", app, StringComparison.Ordinal);
         Assert.DoesNotContain("main.prepend(", app, StringComparison.Ordinal);
         Assert.Single(ReplaceView().Matches(app)); // only the story view's own main
     }
@@ -292,7 +299,7 @@ public sealed partial class SearchWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v44\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v45\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", room, StringComparison.Ordinal);
