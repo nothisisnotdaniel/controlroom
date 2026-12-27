@@ -4,8 +4,8 @@ using System.Text.Json;
 namespace ControlRoom.Server.Tests;
 
 /// <summary><c>GET /api/status</c>: shape, order and route rules, the CI pick and field filters from job records,
-/// the develop/main count from real local repos (read-only), and that no outbound call or other program is
-/// used.</summary>
+/// only <c>name</c> and <c>ci</c> per project whatever its git repo holds, and that no outbound call, git or other
+/// program is used.</summary>
 public sealed class ProjectStatusEndpointTests
 {
     private const string Route = "/api/status";
@@ -29,7 +29,7 @@ public sealed class ProjectStatusEndpointTests
         Assert.Equal(HttpStatusCode.OK, head.StatusCode);
         Assert.True(head.Headers.CacheControl?.NoStore);
         Assert.Equal(
-            "{\"projects\":[{\"name\":\"Alpha\",\"ci\":null,\"ahead\":null},{\"name\":\"beta\",\"ci\":null,\"ahead\":null}]}",
+            "{\"projects\":[{\"name\":\"Alpha\",\"ci\":null},{\"name\":\"beta\",\"ci\":null}]}",
             await get.Content.ReadAsStringAsync());
     }
 
@@ -231,7 +231,7 @@ public sealed class ProjectStatusEndpointTests
     }
 
     [Fact]
-    public async Task Ahead_CountsDevelopCommitsNotOnMainAndWritesNothing()
+    public async Task Status_OfReposHasOnlyNameAndCiAndWritesNothing()
     {
         using TempFactoryRoot root = new();
         string level = root.AddProject("Level", "- [ ] A\n");
@@ -266,25 +266,11 @@ public sealed class ProjectStatusEndpointTests
         Assert.Equal(before, repos.Select(RepoState).ToArray());
         Assert.All(repos, repo => Assert.False(File.Exists(Path.Combine(repo, ".git", "index.lock"))));
         using JsonDocument json = JsonDocument.Parse(body);
-        Dictionary<string, JsonElement> byName = json.RootElement.GetProperty("projects").EnumerateArray()
-            .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("ahead"));
-        Assert.Equal(0, byName["Level"].GetInt32());
-        Assert.Equal(3, byName["Three"].GetInt32());
-        Assert.Equal(JsonValueKind.Null, byName["NoMain"].ValueKind);
-        Assert.Equal(JsonValueKind.Null, byName["NoDevelop"].ValueKind);
-        Assert.Equal(JsonValueKind.Null, byName["NoGit"].ValueKind);
-    }
-
-    [Fact]
-    public async Task AheadOfMain_FolderWithoutOwnGit_IsNullEvenInsideARepo()
-    {
-        using TempFactoryRoot root = new();
-        string inner = root.AddProject("Inner", "- [ ] A\n");
-        TempFactoryRoot.InitGit(root.Path, "main");
-        TempFactoryRoot.Git(root.Path, "branch", "develop");
-
-        Assert.Null(await RoomKit.ProjectGit.AheadOfMain(inner));
-        Assert.Equal(0, await RoomKit.ProjectGit.AheadOfMain(root.Path));
+        JsonElement[] projects = [.. json.RootElement.GetProperty("projects").EnumerateArray()];
+        Assert.Equal(
+            ["Level", "NoDevelop", "NoGit", "NoMain", "Three"],
+            projects.Select(p => p.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        Assert.All(projects, p => Assert.Equal(["name", "ci"], p.EnumerateObject().Select(field => field.Name)));
     }
 
     [Fact]
@@ -309,10 +295,10 @@ public sealed class ProjectStatusEndpointTests
     }
 
     [Fact]
-    public void Source_StartsOnlyGitAndNoHttpClient()
+    public void Source_StartsNoGitNoProcessAndNoHttpClient()
     {
-        // ProjectGit.cs is in the RoomKit package now; RoomKit's own tests scan it.
         string endpoint = File.ReadAllText(Path.Combine(AccessTokenTests.SourceFolder(), "ProjectStatusEndpoint.cs"));
+        Assert.DoesNotContain("ProjectGit", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("\"gh\"", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("\"curl\"", endpoint, StringComparison.Ordinal);
         Assert.DoesNotContain("HttpClient", endpoint, StringComparison.Ordinal);
