@@ -12,7 +12,8 @@ public sealed partial class JobStatusWebAppTests
     // #1036 added noProjectJobs after noJobs.
     private static readonly string[] DevelopTextKeys =
     [
-        "live", "unreachable", "noJobs", "noProjectJobs", "loading", "jobFailed", "recordUnreadable", "noRecords", "needsYou", "stuck",
+        "live", "unreachable", "noJobs", "noProjectJobs", "loading", "jobFailed", "recordUnreadable", "noRecords",
+        "needsYou", "stuck",
         "allProjects", "back", "records", "version", "updateAvailable", "updateThis", "updateEnd", "copy", "copied",
         "windowsUpdateHint", "releaseNotes", "autoUpdate", "autoUpdateUnreadable", "autoUpdateFailed", "updateChannel", "channelStable",
         "channelDevelop", "channelFailed", "updateInterval", "interval30", "interval60", "interval120", "interval360",

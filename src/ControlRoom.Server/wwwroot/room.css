@@ -403,3 +403,10 @@ a.week-task-text,
   max-width: 400px;
   margin: 0;
 }
+
+/* At phone widths it has its own line, so its place does not depend on the status text's width. */
+@media (max-width: 480px) {
+  .board-bar > .backlog-picker {
+    flex-basis: 100%;
+  }
+}

@@ -2,6 +2,7 @@
 
 One native select, `select#board-project` with a visible `Project` label, filters the Stuck section and the stages
 (#1036). It sits in `.board-bar` next to the status line, uses RoomKit's `.backlog-picker` styles and is always shown.
+At widths up to 480px it has its own line under the status line.
 The code is in `board.js`.
 
 ## What it lists

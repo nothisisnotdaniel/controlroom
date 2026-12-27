@@ -29,7 +29,8 @@ public sealed class BoardPickerWebAppTests
 
         Assert.Contains("allProjects: \"All projects\",", js, StringComparison.Ordinal);
         Assert.Contains("const names = [\"\", ...projectNames()];", sync, StringComparison.Ordinal);
-        Assert.Contains("option.value = name; option.textContent = name === \"\" ? BoardTexts.allProjects : name;", sync,
+        Assert.Contains("option.value = name; "
+            + "option.textContent = name === \"\" ? BoardTexts.allProjects : name;", sync,
             StringComparison.Ordinal);
         // Every entry, readable or not, in the answer's order.
         Assert.Contains("listedProjects = data.projects.map((project) => asText(project && project.name))"
@@ -75,7 +76,8 @@ public sealed class BoardPickerWebAppTests
         string js = await Fetch("/board.js");
         string render = Function(js, "renderBoard()");
 
-        Assert.Contains("const shown = shownProject ? boardJobs.filter((job) => job.project === shownProject) : boardJobs; "
+        Assert.Contains("const shown = shownProject "
+            + "? boardJobs.filter((job) => job.project === shownProject) : boardJobs; "
             + "const stuck = shown.filter((job) => job.stage === \"needs-human\");", render, StringComparison.Ordinal);
         Assert.Contains("renderStage(stage, shown.filter((job) => job.stage === stage.key))", render,
             StringComparison.Ordinal);
@@ -90,7 +92,8 @@ public sealed class BoardPickerWebAppTests
         Assert.Contains("noJobs: \"No jobs yet.\", noProjectJobs: \"No jobs for this project.\",", js,
             StringComparison.Ordinal);
         Assert.Contains("if (boardJobs.length === 0) { nodes.push(element(\"p\", \"empty\", BoardTexts.noJobs)); } "
-            + "else if (shown.length === 0) { nodes.push(element(\"p\", \"empty\", BoardTexts.noProjectJobs)); } else {",
+            + "else if (shown.length === 0) { "
+            + "nodes.push(element(\"p\", \"empty\", BoardTexts.noProjectJobs)); } else {",
             render, StringComparison.Ordinal);
         int guard = render.IndexOf("if (boardText === null) { return;", StringComparison.Ordinal);
         Assert.True(guard >= 0 && guard < render.IndexOf("const shown =", StringComparison.Ordinal));
@@ -108,7 +111,8 @@ public sealed class BoardPickerWebAppTests
             StringComparison.Ordinal);
         Assert.Contains("selectedProject = name; shownProject = name; saveProject(name); renderBoard();", choose,
             StringComparison.Ordinal);
-        Assert.Contains("const project = names.includes(selectedProject) ? selectedProject : \"\"; select.value = project;",
+        Assert.Contains("const project = names.includes(selectedProject) ? selectedProject : \"\"; "
+            + "select.value = project;",
             sync, StringComparison.Ordinal);
         // saveProject: its declaration and the one call after a choice.
         Assert.Equal(2, js.Split("saveProject(").Length - 1);
@@ -123,8 +127,8 @@ public sealed class BoardPickerWebAppTests
 
         Assert.StartsWith("function syncBoardPicker() { const select = document.getElementById(\"board-project\"); "
             + "if (document.activeElement === select) { return false; }", sync, StringComparison.Ordinal);
-        Assert.Contains("if (JSON.stringify(Array.from(select.options, (option) => option.value)) !== JSON.stringify(names)) "
-            + "{ select.replaceChildren(", sync, StringComparison.Ordinal);
+        Assert.Contains("if (JSON.stringify(Array.from(select.options, (option) => option.value)) "
+            + "!== JSON.stringify(names)) { select.replaceChildren(", sync, StringComparison.Ordinal);
         Assert.Contains("addEventListener(\"blur\", applyBoardProjects);", js, StringComparison.Ordinal);
         Assert.Contains("if (syncBoardPicker()) { renderBoard(); }", Function(js, "applyBoardProjects()"),
             StringComparison.Ordinal);
@@ -151,11 +155,15 @@ public sealed class BoardPickerWebAppTests
     {
         string css = await Fetch("/room.css");
 
-        Assert.Contains(".board-bar > .backlog-picker { flex: 1 1 280px; min-width: 0; max-width: 400px; margin: 0; }", css,
+        Assert.Contains(".board-bar > .backlog-picker { flex: 1 1 280px; min-width: 0; max-width: 400px; margin: 0; }",
+            css, StringComparison.Ordinal);
+        // At phone widths its own line, whatever the width of the status text.
+        Assert.Contains("@media (max-width: 480px) { .board-bar > .backlog-picker { flex-basis: 100%; } }", css,
             StringComparison.Ordinal);
     }
 
-    /// <summary>The named function in collapsed script text, up to its closing brace (no literal in them holds one).</summary>
+    /// <summary>The named function in collapsed script text, up to its closing brace (no literal in them holds one).
+    /// </summary>
     private static string Function(string js, string signature)
     {
         int start = js.IndexOf("function " + signature + " {", StringComparison.Ordinal);
