@@ -14,7 +14,8 @@ Its routing is in `docs/web-app.md`.
   `span.next-stop` `Auto stops before #N` when `next.belowStop`, `Nothing ready to run.` or the fixed stopped text,
   and a `Waiting (k)` group with `Waits for` links, a missing one as text plus `No such item`; the plan's signature
   (with `stopLine`) in `data-plan`, and a live refresh also replaces a section whose signature changed; a `Project`
-  select (`div.backlog-picker`, `select#backlog-project`, `All projects` (`""`) first, then the readable projects)
+  select (`div.backlog-picker`, `select#backlog-project`, its place in `docs/search.md`, `All projects` (`""`) first,
+  then the readable projects)
   shows every section or only the chosen one, the choice in `controlroom-backlog-project` (falls back to All projects
   without storing it), kept on a live refresh and, unless it is All projects, set by a story link into a readable
   project; every group (Open, Waiting for approval, For you, Done and Waiting) folds as a `details.group` named in

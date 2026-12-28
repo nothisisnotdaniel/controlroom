@@ -68,7 +68,8 @@ public sealed partial class SearchWebAppTests
             "  const fromSearch = location.hash === SearchRoute;\n  if (fromSearch) {\n    history.replaceState(null, \"\", BacklogsRoute);\n  }",
             app, StringComparison.Ordinal);
         Assert.Contains(
-            "  showStatus();\n  showReleases();\n  showSearch();\n  if (fromSearch) {\n    window.scrollTo(0, 0);\n    focusSearch();\n    return;\n  }\n  window.scrollTo(0, listScroll);",
+            "  showStatus();\n  showReleases();\n  showSearch();\n  updateBacklogPicker();\n  if (fromSearch) {\n"
+                + "    window.scrollTo(0, 0);\n    focusSearch();\n    return;\n  }\n  window.scrollTo(0, listScroll);",
             app, StringComparison.Ordinal);
         Assert.Contains("function focusSearch() {\n  searchField().focus({ preventScroll: true });\n}", search,
             StringComparison.Ordinal);
@@ -92,21 +93,22 @@ public sealed partial class SearchWebAppTests
             StringComparison.Ordinal);
     }
 
-    /// <summary>#214 AC-8: the picker goes before the search box and the sections after it; the box itself is never
-    /// removed or moved. Matched with whitespace collapsed.</summary>
+    /// <summary>#243: the picker goes into the search box after the form and the sections after the box; the box itself
+    /// is never removed or moved. Matched with whitespace collapsed.</summary>
     [Fact]
-    public async Task AppJs_KeepsTheSearchBoxInPlaceBetweenThePickerAndTheBacklog()
+    public async Task AppJs_KeepsTheSearchBoxInPlaceWithThePickerInsideAndTheBacklogBelow()
     {
         string app = string.Join(
             ' ', (await Fetch("/app.js")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         Assert.Contains(
-            "function show(nodes, picker = null) { const box = backlogSearchBox(); "
+            "function show(nodes) { const box = backlogSearchBox(); "
             + "for (const child of [...document.getElementById(\"backlogs\").children]) { "
             + "if (child !== box) { child.remove(); } } "
-            + "if (picker !== null) { box.before(picker); } box.after(...nodes); }",
+            + "box.after(...nodes); updateBacklogPicker(); }",
             app, StringComparison.Ordinal);
-        Assert.Contains("backlogSearchBox().before(renderBacklogPicker());", app, StringComparison.Ordinal);
+        Assert.Contains("form.after(renderBacklogPicker());", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("backlogSearchBox().before(", app, StringComparison.Ordinal);
         Assert.Contains("backlogSearchBox().after(next);", app, StringComparison.Ordinal);
         Assert.DoesNotContain("backlogSearchBox().after(renderBacklogPicker());", app, StringComparison.Ordinal);
         Assert.DoesNotContain("main.prepend(", app, StringComparison.Ordinal);
@@ -299,7 +301,7 @@ public sealed partial class SearchWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v48\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v49\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/counts.js\",\n  \"/search.js\",\n  \"/capture.js\",\n  \"/history.js\",\n  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/search", room, StringComparison.Ordinal);
