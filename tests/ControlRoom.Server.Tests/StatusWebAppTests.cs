@@ -123,7 +123,11 @@ public sealed partial class StatusWebAppTests
         int unreadable = app.IndexOf("section.appendChild(element(\"p\", \"error\", Texts.unreadable));", StringComparison.Ordinal);
         int line = app.IndexOf("section.appendChild(statusLine(name));", StringComparison.Ordinal);
         Assert.True(unreadable >= 0 && line > unreadable);
-        Assert.Contains("  showStatus();\n  showReleases();\n  showSearch();\n  if (fromSearch) {\n    window.scrollTo(0, 0);\n    focusSearch();\n    return;\n  }\n  window.scrollTo(0, listScroll);\n}", app, StringComparison.Ordinal);
+        Assert.Contains(
+            "  showStatus();\n  showReleases();\n  showSearch();\n  updateBacklogPicker();\n  if (fromSearch) {\n"
+                + "    window.scrollTo(0, 0);\n    focusSearch();\n    return;\n  }\n"
+                + "  window.scrollTo(0, listScroll);\n}",
+            app, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,7 +163,7 @@ public sealed partial class StatusWebAppTests
         string js = await Fetch("/sw.js");
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v48\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v49\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/doctor.js\",\n  \"/status.js\",\n  \"/releases.js\",\n  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", js, StringComparison.Ordinal);
         Assert.DoesNotContain("/api/status", room, StringComparison.Ordinal);

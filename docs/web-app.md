@@ -10,7 +10,7 @@ Moved word for word from the Layout part of `CLAUDE.md` (#237).
 
 - `wwwroot/room.js` (ControlRoom): the app values the RoomKit scripts read as globals, loaded as the first `<script>`
   of `index.html` and by `sw.js` through `importScripts("/room.js")`: `TokenKey`, `CaptureProjectKey`,
-  `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v48`), `CacheName`, `Shell` (the
+  `HistoryProjectKey`, `PushAppTexts` (`homeScreen`, `denied`), `CacheVersion` (`v49`), `CacheName`, `Shell` (the
   shell list, with `/room.js` and `/room.css`), `PushAppTitles` (`updated`), `PushFallbackTitle`, `PushDefaultTag` and
   `PushUpdatePrefix`. The script order below starts with `room.js`.
 
@@ -44,8 +44,8 @@ The other parts of `app.js` (the `factory` section, backlogs and story) are in `
   (`aria-expanded`), a menu link, a `pointerdown` outside the button and menu, and Escape (focus back on the button)
   close it; `#health` routes to Health, replaced by `#doctor` with `history.replaceState`; `#search` routes to
   Backlogs, replaced by `#backlogs` with `history.replaceState`, scrolled to the top with the search field focused;
-  every Backlogs show calls `showSearch`; `show`, the picker and a new section never move `#backlog-search`: the
-  picker sits directly before it, the sections after it),
+  every Backlogs show calls `showSearch`, then `updateBacklogPicker`; `show`, the picker and a new section never move
+  `#backlog-search`: the picker sits inside it after the search form (`docs/search.md`), the sections after it),
 
 ## Service worker, manifest and icons
 

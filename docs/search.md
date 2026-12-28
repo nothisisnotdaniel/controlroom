@@ -26,11 +26,16 @@ results never changes the choice.
 
 ## Where the picker sits
 
-The picker is directly before `#backlog-search` in `#backlogs`, so it is above the field and the results; the sections
-come after the box. The box is never removed or moved, so the field keeps its text and focus. While a search is active
-RoomKit's `app.css` hides every other child of `#backlogs`; a rule in `room.css` keeps the picker shown, with a
-`:not(#backlog-search)` in its selector so it wins over RoomKit's. Changing the picker then searches again with the same
-text and filters.
+The picker is inside `#backlog-search`, directly after RoomKit's `form.search-form` (#243): on its own full-width line
+under Mark and Category, above the search status and the results. The sections come after the box. The box and its form
+are never removed or moved, so the field keeps its text and focus. While a search is active RoomKit's `app.css` hides
+every child of `#backlogs` but the box, so the picker stays shown in the same place. Changing it then searches again
+with the same text and filters.
+
+`updateBacklogPicker()` in `app.js` places it, on every `show`, live refresh and route to Backlogs. The route call
+is needed because RoomKit builds the form on the first show of Backlogs and replaces the whole box then; when the app
+opens on another view, the backlogs are loaded before that. There is no picker while no project section shows (a failed
+load, no projects) or no project is readable.
 
 ## Check by hand
 
@@ -49,6 +54,6 @@ must show `PASS`.
 - `search.js` (search at the top of Backlogs (#133), read-only: the form (field `Search backlogs`, mark and category
   selects; the project is the Backlogs picker's (`docs/search.md`)) is built once into `div#backlog-search` and kept,
   so Back finds it as it was; while the field or a filter is set `#backlogs` has the class `searching` and CSS hides
-  every child but the box and the picker (results in place of the backlog), cleared it shows the backlog again; one
-  `/api/search` per change through `authFetch`, older answers dropped by a request counter, nothing sent with an empty
-  field and no filter; only the results are replaced; fixed texts in `SearchTexts`),
+  every child but the box, which holds the picker (results in place of the backlog), cleared it shows the backlog
+  again; one `/api/search` per change through `authFetch`, older answers dropped by a request counter, nothing sent
+  with an empty field and no filter; only the results are replaced; fixed texts in `SearchTexts`),

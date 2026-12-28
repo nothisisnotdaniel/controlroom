@@ -845,19 +845,17 @@ function renderProject(project) {
   return section;
 }
 
-// Replaces the backlog under the search box and the picker above it (none by default); the box (#133) is never removed
-// or moved, so its field keeps text and focus.
-function show(nodes, picker = null) {
+// Replaces the backlog under the search box and updates the picker inside it (#243); the box (#133) is never removed or
+// moved, so its field keeps text and focus.
+function show(nodes) {
   const box = backlogSearchBox();
   for (const child of [...document.getElementById("backlogs").children]) {
     if (child !== box) {
       child.remove();
     }
   }
-  if (picker !== null) {
-    box.before(picker);
-  }
   box.after(...nodes);
+  updateBacklogPicker();
 }
 
 // The stored choice; a failed read counts as nothing stored.
@@ -963,18 +961,25 @@ function syncSearchProject() {
   setRoomKitSearchProject(project);
 }
 
-// After a live refresh: the picker follows the readable list. Its options are rebuilt only when the names changed,
+// The picker sits in the search box on its own line right after the search form, so under Mark and Category and above
+// the search status and results (#243). It is there while a section shows and a project is readable. Called on every
+// show, live refresh and route to Backlogs: search.js builds its form on the first show of Backlogs, which can come
+// after the backlogs were loaded, and replaces the whole box then. Its options are rebuilt only when the names changed,
 // and never while the select has focus (the next refresh tries again).
-function updateBacklogPicker(main) {
-  const picker = main.querySelector(":scope > div.backlog-picker");
-  if (readableProjects.length === 0) {
+function updateBacklogPicker() {
+  const box = backlogSearchBox();
+  const picker = box.querySelector(":scope > .backlog-picker");
+  if (readableProjects.length === 0 || document.querySelector("#backlogs > section.project") === null) {
     if (picker !== null) {
       picker.remove();
     }
     return;
   }
   if (picker === null) {
-    backlogSearchBox().before(renderBacklogPicker());
+    const form = box.querySelector(":scope > .search-form");
+    if (form !== null) {
+      form.after(renderBacklogPicker());
+    }
     return;
   }
   const select = picker.querySelector("select");
@@ -987,12 +992,13 @@ function updateBacklogPicker(main) {
   }
 }
 
-// The picker (when a project is readable) above the search box and every section below it; renderProject hides those
-// the choice leaves out.
+// Every section below the search box, with the picker (when a project is readable) in it; renderProject hides the
+// sections the choice leaves out.
 function showProjects(projects) {
   readableProjects = readableNames(projects);
   const sections = projects.map(renderProject);
-  show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);
+  show(sections);
+  applyBacklogChoice();
   syncSearchProject();
 }
 
@@ -1095,7 +1101,7 @@ async function refreshBacklogs(names) {
   if (main.querySelector(":scope > section.project") === null) {
     show([element("p", "empty", Texts.noProjects)]);
   } else {
-    updateBacklogPicker(main);
+    updateBacklogPicker();
     applyBacklogChoice();
     syncSearchProject();
   }
@@ -1683,6 +1689,7 @@ function route() {
   showStatus();
   showReleases();
   showSearch();
+  updateBacklogPicker();
   if (fromSearch) {
     window.scrollTo(0, 0);
     focusSearch();

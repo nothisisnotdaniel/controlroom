@@ -389,12 +389,6 @@ a.week-task-text,
   font-variant-numeric: tabular-nums;
 }
 
-/* The Backlogs Project picker sets what search covers, so it stays while a search is active (#214). The :not() beats
-   RoomKit's "#backlogs.searching > :not(#backlog-search)", which hides everything but the search box. */
-#backlogs.searching > .backlog-picker:not(#backlog-search) {
-  display: flex;
-}
-
 /* The Jobs page's Project drop-down (#1036), RoomKit's .backlog-picker inside .board-bar: the bar has the bottom
    margin. Its width does not follow its options, so a long name never widens the page. */
 .board-bar > .backlog-picker {

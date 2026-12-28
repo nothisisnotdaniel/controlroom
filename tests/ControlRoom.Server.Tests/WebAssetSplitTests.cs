@@ -45,6 +45,80 @@ public sealed class WebAssetSplitTests
     {
         ["app.js"] =
         [
+            // #243: the Backlogs picker sits in the search box, under Mark and Category.
+            ("// Replaces the backlog under the search box and updates the picker inside it (#243); "
+                    + "the box (#133) is never removed or\n"
+                + "// moved, so its field keeps text and focus.\n"
+                + "function show(nodes) {\n",
+                "// Replaces the backlog under the search box and the picker above it (none by "
+                    + "default); the box (#133) is never removed\n"
+                + "// or moved, so its field keeps text and focus.\n"
+                + "function show(nodes, picker = null) {\n"),
+            ("  box.after(...nodes);\n"
+                + "  updateBacklogPicker();\n"
+                + "}\n",
+                "  if (picker !== null) {\n"
+                + "    box.before(picker);\n"
+                + "  }\n"
+                + "  box.after(...nodes);\n"
+                + "}\n"),
+            ("// The picker sits in the search box on its own line right after the search form, so "
+                    + "under Mark and Category and above\n"
+                + "// the search status and results (#243). It is there while a section shows and a "
+                    + "project is readable. Called on every\n"
+                + "// show, live refresh and route to Backlogs: search.js builds its form on the "
+                    + "first show of Backlogs, which can come\n"
+                + "// after the backlogs were loaded, and replaces the whole box then. Its options "
+                    + "are rebuilt only when the names changed,\n"
+                + "// and never while the select has focus (the next refresh tries again).\n"
+                + "function updateBacklogPicker() {\n"
+                + "  const box = backlogSearchBox();\n"
+                + "  const picker = box.querySelector(\":scope > .backlog-picker\");\n"
+                + "  if (readableProjects.length === 0 || document.querySelector(\"#backlogs > "
+                    + "section.project\") === null) {\n"
+                + "    if (picker !== null) {\n"
+                + "      picker.remove();\n"
+                + "    }\n"
+                + "    return;\n"
+                + "  }\n"
+                + "  if (picker === null) {\n"
+                + "    const form = box.querySelector(\":scope > .search-form\");\n"
+                + "    if (form !== null) {\n"
+                + "      form.after(renderBacklogPicker());\n"
+                + "    }\n"
+                + "    return;\n"
+                + "  }\n",
+                "// After a live refresh: the picker follows the readable list. Its options are "
+                    + "rebuilt only when the names changed,\n"
+                + "// and never while the select has focus (the next refresh tries again).\n"
+                + "function updateBacklogPicker(main) {\n"
+                + "  const picker = main.querySelector(\":scope > div.backlog-picker\");\n"
+                + "  if (readableProjects.length === 0) {\n"
+                + "    if (picker !== null) {\n"
+                + "      picker.remove();\n"
+                + "    }\n"
+                + "    return;\n"
+                + "  }\n"
+                + "  if (picker === null) {\n"
+                + "    backlogSearchBox().before(renderBacklogPicker());\n"
+                + "    return;\n"
+                + "  }\n"),
+            ("// Every section below the search box, with the picker (when a project is readable) "
+                    + "in it; renderProject hides the\n"
+                + "// sections the choice leaves out.\n",
+                "// The picker (when a project is readable) above the search box and every section "
+                    + "below it; renderProject hides those\n"
+                + "// the choice leaves out.\n"),
+            ("  show(sections);\n"
+                + "  applyBacklogChoice();\n",
+                "  show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);\n"),
+            ("    updateBacklogPicker();\n",
+                "    updateBacklogPicker(main);\n"),
+            ("  showSearch();\n"
+                + "  updateBacklogPicker();\n"
+                + "  if (fromSearch) {\n",
+                "  showSearch();\n"
+                + "  if (fromSearch) {\n"),
             // #232: "from 1 job" for every kind, and the row's hidden "Estimate: ".
             ("  all: { one: \"job\", many: \"jobs\" },\n",
                 "  all: { one: \"all job\", many: \"all jobs\" },\n"),
@@ -667,14 +741,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v48\";";
+        block[0] = "const CacheVersion = \"v49\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v48\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v49\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 
