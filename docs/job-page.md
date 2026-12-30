@@ -27,6 +27,10 @@ read without knowing.
 - `JobEndpoint` (`GET /api/job?id=`: a job and its records from a fixed list, `agents` (the job's `Agents`), and
   `request`: `null`, the parsed `human.json` or `{"action":"unreadable"}` for a bad, symlinked or oversized file, read
   only through `SafeFileReader`),
+  - The page shows one read-only tab per record that exists, in this order: `spec`, `delta` (`delta.md`), `spec check`
+    (`spec-review.md`), `amendment` (`amendment.md`), `task`, `findings`, `build`, each round's reviews (`R1 security`,
+    …), `feedback`, `decision`. A missing file has no tab; a linked or too large one (over 1 MiB) has a tab that says
+    `Can't read this record.`
 - `JobAction` (the `human.json` schema: `Parse` (exact keys, at most 4 KiB), `Render`, no-follow `Read`),
 - `JobActEndpoint` (`POST /api/job/act`),
 - `act.js` (the "Your decision" section under the state section of a `needs-human` job page only: Approve (after a
