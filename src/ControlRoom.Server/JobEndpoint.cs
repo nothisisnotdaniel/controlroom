@@ -28,7 +28,9 @@ internal static class JobEndpoint
     private static readonly (string Name, string Label)[] LeadingRecords =
     [
         ("spec.md", "spec"),
+        ("delta.md", "delta"),
         ("spec-review.md", "spec check"),
+        ("amendment.md", "amendment"),
         ("task.md", "task"),
         ("findings.md", "findings"),
         ("build.md", "build"),

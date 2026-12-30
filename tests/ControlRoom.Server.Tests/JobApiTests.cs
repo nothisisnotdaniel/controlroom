@@ -25,7 +25,9 @@ public sealed class JobApiTests
         root.AddRecord(Id, "build.md", "## Round 1\n");
         root.AddRecord(Id, "findings.md", "Found\n");
         root.AddRecord(Id, "task.md", "Task\n");
+        root.AddRecord(Id, "amendment.md", "OUTCOME: amended\n");
         root.AddRecord(Id, "spec-review.md", "VERDICT: PASS\n");
+        root.AddRecord(Id, "delta.md", "## ADDED Requirements\n");
         root.AddRecord(Id, "spec.md", "# Spec\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
         root.AddRecord(Id, "notes.md", "not listed\n");
         using ServerFactory factory = new(root.Path);
@@ -42,14 +44,15 @@ public sealed class JobApiTests
         JsonElement[] records = json.RootElement.GetProperty("records").EnumerateArray().ToArray();
         Assert.Equal(
             [
-                "spec.md", "spec-review.md", "task.md", "findings.md", "build.md", "round-1/review-security.md",
-                "round-1/review-ux.md", "round-2/review-code.md", "feedback.md", "decision.md",
+                "spec.md", "delta.md", "spec-review.md", "amendment.md", "task.md", "findings.md", "build.md",
+                "round-1/review-security.md", "round-1/review-ux.md", "round-2/review-code.md", "feedback.md",
+                "decision.md",
             ],
             records.Select(record => record.GetProperty("name").GetString()));
         Assert.Equal(
             [
-                "spec", "spec check", "task", "findings", "build", "R1 security", "R1 ux", "R2 code", "feedback",
-                "decision",
+                "spec", "delta", "spec check", "amendment", "task", "findings", "build", "R1 security", "R1 ux",
+                "R2 code", "feedback", "decision",
             ],
             records.Select(record => record.GetProperty("label").GetString()));
         Assert.All(records, record => Assert.Equal(
@@ -60,6 +63,101 @@ public sealed class JobApiTests
         Assert.DoesNotContain("not listed", body, StringComparison.Ordinal);
         Assert.DoesNotContain("beyond the round", body, StringComparison.Ordinal);
         Assert.DoesNotContain(root.Path, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Job_WithoutDeltaOrAmendmentHasNoSuchRecord()
+    {
+        using TempFactoryRoot root = new();
+        root.AddJob(Id, JobSamples.State("Alpha", "build", 1));
+        root.AddRecord(Id, "spec.md", "# Spec\n");
+        root.AddRecord(Id, "spec-review.md", "VERDICT: PASS\n");
+        root.AddRecord(Id, "task.md", "Task\n");
+        root.AddRecord(Id, "build.md", "## Round 1\n");
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateTokenClient();
+
+        using JsonDocument json = JsonDocument.Parse(await client.GetStringAsync("/api/job?id=" + Id));
+
+        Assert.Equal(
+            ["spec", "spec check", "task", "build"],
+            json.RootElement.GetProperty("records").EnumerateArray()
+                .Select(record => record.GetProperty("label").GetString()));
+    }
+
+    [Fact]
+    public async Task Job_DeltaAndAmendmentAreReadAsTextLikeOtherRecords()
+    {
+        using TempFactoryRoot root = new();
+        root.AddJob(Id, JobSamples.State("Alpha", "needs-human", 1));
+        root.AddRecord(Id, "delta.md", "## ADDED Requirements\n\nFrom: `openspec/specs/tabs`\n");
+        root.AddRecord(Id, "amendment.md", "OUTCOME: amended\n\nSettled: the tab order\n");
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateTokenClient();
+
+        using JsonDocument json = JsonDocument.Parse(await client.GetStringAsync("/api/job?id=" + Id));
+        JsonElement[] records = json.RootElement.GetProperty("records").EnumerateArray().ToArray();
+
+        Assert.Equal(["delta", "amendment"], records.Select(record => record.GetProperty("label").GetString()));
+        Assert.All(records, record => Assert.True(record.GetProperty("readable").GetBoolean()));
+        Assert.Equal(
+            [("heading", "ADDED Requirements"), ("paragraph", "From: openspec/specs/tabs")], BlockTexts(records[0]));
+        Assert.Equal(
+            [("paragraph", "OUTCOME: amended"), ("paragraph", "Settled: the tab order")], BlockTexts(records[1]));
+    }
+
+    private static (string?, string)[] BlockTexts(JsonElement record)
+    {
+        return record.GetProperty("blocks").EnumerateArray()
+            .Select(block => (
+                block.GetProperty("kind").GetString(),
+                string.Concat(block.GetProperty("inlines").EnumerateArray()
+                    .Select(inline => inline.GetProperty("text").GetString()))))
+            .ToArray();
+    }
+
+    [Theory]
+    [InlineData("delta.md", "delta", "linked")]
+    [InlineData("delta.md", "delta", "large")]
+    [InlineData("amendment.md", "amendment", "linked")]
+    [InlineData("amendment.md", "amendment", "large")]
+    public async Task Job_LinkedOrTooLargeDeltaOrAmendmentIsShownAsNotReadable(string name, string label, string kind)
+    {
+        using TempFactoryRoot root = new();
+        string job = root.AddJob(Id, JobSamples.State("Alpha", "needs-human", 1));
+        if (kind == "linked")
+        {
+            string outside = Path.Combine(root.Path, ".outside");
+            Directory.CreateDirectory(outside);
+            string secret = Path.Combine(outside, "target.md");
+            File.WriteAllText(secret, "secret text\n");
+            File.CreateSymbolicLink(Path.Combine(job, name), secret);
+        }
+        else
+        {
+            root.AddRecord(Id, name, "secret" + new string('a', (int)JobEndpoint.MaxRecordBytes - 5));
+        }
+
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateTokenClient();
+
+        string body = await client.GetStringAsync("/api/job?id=" + Id);
+        string js = await client.GetStringAsync("/board.js");
+
+        using JsonDocument json = JsonDocument.Parse(body);
+        JsonElement record = Assert.Single(json.RootElement.GetProperty("records").EnumerateArray());
+        Assert.Equal(name, record.GetProperty("name").GetString());
+        Assert.Equal(label, record.GetProperty("label").GetString());
+        Assert.False(record.GetProperty("readable").GetBoolean());
+        Assert.Equal(0, record.GetProperty("blocks").GetArrayLength());
+        Assert.DoesNotContain("secret", body, StringComparison.Ordinal);
+        // The page shows the fixed text for every record that is not readable.
+        Assert.Contains("recordUnreadable: \"Can't read this record.\"", js, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (!record || record.readable !== true) { "
+            + "panel.appendChild(element(\"p\", \"error\", BoardTexts.recordUnreadable));",
+            string.Join(' ', js.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)),
+            StringComparison.Ordinal);
     }
 
     [Fact]
