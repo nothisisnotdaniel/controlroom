@@ -89,7 +89,15 @@ jobs:
             echo "No test filter for part $TEST_PART from .github/test-part-1.txt" >&2
             exit 1
           fi
-          dotnet test -c Release --filter "$TEST_FILTER"
+          dotnet test -c Release --filter "$TEST_FILTER" --logger trx --results-directory test-times
+
+      - name: Upload test times
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-times-windows-${{ matrix.part }}
+          path: test-times
+          if-no-files-found: error
 
   macos-tests:
     # The same two parts as release.yml's macos-tests, on the normal build (version "dev").
@@ -125,7 +133,15 @@ jobs:
             echo "No test filter for part $TEST_PART from .github/test-part-1.txt" >&2
             exit 1
           fi
-          dotnet test -c Release --filter "$TEST_FILTER"
+          dotnet test -c Release --filter "$TEST_FILTER" --logger trx --results-directory test-times
+
+      - name: Upload test times
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-times-macos-${{ matrix.part }}
+          path: test-times
+          if-no-files-found: error
 
   result:
     # The one check to require in branch protection. It always runs, so a failed, cancelled or skipped need still
