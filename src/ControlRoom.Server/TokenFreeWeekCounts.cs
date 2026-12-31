@@ -31,16 +31,22 @@ internal static class TokenFreeWeekCounts
 
     private static readonly PlanCountsResult Failure = new(null, true);
 
+    private static readonly Action<ILogger, string, Exception?> LogUnexpected = LoggerMessage.Define<string>(
+        LogLevel.Error,
+        new EventId(1, "WeekCountsReadFailed"),
+        "Reading the week counts failed unexpectedly: {ExceptionType}");
+
     public static void Map(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
         PlanCountsCache cache = new(app.Services.GetRequiredService<TimeProvider>());
+        ILogger logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(TokenFreeWeekCounts));
         app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
             FactoryRoot root, IConfiguration config, TimeProvider time, GithubBacklogReader github,
             HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            PlanCountsResult result = await cache.Get(() => Read(root, config, time, github));
+            PlanCountsResult result = await cache.Get(() => Guarded(() => Read(root, config, time, github), logger));
             if (result.Failed)
             {
                 return Results.Content(
@@ -53,27 +59,34 @@ internal static class TokenFreeWeekCounts
         });
     }
 
+    /// <summary>The result of <paramref name="read"/>, or a failure when it throws. Only the exception's type name is
+    /// logged: its text can hold a path, and left to the framework it would be logged.</summary>
+    internal static async Task<PlanCountsResult> Guarded(Func<Task<PlanCountsResult>> read, ILogger logger)
+    {
+        try
+        {
+            return await read();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            LogUnexpected(logger, exception.GetType().Name, null);
+            return Failure;
+        }
+    }
+
     /// <summary>Reads the current plan. The result is shared between callers, so no request's cancellation reaches
     /// the read.</summary>
     private static async Task<PlanCountsResult> Read(
         FactoryRoot root, IConfiguration config, TimeProvider time, GithubBacklogReader github)
     {
-        try
+        WeekAnswer answer = await WeekEndpoint.Reader(root, config)
+            .Answer(null, WeekEndpoint.Today(time), github.Snapshot());
+        if (answer.Response is null)
         {
-            WeekAnswer answer = await WeekEndpoint.Reader(root, config)
-                .Answer(null, WeekEndpoint.Today(time), github.Snapshot());
-            if (answer.Response is null)
-            {
-                return Failure;
-            }
-
-            return new PlanCountsResult(answer.Response.Plan is WeekPlan plan ? Count(plan) : null, false);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            // Left to the framework, the exception text (it can hold a path) would be logged.
             return Failure;
         }
+
+        return new PlanCountsResult(answer.Response.Plan is WeekPlan plan ? Count(plan) : null, false);
     }
 
     private static PlanCounts Count(WeekPlan plan)

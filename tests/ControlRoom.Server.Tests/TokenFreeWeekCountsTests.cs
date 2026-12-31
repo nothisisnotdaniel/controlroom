@@ -444,6 +444,25 @@ public static class TokenFreeWeekCountsTests
         }
     }
 
+    /// <summary>AC-12: an exception nobody expected is a failure, and only its type name is logged.</summary>
+    public sealed class Unexpected
+    {
+        [Fact]
+        public async Task AReadThatThrows_IsAFailureAndLogsOnlyTheType()
+        {
+            using LogCapture logs = new();
+
+            PlanCountsResult result = await TokenFreeWeekCounts.Guarded(
+                () => throw new InvalidOperationException("markertask /plans/202649"), logs.For<Safety>());
+
+            Assert.True(result.Failed);
+            Assert.Null(result.Counts);
+            string line = Assert.Single(logs.Lines);
+            Assert.Contains(nameof(InvalidOperationException), line, StringComparison.Ordinal);
+            Assert.All(Markers, marker => Assert.DoesNotContain(marker, line, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>AC-5, AC-11, AC-12: the token rule elsewhere, the headers, the Host and method rules, and that no
     /// text or name gets out.</summary>
     public sealed class Safety

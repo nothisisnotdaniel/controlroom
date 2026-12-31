@@ -43,7 +43,8 @@ The query is never read, so other weeks can't be asked for. The answers, all `ap
 - **No plan covers today:** `200 {"error":"no_plan"}`. A counts answer never has `error`, so a widget can tell this from
   an empty week.
 - **Any failure:** `502 {"error":"week_failed"}` (missing plans folder, broken plan, unreadable backlog, a GitHub
-  backlog that is loading or failed). The `reason` that `/api/week` can add is left out.
+  backlog that is loading or failed). The `reason` that `/api/week` can add is left out. An exception nobody expected
+  is such a failure too and logs one fixed line with its type name only, never its message.
 
 `PlanCountsCache` keeps one result per app: counts and "no plan" for 5 minutes, a failure for 1 minute. So the counts
 can be up to 5 minutes behind `/api/week`. A new local date, or a clock set back to before the result, reads again. One
