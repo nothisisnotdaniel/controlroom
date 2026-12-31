@@ -307,6 +307,114 @@ public sealed class WebAssetSplitTests
         ],
         ["edit.js"] =
         [
+            // RoomKit 0.9.0 (#236): Drop on a [h] row and story; the texts it ships (applied first, back to 0.8.0).
+            ("// Backlog editing: per-project edit mode (approve, drop a [?], [ ] or [h] line, move by drag "
+                + "or arrow keys, to top,\n"
+                + "// edit title, add with an optional category, the auto stop line), the story editor, Add note, "
+                + "the story's Category\n"
+                + "// select, Approve and Drop of a [?] story, and Done and Drop of a [h] story. Every change is "
+                + "one POST to\n"
+                + "// /api/backlog/change through authFetch with the version the view loaded. The notices are "
+                + "fixed texts; the only server\n"
+                + "// text shown is a refusal's message string (job.py's cleaned last stderr line for a GitHub "
+                + "backlog), capped and set\n"
+                + "// through textContent. Uses element() and the views' reload functions from app.js at call "
+                + "time.\n",
+                "// Backlog editing: per-project edit mode (approve, drop a [?] or [ ] line, move by drag or "
+                    + "arrow keys, to top, edit\n"
+                    + "// title, add with an optional category, the auto stop line), the story editor, Add note, the "
+                    + "story's Category select\n"
+                    + "// and Done of a [h] story. Every change is one POST to /api/backlog/change through authFetch "
+                    + "with the version the view\n"
+                    + "// loaded. The notices are fixed texts; the only server text shown is a refusal's message "
+                    + "string (job.py's cleaned last\n"
+                    + "// stderr line for a GitHub backlog), capped and set through textContent. Uses element() and "
+                    + "the views' reload functions\n"
+                    + "// from app.js at call time.\n"),
+            ("  confirmDropUser: \"Drop this task? It is removed from the backlog and not marked as done.\",\n",
+                ""),
+            ("\n"
+                + "// The confirm text of Drop in the edit row, by the line's mark; a mark that is not here has no "
+                + "Drop.\n"
+                + "const DropQuestions = new Map([\n"
+                + "  [\"?\", EditTexts.confirmDrop],\n"
+                + "  [\" \", EditTexts.confirmDropApproved],\n"
+                + "  [\"h\", EditTexts.confirmDropUser],\n"
+                + "]);\n",
+                ""),
+            ("  const question = DropQuestions.get(mark);\n"
+                + "  if (question !== undefined) {\n",
+                "  if (mark === \"?\" || mark === \" \") {\n"
+                    + "    const question = mark === \"?\" ? EditTexts.confirmDrop : EditTexts.confirmDropApproved;\n"),
+            ("// Shows or hides the story bar buttons, so Edit story and Add note are never open at once and "
+                + "Approve, Done and either\n"
+                + "// Drop are never tapped while one of them is open.\n",
+                "// Shows or hides the story bar buttons, so Edit story and Add note are never open at once and "
+                    + "Approve, Drop and Done\n"
+                    + "// are never tapped while one of them is open.\n"),
+            ("    + \"#story .story-drop-button, #story .story-done-button, #story "
+                + ".story-drop-user-button\")) {\n",
+                "    + \"#story .story-drop-button, #story .story-done-button\")) {\n"),
+            ("// line, and Done and its own Drop only while it is a [h] line. Called after the story is shown "
+                + "and after a live\n"
+                + "// refresh: buttons that should stay are kept as they are (focus stays on them).\n",
+                "// line, and Done only while it is a [h] line. Called after the story is shown and after a live "
+                    + "refresh: buttons that\n"
+                    + "// should stay are kept as they are (focus stays on them).\n"),
+            ("    decideStory(target, number, \"approve\", \"approval\");\n",
+                "    decideStory(target, number, \"approve\");\n"),
+            ("      decideStory(target, number, \"drop\", \"approval\");\n",
+                "      decideStory(target, number, \"drop\");\n"),
+            ("// Sends approve or drop with the version and line of the item as the server sees it at the "
+                + "tap, through sendChange;\n"
+                + "// nothing is sent when the item is no longer in the group (approval or user) its button was "
+                + "shown for. After either\n"
+                + "// one succeeds the view closes (#128); a failed one stays on the story with its error.\n"
+                + "async function decideStory(target, number, action, group) {\n",
+                "// Sends approve or drop with the version and line of the item as the server sees it at the "
+                    + "tap, through sendChange.\n"
+                    + "// After either one succeeds the view closes (#128); a failed one stays on the story with its "
+                    + "error.\n"
+                    + "async function decideStory(target, number, action) {\n"),
+            ("  if (found === null || found.group !== group) {\n",
+                "  if (found === null || found.group !== \"approval\") {\n"),
+            ("// Done and Drop in the story bar only while the item's line is a [h] line (group user), after "
+                + "Edit story, Add note and\n"
+                + "// the Category select; shown buttons are kept as they are (focus stays on them), else removed. "
+                + "This Drop has its own\n"
+                + "// class, so the Drop of a [?] line, with its other confirm text, is never kept in its place.\n"
+                + "function showStoryDone(bar, target, number, found) {\n"
+                + "  const shown = bar.querySelectorAll(\".story-done-button, .story-drop-user-button\");\n"
+                + "  if (found === null || found.group !== \"user\") {\n"
+                + "    for (const button of shown) {\n"
+                + "      button.remove();\n",
+                "// Done in the story bar only while the item's line is a [h] line (group user), after Edit "
+                    + "story, Add note and the\n"
+                    + "// Category select; a shown button is kept as it is (focus stays on it), else removed.\n"
+                    + "function showStoryDone(bar, target, number, found) {\n"
+                    + "  const old = bar.querySelector(\".story-done-button\");\n"
+                    + "  if (found === null || found.group !== \"user\") {\n"
+                    + "    if (old !== null) {\n"
+                    + "      old.remove();\n"),
+            ("  if (shown.length === 0) {\n"
+                + "    bar.append(storyDoneButton(target, number), storyDropUserButton(target, number));\n"
+                + "  }\n"
+                + "}\n"
+                + "\n"
+                + "// The Drop button of a [h] story, named for screen readers by number; hidden while Edit story "
+                + "or Add note is open.\n"
+                + "function storyDropUserButton(target, number) {\n"
+                + "  const drop = editButton(EditTexts.drop, \"edit-danger story-drop-user-button\", () => {\n"
+                + "    if (confirm(EditTexts.confirmDropUser)) {\n"
+                + "      decideStory(target, number, \"drop\", \"user\");\n"
+                + "    }\n"
+                + "  });\n"
+                + "  drop.setAttribute(\"aria-label\", EditTexts.drop + \" #\" + number);\n"
+                + "  drop.hidden = storyFormOpen();\n"
+                + "  return drop;\n",
+                "  if (old === null) {\n"
+                    + "    bar.appendChild(storyDoneButton(target, number));\n"
+                    + "  }\n"),
             // RoomKit 0.5.0 (#193): refusal messages, waited_on, the GitHub codes and dropping an approved line.
             // RoomKit 0.7.0 (#669): an optional category on add, and no github_backlog refusal.
             ("\n// Backlog editing: per-project edit mode (approve, drop a [?] or [ ] line, move by drag or arrow keys, to top, edit\n// title, add with an optional category, the auto stop line), the story editor, Add note, the story's Category select\n// and Done of a [h] story. Every change is one POST to /api/backlog/change through authFetch with the version the view\n// loaded. The notices are fixed texts; the only server text shown is a refusal's message string (job.py's cleaned last\n// stderr line for a GitHub backlog), capped and set through textContent. Uses element() and the views' reload functions\n// from app.js at call time.\n",
@@ -741,14 +849,14 @@ public sealed class WebAssetSplitTests
         Assert.True(start >= 0 && end > start);
         // The shell list block moved, with "/room.js" added and the version raised.
         List<string> block = develop.GetRange(start, end - start + 1);
-        block[0] = "const CacheVersion = \"v49\";";
+        block[0] = "const CacheVersion = \"v50\";";
         block.Insert(block.IndexOf("  \"/token.js\",") + 1, "  \"/room.js\",");
         block.Insert(block.IndexOf("  \"/app.css\",") + 1, "  \"/room.css\",");
         // #192: the This week script.
         block.Insert(block.IndexOf("  \"/releases.js\",") + 1, "  \"/week.js\",");
         // #26: the plan usage card's script.
         block.Insert(block.IndexOf("  \"/week.js\",") + 1, "  \"/usage.js\",");
-        int roomStart = room.IndexOf("const CacheVersion = \"v49\";");
+        int roomStart = room.IndexOf("const CacheVersion = \"v50\";");
         Assert.Equal(block, room.GetRange(roomStart, block.Count));
         develop.RemoveRange(start, end - start + 1);
 

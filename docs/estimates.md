@@ -15,10 +15,9 @@ will use, worked out from the factory's past jobs (#1030).
   kept until one of those files changes.
 - A job counts when its stage is `done`, its decision `APPROVE`, it is not a spike and its `started` and `ended` stamps
   are valid and in order. `[h]`, `[x]` and unnumbered lines, and every line while no job counts, have `null`.
-- A linked `factory/jobs`, a linked job folder and a linked `state.json` are never followed.
-- **Known limit:** RoomKit 0.8.0 checks only the last part of the jobs path, so a linked `<root>/factory` folder is
-  followed and its jobs are counted, while the app's own `JobReader` refuses it. Making that link needs write access to
-  the user's own root, and only numbers and a group name reach the page.
+- A linked `<root>/factory`, a linked `factory/jobs`, a linked job folder and a linked `state.json` are never followed
+  (the first since RoomKit 0.9.0, #236, as the app's own `JobReader` does it): their jobs are not counted, and no error
+  shows. A linked root and a linked records clone are followed.
 - Tests: `ServerFactory` points `FACTORY_RECORDS_DIR` at a missing folder, so no test reads the real clone.
 
 ## What is shown

@@ -56,7 +56,7 @@ public sealed class BacklogEditorTests
     public void Approve_And_Drop_RefuseAnyOtherLine(int line)
     {
         Assert.Null(BacklogEditor.Approve(Text(Sample), line));
-        if (line != 3)
+        if (line is not (3 or 6))
         {
             Assert.Null(BacklogEditor.Drop(Text(Sample), line));
         }
@@ -71,6 +71,16 @@ public sealed class BacklogEditorTests
         Assert.Equal(Sample.Replace("- [ ] [#2](backlog/002-open.md) Open two (after: #1) → 9-x\n", "",
             StringComparison.Ordinal), edit.Text.Text);
         Assert.Equal("#2", edit.Subject);
+    }
+
+    /// <summary>RoomKit 0.9.0 (#236) drops the user's own <c>[h]</c> line too.</summary>
+    [Fact]
+    public void Drop_RemovesAHandLineToo()
+    {
+        BacklogEdit edit = BacklogEditor.Drop(Text(Sample), 6)!;
+
+        Assert.Equal(Sample.Replace("- [h] Hand task: for you\n", "", StringComparison.Ordinal), edit.Text.Text);
+        Assert.Equal("line 7", edit.Subject);
     }
 
     [Fact]

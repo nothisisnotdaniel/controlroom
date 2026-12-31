@@ -8,6 +8,9 @@ namespace ControlRoom.Server.Tests;
 /// checked by hand.</summary>
 public sealed partial class StoryDoneWebAppTests
 {
+    private const string HandConfirm =
+        "confirmDropUser: \"Drop this task? It is removed from the backlog and not marked as done.\",";
+
     [Fact]
     public async Task EditJs_DoneButtonHasAFixedTextAndANameWithTheNumber()
     {
@@ -32,12 +35,17 @@ public sealed partial class StoryDoneWebAppTests
 
         Assert.Contains("showStoryCategory(bar, target, data, found);\n  showStoryDone(bar, target, number, found);",
             show, StringComparison.Ordinal);
-        Assert.Contains(
-            "if (found === null || found.group !== \"user\") {\n    if (old !== null) {\n"
-            + "      old.remove();\n    }\n    return;\n  }",
-            done, StringComparison.Ordinal);
-        Assert.Contains("if (old === null) {\n    bar.appendChild(storyDoneButton(target, number));\n  }", done,
+        done = Collapse(done);
+        Assert.Contains("const shown = bar.querySelectorAll(\".story-done-button, .story-drop-user-button\");", done,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "if (found === null || found.group !== \"user\") { "
+            + "for (const button of shown) { button.remove(); } return; }",
+            done, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (shown.length === 0) { "
+            + "bar.append(storyDoneButton(target, number), storyDropUserButton(target, number)); }",
+            done, StringComparison.Ordinal);
         Assert.Contains("const found = notDone(entry);", show, StringComparison.Ordinal);
     }
 
@@ -98,6 +106,46 @@ public sealed partial class StoryDoneWebAppTests
         Assert.Contains("done.hidden = storyFormOpen();", button, StringComparison.Ordinal);
     }
 
+    /// <summary>#236 (RoomKit 0.9.0): Drop of a <c>[h]</c> story sits next to Done, asks with its own text and sends
+    /// the drop only while the item is still the user's.</summary>
+    [Fact]
+    public async Task EditJs_AHandStoryHasDropWithItsOwnConfirmAndNoApprove()
+    {
+        string edit = Collapse(await Fetch("/edit.js"));
+        string drop = Between(edit, "function storyDropUserButton(target, number) {", " return drop; }");
+
+        Assert.Contains(HandConfirm, edit, StringComparison.Ordinal);
+        Assert.Contains("editButton(EditTexts.drop, \"edit-danger story-drop-user-button\", () => { "
+            + "if (confirm(EditTexts.confirmDropUser)) { decideStory(target, number, \"drop\", \"user\"); } });",
+            drop, StringComparison.Ordinal);
+        Assert.Contains("drop.setAttribute(\"aria-label\", EditTexts.drop + \" #\" + number);", drop,
+            StringComparison.Ordinal);
+        Assert.Contains("drop.hidden = storyFormOpen();", drop, StringComparison.Ordinal);
+        Assert.DoesNotContain("approve", drop, StringComparison.OrdinalIgnoreCase);
+        // Approve and the other Drop are added for the approval group only.
+        string show = Between(edit, "async function showStoryDecision(target, data) {", " async function ");
+        int approval = show.IndexOf("if (found === null || found.group !== \"approval\") {", StringComparison.Ordinal);
+        int buttons = show.IndexOf("bar.append(...storyDecisionButtons(target, number));", StringComparison.Ordinal);
+        Assert.True(approval >= 0 && approval < buttons);
+    }
+
+    /// <summary>#236: the edit row of a <c>[h]</c> line has Drop with its own confirm text; Approve stays on
+    /// <c>[?]</c> rows only.</summary>
+    [Fact]
+    public async Task EditJs_AHandRowHasDropWithItsOwnConfirmAndNoApprove()
+    {
+        string edit = Collapse(await Fetch("/edit.js"));
+
+        Assert.Contains("[\"h\", EditTexts.confirmDropUser],", edit, StringComparison.Ordinal);
+        Assert.Contains("const question = DropQuestions.get(mark); if (question !== undefined) { "
+            + "row.appendChild(named(editButton(EditTexts.drop, \"edit-danger\", () => { "
+            + "if (confirm(question)) { send({ action: \"drop\" }); } }))); }",
+            edit, StringComparison.Ordinal);
+        Assert.Contains("if (mark === \"?\") { row.appendChild(named(editButton(EditTexts.approve, ", edit,
+            StringComparison.Ordinal);
+        Assert.Single(RowApprove().Matches(edit));
+    }
+
     [Fact]
     public void BacklogPageDoc_DescribesTheDoneButton()
     {
@@ -105,6 +153,11 @@ public sealed partial class StoryDoneWebAppTests
 
         Assert.Contains("Done in the story bar of a `[h]` item only (#134, `story-done-button`", text,
             StringComparison.Ordinal);
+    }
+
+    private static string Collapse(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static string Between(string text, string start, string end)
@@ -126,6 +179,9 @@ public sealed partial class StoryDoneWebAppTests
 
     [GeneratedRegex(@"\bleaveDecidedStory\(\)")]
     private static partial Regex LeaveCall();
+
+    [GeneratedRegex(@"send\(\{ action: ""approve"" \}\)")]
+    private static partial Regex RowApprove();
 
     [GeneratedRegex(@"\bsendChange\(")]
     private static partial Regex SendChangeCall();

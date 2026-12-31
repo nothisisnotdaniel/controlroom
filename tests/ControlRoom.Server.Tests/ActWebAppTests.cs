@@ -215,7 +215,7 @@ public sealed class ActWebAppTests
         string room = await Fetch("/room.js");
 
         Assert.Contains("  \"/board.js\",\n  \"/act.js\",\n", room, StringComparison.Ordinal);
-        Assert.Contains("const CacheVersion = \"v49\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v50\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/app.css\",\n  \"/room.css\",\n", room, StringComparison.Ordinal);
     }
 
@@ -388,7 +388,7 @@ public sealed class ActWebAppTests
 
         Assert.DoesNotContain("(`maxlength` 1000)", claude, StringComparison.Ordinal);
         Assert.DoesNotContain("(`maxlength` 1000)", text, StringComparison.Ordinal);
-        Assert.Contains("Version=\"0.8.0\"", claude, StringComparison.Ordinal);
+        Assert.Contains("Version=\"0.9.0\"", claude, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"jobCounts\"", text, StringComparison.Ordinal);
         Assert.Contains("roomKitHooks.on(\"liveChecked\"", text, StringComparison.Ordinal);
         Assert.Contains("`room.css`", text, StringComparison.Ordinal);

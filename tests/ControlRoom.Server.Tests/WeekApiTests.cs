@@ -497,6 +497,37 @@ public static class WeekApiTests
             Assert.DoesNotContain(outside.Path, body, StringComparison.Ordinal);
         }
 
+        /// <summary>#236 (RoomKit 0.9.0): a running job for the task's item gives <c>running</c> from a real
+        /// <c>factory</c> folder; through a linked one it is not read, so the task keeps the status it has without any
+        /// job.</summary>
+        [Theory]
+        [InlineData(false, false, "open")]
+        [InlineData(true, false, "running")]
+        [InlineData(true, true, "open")]
+        public async Task LinkedFactoryFolder_ItsJobsAreNotRead(bool job, bool linked, string expected)
+        {
+            using TempFactoryRoot root = TwoWeeks();
+            if (job)
+            {
+                root.AddJob("200-open", "{\"project\":\"Times\",\"stage\":\"build\","
+                    + "\"stories\":[\"Times/backlog/002-open.md\"]}");
+            }
+
+            if (linked)
+            {
+                root.LinkFactoryFolder();
+            }
+
+            using ServerFactory factory = Server(root, InWeekTwo);
+
+            (HttpStatusCode status, string body) = await GetAndCompare(factory, root.Path);
+
+            Assert.Equal(HttpStatusCode.OK, status);
+            JsonElement task = TaskAt(body, 0);
+            Assert.Equal("Times#2", task.GetProperty("ref").GetString());
+            Assert.Equal(expected, task.GetProperty("status").GetString());
+        }
+
         [Fact]
         public async Task RealKessaFolder_ResolvesKessa1()
         {

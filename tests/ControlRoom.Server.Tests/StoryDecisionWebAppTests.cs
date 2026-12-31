@@ -67,18 +67,18 @@ public sealed partial class StoryDecisionWebAppTests
     public async Task EditJs_DecisionSendsVersionAndLineFromTheTapThroughSendChange()
     {
         string edit = await Fetch("/edit.js");
-        string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
+        string decide = Between(edit, "async function decideStory(target, number, action, group) {", "\n}\n");
 
         Assert.Contains("found = await findStoryLine(target.project, number);", decide, StringComparison.Ordinal);
         Assert.Contains(
             "const ok = await sendChange({ project: target.project, version: found.version, "
             + "line: found.line, action: action });",
             decide, StringComparison.Ordinal);
-        Assert.Contains("decideStory(target, number, \"approve\");", edit, StringComparison.Ordinal);
+        Assert.Contains("decideStory(target, number, \"approve\", \"approval\");", edit, StringComparison.Ordinal);
         Assert.Contains(
-            "if (found === null || found.group !== \"approval\") {\n    showEditNotice(ChangeErrors.changed, true);\n"
-            + "    loadStory(target);\n    return;\n  }",
-            decide, StringComparison.Ordinal);
+            "if (found === null || found.group !== group) { showEditNotice(ChangeErrors.changed, true); "
+            + "loadStory(target); return; }",
+            Collapse(decide), StringComparison.Ordinal);
         Assert.Contains("showEditNotice(ChangeErrors.unreachable, true);", decide, StringComparison.Ordinal);
         Assert.Single(ChangeApi().Matches(edit));
         Assert.Contains("response = await authFetch(\"/api/backlog/change\", {", edit, StringComparison.Ordinal);
@@ -90,8 +90,8 @@ public sealed partial class StoryDecisionWebAppTests
         string edit = await Fetch("/edit.js");
         string buttons = Between(edit, "function storyDecisionButtons(target, number) {", "\n}\n");
 
-        Assert.Contains("if (confirm(EditTexts.confirmDrop)) {\n      decideStory(target, number, \"drop\");\n    }",
-            buttons, StringComparison.Ordinal);
+        Assert.Contains("if (confirm(EditTexts.confirmDrop)) { decideStory(target, number, \"drop\", \"approval\"); }",
+            Collapse(buttons), StringComparison.Ordinal);
         Assert.Single(ConfirmCall().Matches(buttons));
     }
 
@@ -99,7 +99,7 @@ public sealed partial class StoryDecisionWebAppTests
     public async Task EditJs_ApproveAndDropBothLeaveTheStory()
     {
         string edit = await Fetch("/edit.js");
-        string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
+        string decide = Between(edit, "async function decideStory(target, number, action, group) {", "\n}\n");
 
         Assert.Contains("if (!ok) {\n    return;\n  }\n  leaveDecidedStory();", decide,
             StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public sealed partial class StoryDecisionWebAppTests
     public async Task EditJs_AFailedDecisionStaysOnTheStory()
     {
         string edit = await Fetch("/edit.js");
-        string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
+        string decide = Between(edit, "async function decideStory(target, number, action, group) {", "\n}\n");
 
         int failed = decide.IndexOf("if (!ok) {\n    return;\n  }", StringComparison.Ordinal);
         Assert.True(failed >= 0);
@@ -163,13 +163,13 @@ public sealed partial class StoryDecisionWebAppTests
     {
         string edit = await Fetch("/edit.js");
         string buttons = Between(edit, "function storyDecisionButtons(target, number) {", "\n}\n");
-        string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
+        string decide = Between(edit, "async function decideStory(target, number, action, group) {", "\n}\n");
 
         Assert.Contains(
             "\"#story .edit-story-button, #story .add-note-button, #story .story-category, "
-            + "#story .story-approve-button, \"\n"
-            + "    + \"#story .story-drop-button, #story .story-done-button\")",
-            edit, StringComparison.Ordinal);
+            + "#story .story-approve-button, \" "
+            + "+ \"#story .story-drop-button, #story .story-done-button, #story .story-drop-user-button\")",
+            Collapse(edit), StringComparison.Ordinal);
         Assert.Contains("const hidden = storyFormOpen();\n  approve.hidden = hidden;\n  drop.hidden = hidden;", buttons,
             StringComparison.Ordinal);
         Assert.Contains("if (changeBusy || storyFormOpen()) {\n    return;\n  }", decide, StringComparison.Ordinal);
@@ -189,6 +189,11 @@ public sealed partial class StoryDecisionWebAppTests
             text, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve reloads the story", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve reloads the story", RepoDocs.Claude(), StringComparison.Ordinal);
+    }
+
+    private static string Collapse(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static string Between(string text, string start, string end)

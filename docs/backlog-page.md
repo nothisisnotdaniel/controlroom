@@ -58,8 +58,11 @@ Its routing is in `docs/web-app.md`.
   `history.back()` or to `#backlogs` (#128, #135, `leaveDecidedStory`) keeping the notice for that route
   (`routeEditNotice`); Done in the story bar of a `[h]` item only (#134, `story-done-button`, group `user`, after the
   Category select, `action:"done"` through `sendChange` with the line looked up again at the tap, then
-  `leaveDecidedStory`, no confirm); every committed `sendChange` refetches the Backlogs counts; hidden while a story
-  form is open), fixed texts per error code),
+  `leaveDecidedStory`, no confirm); Drop next to Done in the story bar of a `[h]` item (#236, `story-drop-user-button`,
+  sent like the other Drop but only while the item is still in group `user`), which removes the task without marking it
+  done; in edit mode Drop on every `[ ]`, `[?]` and `[h]` row, Approve on `[?]` rows only; each mark's Drop has its own
+  confirm text, for `[h]` "Drop this task? It is removed from the backlog and not marked as done."; every committed
+  `sendChange` refetches the Backlogs counts; hidden while a story form is open), fixed texts per error code),
 
 ## `counts.js`
 

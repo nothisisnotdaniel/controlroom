@@ -4,7 +4,7 @@ namespace ControlRoom.Server.Tests;
 
 /// <summary>The Windows texts of #154, read as text: the update hint in the served <c>board.js</c>, the Windows part of
 /// the Scripts rule in <c>docs/scripts.md</c>, and the updater error and status sentences of the PowerShell scripts
-/// (byte-identical to RoomKit 0.8.0, <c>RoomKitScriptTests</c>). Statements are matched with whitespace collapsed,
+/// (byte-identical to RoomKit 0.9.0, <c>RoomKitScriptTests</c>). Statements are matched with whitespace collapsed,
 /// never line breaks.</summary>
 public sealed partial class WindowsScriptTextTests
 {
