@@ -104,6 +104,16 @@ public static class TokenFreeWeekCountsTests
         return AssertAnswer(factory, HttpStatusCode.BadGateway, WeekApiTests.Failed);
     }
 
+    /// <summary>AC-12: no log line has a marker word, the GitHub project's name or the root path.</summary>
+    private static void AssertLogIsClean(ServerFactory factory, string rootPath)
+    {
+        string log = string.Join('\n', factory.Logs.Lines);
+        Assert.All(
+            Markers.Append(rootPath),
+            marker => Assert.DoesNotContain(marker, log, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotMatch(@"\b" + GithubFixture.Project + @"\b", log);
+    }
+
     /// <summary>AC-1, AC-2, AC-6, AC-8, AC-10: the counts, read without the token.</summary>
     public sealed class Counts
     {
@@ -255,6 +265,7 @@ public static class TokenFreeWeekCountsTests
             fixture.JobPy.Hold();
 
             await AssertFailed(fixture.Server);
+            AssertLogIsClean(fixture.Server, fixture.Root.Path);
         }
 
         [Fact]
@@ -265,6 +276,7 @@ public static class TokenFreeWeekCountsTests
             using HttpClient client = await fixture.Start();
 
             await AssertFailed(fixture.Server);
+            AssertLogIsClean(fixture.Server, fixture.Root.Path);
         }
 
         private static GithubFixture Github()
@@ -501,10 +513,7 @@ public static class TokenFreeWeekCountsTests
                 marker => Assert.DoesNotContain(marker, sent, StringComparison.OrdinalIgnoreCase));
             if (status == 502)
             {
-                string log = string.Join('\n', factory.Logs.Lines);
-                Assert.All(
-                    Markers.Append(root.Path),
-                    marker => Assert.DoesNotContain(marker, log, StringComparison.OrdinalIgnoreCase));
+                AssertLogIsClean(factory, root.Path);
             }
         }
 
