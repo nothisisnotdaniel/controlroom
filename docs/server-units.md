@@ -31,8 +31,9 @@ The units of one feature are in that feature's file (see `## Docs` in `CLAUDE.md
   `launch-agent.sh`, `updater.sh`, `launch-agent.ps1` and `updater.ps1`. `src/ControlRoom.Server/` keeps `Program.cs`,
   a thin `ServerApp`, `ControlRoomApp`, `StateJsonJobFormat`, `JobReader`, `JobAction`, `JobActEndpoint`,
   `BoardEndpoint`, `ChangesEndpoint`, `JobEndpoint`, `ProjectStatusEndpoint`, `ReleasesEndpoint`, `WeekEndpoint`,
-  `PlanUsageReader`, `UsageEndpoint`, and in `wwwroot/` `index.html`, `manifest.webmanifest`, `icons/`, `app.js`,
-  `board.js`, `act.js`, `status.js`, `releases.js`, `week.js`, `usage.js`, `room.js` and `room.css`.
+  `TokenFreeWeekCounts` (with `PlanCountsCache`), `PlanUsageReader`, `UsageEndpoint`, and in `wwwroot/`
+  `index.html`, `manifest.webmanifest`, `icons/`, `app.js`, `board.js`, `act.js`, `status.js`, `releases.js`,
+  `week.js`, `usage.js`, `room.js` and `room.css`.
 
 ## Start, access and file units
 

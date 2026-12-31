@@ -1,6 +1,7 @@
 # Server safety
 
-What the server may run, which paths it uses, how it shows text and which network calls it makes.
+What the server may run, which paths it uses, how it shows text, which network calls it makes and the one address that
+sends factory data without the token.
 Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
 What it may write is in `docs/backlog-writes.md`.
 
@@ -58,3 +59,13 @@ The `ClaimWatcher` reads "above" are under "Claim reads" in `docs/backlog-units.
   runs `push -q origin develop` after a backlog edit on develop (a project's checkout or the factory's develop
   worktree, only when there is an `origin`) and the `ClaimWatcher`'s read-only `ls-remote` and `fetch` of
   `refs/factory/claims/*` from `origin` (above); nothing else of git goes to the network.
+
+## Factory data without the token
+
+- `GET|HEAD /week-counts.json` (#246) is the only address that sends factory data without the access token, by the
+  owner's decision ([decision 003](decisions/003-token-free-week-counts.md)): any device that can reach ControlRoom
+  through Tailscale Serve can read it. It may send only the current plan's two dates and its task counts, or one of two
+  fixed error bodies; never task or goal text, a project name, a ref, a note, a file name, a path or another week, also
+  not in an error, a header or the log. Only the token check is dropped: the Host check, the GET and HEAD rule, the
+  security headers and `no-store` stay. Every `/api/` path keeps needing the token, and any further exception needs its
+  own decision from the owner. Fields, answers and cache times are in `docs/week.md`.

@@ -28,8 +28,8 @@ internal static class ControlRoomApp
     /// works them out in process from each job's <see cref="JobReader.StateFileName"/>, docs/estimates.md).</summary>
     public static FactoryModule Module() => new(Jobs) { EstimateStateFile = JobReader.StateFileName };
 
-    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job, job act, week and
-    /// usage.</summary>
+    /// <summary>Maps Control Room's own endpoints: project status, releases, board, changes, job, job act, week, the
+    /// token-free week counts and usage.</summary>
     public static void Map(RoomRoutes routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -40,6 +40,7 @@ internal static class ControlRoomApp
         JobEndpoint.Map(routes.App);
         JobActEndpoint.Map(routes);
         WeekEndpoint.Map(routes.App);
+        TokenFreeWeekCounts.Map(routes.App);
         UsageEndpoint.Map(routes.App);
     }
 }
