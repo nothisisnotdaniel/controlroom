@@ -24,7 +24,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   category (`Microsoft.AspNetCore.Hosting.Diagnostics`) is at `Warning` so a `Host` is never logged. Every `/api/`
   request (read or write) needs `Authorization: Bearer <token>` (else `401 {"error":"unauthorized"}`); the static app
   shell stays public, and so does `GET|HEAD /health`, which returns only `{"version":"…"}` (`no-store`, still behind
-  `HostCheck` and the method rule) for the updater. The one token (32 random bytes, base64url, 43 chars) lives in
+  `HostCheck` and the method rule) for the updater, and `GET|HEAD /week-counts.json`, which gives only this week's plan
+  dates and task counts (`docs/server-safety.md`). The one token (32 random bytes, base64url, 43 chars) lives in
   `~/Library/Application Support/ControlRoom/access-token` (folder `0700`, file `0600`, outside the factory root;
   `--TokenFile <path>` overrides it) and is read on every request. On Windows the default token path is
   `%LOCALAPPDATA%\ControlRoom\access-token`. The token and its private folder must have the current SID as owner and no
@@ -172,7 +173,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/history.md`: the History view: `HistoryEndpoint` and `history.js`.
 - `docs/health.md`: `GET /health`, the doctor report (`DoctorCheck`, `DoctorEndpoint`) and `doctor.js`.
 - `docs/releases.md`: the release blocks on Backlogs: `ReleasesEndpoint` and `releases.js`.
-- `docs/week.md`: the This week view: `WeekEndpoint`, `week.js` and what the reader may read.
+- `docs/week.md`: the This week view: `WeekEndpoint`, `week.js`, the token-free `/week-counts.json` and
+  what the reader may read.
 - `docs/tests.md`: `RepoCopy`, what the test classes run, the shared fixtures and fakes, and the `CLAUDE.md` size test.
 - `docs/claude-md-migration.md`: where each part of the old `CLAUDE.md` text went.
 - `docs/decisions/README.md`: the index of the decision records (`docs/decisions/NNN-<slug>.md`) that `/factory grill`

@@ -102,6 +102,7 @@ shows "Couldn't read this backlog from GitHub." The Python it uses and the rest 
 ## Get the access token
 
 Every API call needs the access token. The app asks for it once and remembers it.
+Without the token, `/week-counts.json` gives only the dates and task counts of this week's plan, for a widget.
 
 ```sh
 dotnet run --project src/ControlRoom.Server -- token        # prints the token (creates it when missing)

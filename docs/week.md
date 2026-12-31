@@ -1,6 +1,6 @@
 # This week
 
-The This week view and its endpoint.
+The This week view and its endpoint, and the week counts that are readable without the token.
 Moved word for word from the Layout part of `CLAUDE.md` (#237).
 What the reader may read is under "What the reader may read" below.
 
@@ -27,6 +27,28 @@ What the reader may read is under "What the reader may read" below.
   plans yet.`, `No plan for that week.` (404) or `This week is unavailable.`; fixed texts in `WeekTexts`; by hand
   after a change, `Browser/week-page.html` must show `PASS`),
 
+## Week counts without the token
+
+`GET|HEAD /week-counts.json` (#246, `TokenFreeWeekCounts`) is for an iPhone widget that must not hold the access token.
+It is the one address with factory data that answers without the token; the exception and its limits are in
+`docs/server-safety.md` and [decision 003](decisions/003-token-free-week-counts.md).
+
+It reads the current week's plan with the same reader and rules as `/api/week` (`WeekEndpoint.Reader`), so both agree.
+The query is never read, so other weeks can't be asked for. The answers, all `application/json` and `no-store`:
+
+- **Counts:** `200` with exactly these fields, in this order: `from` and `to` (`YYYY-MM-DD`), then whole numbers:
+  `total`, `done`, `running`, `open`, `blocked`, `waiting`, `missing` and `waitingForYou`. `total` is the sum of the six
+  status counts; `waitingForYou` counts the waiting tasks whose owner is `you`. A plan without tasks has zeros. Tasks
+  of a project without a `backlog.md` count as `missing`.
+- **No plan covers today:** `200 {"error":"no_plan"}`. A counts answer never has `error`, so a widget can tell this from
+  an empty week.
+- **Any failure:** `502 {"error":"week_failed"}` (missing plans folder, broken plan, unreadable backlog, a GitHub
+  backlog that is loading or failed). The `reason` that `/api/week` can add is left out.
+
+`PlanCountsCache` keeps one result per app: counts and "no plan" for 5 minutes, a failure for 1 minute. So the counts
+can be up to 5 minutes behind `/api/week`. A new local date, or a clock set back to before the result, reads again. One
+read runs at a time, and callers that arrive meanwhile get its result.
+
 ## What the reader may read
 
 Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
@@ -34,7 +56,8 @@ Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
 
 - This week (#192, #202, RoomKit's `WeekPlanReader`): `GET /api/week` starts no Python and no `job.py`; RoomKit's
   reader works the week out in process with job.py's rules (factory #102, #129; kept in step by `WeekCases`), and
-  ControlRoom has no week code of its own beyond `WeekEndpoint`. It reads, never writes:
+  ControlRoom has no week code of its own beyond `WeekEndpoint` and the counting in `TokenFreeWeekCounts`, which reads
+  through the same reader. It reads, never writes:
   the names in the plans folder (config key `FACTORY_PLANS_DIR`, never a request; default `<root>/plans`) and one
   plan file, which must be a regular file (not a link, no FIFO) of at most 1 MiB; `<root>/<P>/backlog.md` of each
   referenced project (a root folder with a `CLAUDE.md`) and the factory's `backlog.md` from

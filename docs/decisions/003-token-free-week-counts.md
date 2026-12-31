@@ -1,6 +1,6 @@
 # 003 Only weekly counts are readable without the token
 
-Status: accepted
+Status: done
 From: ControlRoom #246, 2026-12-31
 
 ## Context
