@@ -9,4 +9,4 @@ The iPhone widget needs this week's counts, and the access token must not go int
 
 ## Decision
 
-GET and HEAD /week-counts.json answer without the token, with counts and dates only, also in errors. All other factory data keeps needing the token. Any further exception needs its own decision from the owner.
+GET and HEAD /week-counts.json answer without the token, with counts and dates only, also in errors. Only the token check is dropped: the Host check, the GET and HEAD rule, the security headers and `no-store` stay. All other factory data keeps needing the token. Any further exception needs its own decision from the owner.
