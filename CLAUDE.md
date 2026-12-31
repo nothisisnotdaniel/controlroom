@@ -79,7 +79,7 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
   factory's job format. Since #151 it lives in its own repo `nothisisnotdaniel/roomkit` and ControlRoom uses the
   package `RoomKit` from GitHub Packages (`https://nuget.pkg.github.com/nothisisnotdaniel/index.json`; docs:
   `https://github.com/nothisisnotdaniel/roomkit/blob/main/docs/roomkit.md`), pinned to one exact version
-  (`<PackageReference Include="RoomKit" Version="0.8.0" GeneratePathProperty="true" />`) in both
+  (`<PackageReference Include="RoomKit" Version="0.9.0" GeneratePathProperty="true" />`) in both
   `ControlRoom.Server.csproj` and `ControlRoom.Server.Tests.csproj`; to bump the pin, change `Version` in both csproj
   files together (`RoomKitPinTests` checks they match).
   Before the first `dotnet build` or `dotnet test` on a Mac, and after a RoomKit bump, run `scripts/restore.sh` once
@@ -136,8 +136,8 @@ Every factory agent reads this file before working on ControlRoom. Keep it short
 - `docs/jobs-filter.md`: the Project drop-down on the Jobs page (#1036): where its list comes from, the stored choice
   and its fallback, the no-jobs texts, what a live refresh may change and the hand fixture.
 - `docs/estimates.md`: the factory estimate on backlog rows and the story page (#1030): where RoomKit gets it, the files
-  read, the texts and rounding, what counts as malformed, when it refreshes, the linked-`factory` limit
-  and the safety rule.
+  read, the texts and rounding, what counts as malformed, when it refreshes, which links
+  are never followed and the safety rule.
 - `docs/severity.md`: the severity pill of security items (#188): where the level comes from, its markup and colours,
   where it shows and the hand fixture.
 - `docs/project-status.md`: the project status line on Backlogs (#25, #224): what it shows, the `/api/status` fields,

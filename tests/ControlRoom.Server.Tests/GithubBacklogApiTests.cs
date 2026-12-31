@@ -247,6 +247,7 @@ public static class GithubBacklogApiTests
                 { "{\"action\":\"done\",\"line\":2}", ["backlog", "done", "--project=Gh", "3"], null },
                 { "{\"action\":\"drop\",\"line\":3}", ["backlog", "drop", "--project=Gh", "4"], null },
                 { "{\"action\":\"drop\",\"line\":1}", ["backlog", "drop", "--project=Gh", "2"], null },
+                { "{\"action\":\"drop\",\"line\":2}", ["backlog", "drop", "--project=Gh", "3"], null },
                 {
                     "{\"action\":\"title\",\"line\":0,\"title\":\"Renamed item\"}",
                     ["backlog", "title", "--project=Gh", "1", "--", "Renamed item"], null
@@ -313,6 +314,21 @@ public static class GithubBacklogApiTests
                 Assert.Equal(HttpStatusCode.Conflict, status);
                 Assert.Equal("refused", body.GetProperty("error").GetString());
                 Assert.Single(fixture.JobPy.Calls);
+                Assert.Equal(files, State(fixture.ProjectPath));
+            }
+        }
+
+        /// <summary>#236: a <c>[h]</c> item can be dropped (<see cref="ItemWrites"/>) but still not approved.</summary>
+        [Fact]
+        public async Task ApproveOfAHandItem_Is400InvalidAndRunsNothing()
+        {
+            (HttpStatusCode status, JsonElement body, GithubFixture fixture, string files) =
+                await Refuse(Items(new GithubFixture(Git)), "{\"action\":\"approve\",\"line\":2}");
+            using (fixture)
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, status);
+                Assert.Equal("invalid", body.GetProperty("error").GetString());
+                Assert.All(fixture.JobPy.Calls, call => Assert.True(FakeJobPy.IsShow(call)));
                 Assert.Equal(files, State(fixture.ProjectPath));
             }
         }

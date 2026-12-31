@@ -156,6 +156,33 @@ public sealed class EstimateApiTests
         AssertAllNull(await Alpha(root));
     }
 
+    /// <summary>#236 (RoomKit 0.9.0): job records are never read through a linked <c>&lt;root&gt;/factory</c>. The same
+    /// job in a real factory folder is counted, so the null does not come from bad data.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinkedFactoryFolder_NoJobIsCounted(bool linked)
+    {
+        using TempFactoryRoot root = Root();
+        root.AddJob("1-past", State(minutes: 35, tokens: 6_000_000));
+        if (linked)
+        {
+            root.LinkFactoryFolder();
+        }
+
+        JsonElement alpha = await Alpha(root);
+
+        if (linked)
+        {
+            AssertAllNull(alpha);
+            return;
+        }
+
+        JsonElement estimate = Estimate(alpha, "open", 0);
+        Assert.Equal(1, estimate.GetProperty("jobs").GetInt32());
+        AssertSpread(estimate.GetProperty("runtime"), 2100, 2100, 2100);
+    }
+
     [Fact]
     public void ServerFactory_NeverReadsARealRecordsClone()
     {

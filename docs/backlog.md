@@ -128,13 +128,14 @@ are never touched:
 
 N is the item number at the request's `line`, taken from the watcher's backlog. Request text goes only after `--` or
 as `--opt=value`, and the story text only on job.py's stdin. `approve` needs a `[?]` item, `done` a `[h]` item and
-`drop` a `[ ]` or `[?]` item; a `drop` that another open item waits for is `409 waited_on` with `waiting`. `story`,
-`note` and `category` need an open item with a story text and the `storyVersion` the page loaded (else `409 changed`).
-On GitHub `add` needs a category: the Add form's Category select (RoomKit's `edit-input` class, `No category` first,
-every category but `security`) sends it, and an add without one is `409 refused` with RoomKit's message to choose a
-category; file backlogs still allow "No category". The add JSON (`GithubChange.AddJson`) holds `title`, `category`,
-`what`, `why` and `story` when given. `capture` takes its title from the text as on a file backlog, and the note is
-the app's `CaptureNote` ("Draft from ControlRoom").
+`drop` a `[ ]`, `[?]` or `[h]` item (`[h]` since RoomKit 0.9.0, #236; it removes the task without marking it done, and
+job.py refuses it before the factory release with factory #287, which the page shows as `409 refused`); a `drop` that
+another open item waits for is `409 waited_on` with `waiting`. `story`, `note` and `category` need an open item with a
+story text and the `storyVersion` the page loaded (else `409 changed`). On GitHub `add` needs a category: the Add form's
+Category select (RoomKit's `edit-input` class, `No category` first, every category but `security`) sends it, and an add
+without one is `409 refused` with RoomKit's message to choose a category; file backlogs still allow "No category". The
+add JSON (`GithubChange.AddJson`) holds `title`, `category`, `what`, `why` and `story` when given. `capture` takes its
+title from the text as on a file backlog, and the note is the app's `CaptureNote` ("Draft from ControlRoom").
 
 After a write that worked, RoomKit reads the backlog again at once and answers `200` with that read's `version`.
 job.py's exit 1 is `409 refused`, 6 or 11 `409 changed`, anything else or a timeout `502 github_failed`; RoomKit's
@@ -143,10 +144,11 @@ only after the factory release that adds it.
 
 ## File backlogs since RoomKit 0.5.0
 
-Two RoomKit 0.5.0 behaviours that ControlRoom takes as they are (no hook can change them):
+Two RoomKit behaviours that ControlRoom takes as they are (no hook can change them):
 
-- `drop` also removes an approved `[ ]` line and its story file in one commit, and it is `409 waited_on` with nothing
-  changed while another item says `(after: #N)` on it.
+- `drop` also removes an approved `[ ]` line, and since RoomKit 0.9.0 (#236) a `[h]` line without marking it done,
+  with its story file in one commit, and it is `409 waited_on` with nothing changed while another item says
+  `(after: #N)` on it.
 - An edit notice shows RoomKit's fixed text, a space and the server's refusal `message` (trimmed, at most 300
   characters, set as text), for file backlogs too.
 

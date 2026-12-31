@@ -362,6 +362,39 @@ public sealed partial class BacklogChangeApiTests
             repo.AssertOneCommit("backlog: drop #2", ["backlog.md", "backlog/002-open.md"]);
         }
 
+        /// <summary>#236 (RoomKit 0.9.0): drop takes the user's own <c>[h]</c> line too, without marking it
+        /// done.</summary>
+        [Fact]
+        public async Task Drop_AHandLine_RemovesItAndItsStoryInOneCommit()
+        {
+            using Repo repo = Repo.Create(HandBacklog);
+
+            await repo.Change(new { action = "drop", line = 2 });
+
+            Assert.Equal(
+                HandBacklog.Replace("- [h] [#2](backlog/002-open.md) Hand two (after: #1)\n", "",
+                    StringComparison.Ordinal),
+                File.ReadAllText(repo.BacklogPath));
+            Assert.False(File.Exists(Path.Combine(repo.Folder, "backlog", "002-open.md")));
+            repo.AssertOneCommit("backlog: drop #2", ["backlog.md", "backlog/002-open.md"]);
+            Assert.Equal("", TempFactoryRoot.Git(repo.Folder, "status", "--porcelain"));
+        }
+
+        /// <summary>#236: a <c>[h]</c> line can be dropped but still not approved.</summary>
+        [Fact]
+        public async Task Approve_AHandLine_Is400InvalidAndChangesNothing()
+        {
+            using Repo repo = Repo.Create(HandBacklog);
+            using HttpClient client = repo.Factory.CreateTokenClient();
+            IReadOnlyList<string> before = repo.State();
+
+            using HttpResponseMessage response = await client.PostAsync(
+                Route, Json(new { project = "Alpha", version = repo.Version(), action = "approve", line = 2 }));
+
+            await AssertError(response, HttpStatusCode.BadRequest, "invalid");
+            Assert.Equal(before, repo.State());
+        }
+
         /// <summary>AC-11: an open line another item waits on (<c>(after: #2)</c>) is <c>409 waited_on</c> and nothing
         /// changes.</summary>
         [Fact]

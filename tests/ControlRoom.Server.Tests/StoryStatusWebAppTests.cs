@@ -105,7 +105,7 @@ public sealed class StoryStatusWebAppTests
     {
         string edit = await Fetch("/edit.js");
         string app = await Fetch("/app.js");
-        string decide = Between(edit, "async function decideStory(target, number, action) {", "\n}\n");
+        string decide = Between(edit, "async function decideStory(target, number, action, group) {", "\n}\n");
         string load = Between(app, "async function loadStory(target) {", "\n}\n");
 
         // Since #128 Approve closes the story view; the chip is built again when the story is opened next.

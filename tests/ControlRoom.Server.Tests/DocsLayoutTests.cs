@@ -69,6 +69,32 @@ public sealed partial class DocsLayoutTests
         Assert.DoesNotContain("- **Windows releases:**", claude, StringComparison.Ordinal);
     }
 
+    /// <summary>#236 (RoomKit 0.9.0): a linked factory folder is no known limit any more, and Drop takes the user's
+    /// own <c>[h]</c> items in the row and the story bar.</summary>
+    [Fact]
+    public void Docs_ALinkedFactoryFolderIsNotFollowedAndDropTakesHandItems()
+    {
+        Assert.DoesNotContain("Known limit", RepoDocs.Doc("estimates.md"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("A linked `<root>/factory`, a linked `factory/jobs`, a linked job folder and a linked "
+            + "`state.json` are never followed", RepoDocs.Doc("estimates.md"), StringComparison.Ordinal);
+        Assert.DoesNotContain("limit", RepoDocs.Bullet("CLAUDE.md", "- `docs/estimates.md`"),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("none is read through a linked `<root>/factory`", RepoDocs.Doc("week.md"),
+            StringComparison.Ordinal);
+
+        Assert.Contains("`drop` a `[ ]`, `[?]` or `[h]` item", RepoDocs.Doc("backlog.md"), StringComparison.Ordinal);
+        Assert.Contains("Drop next to Done in the story bar of a `[h]` item (#236, `story-drop-user-button`",
+            RepoDocs.Doc("backlog-page.md"), StringComparison.Ordinal);
+        Assert.Contains("Drop on every `[ ]`, `[?]` and `[h]` row", RepoDocs.Doc("backlog-page.md"),
+            StringComparison.Ordinal);
+        Assert.Contains("drop (a `[ ]`, `[?]` or `[h]` line", RepoDocs.Doc("backlog-writes.md"),
+            StringComparison.Ordinal);
+        foreach (string file in new[] { "backlog.md", "backlog-page.md", "backlog-writes.md" })
+        {
+            Assert.Contains("without marking it done", RepoDocs.Doc(file), StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>#239, decision record 002: every agent reads the whole file, so it stays under the factory's
     /// limit.</summary>
     [Fact]

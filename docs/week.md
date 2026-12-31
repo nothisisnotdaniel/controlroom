@@ -42,7 +42,9 @@ Moved word for word from the Safety rules part of `CLAUDE.md` (#239).
   that folder exists, else `<root>/factory/`, each a regular file (not a link, no FIFO) of at most 4 MiB
   (anything else there is an unreadable backlog); `<root>/factory/projects.json` (at most 64 KiB,
   not a link); and each `state.json` (at most 1 MiB, not a link) in the root's `factory/jobs` only (dot names and
-  linked folders skipped; `WeekJobFiles(JobsFolderPath, JobReader.StateFileName)`). Every file is checked with
+  linked folders skipped; none is read through a linked `<root>/factory` or a linked `factory/jobs` (RoomKit 0.9.0,
+  #236), so such a task has the status it has without a job;
+  `WeekJobFiles(JobsFolderPath, JobReader.StateFileName)`). Every file is checked with
   `lstat` and read only through `SafeFileReader` (backlogs and job states through `ReadBytesAt`).
   Per release line it runs two read-only git calls with fixed arguments and no shell, in the project repo (the
   factory root for `factory`): `tag --list v* --sort=-version:refname`, then

@@ -176,7 +176,7 @@ public sealed partial class UsageWebAppTests
     {
         string room = await Fetch("/room.js");
 
-        Assert.Contains("const CacheVersion = \"v49\";", room, StringComparison.Ordinal);
+        Assert.Contains("const CacheVersion = \"v50\";", room, StringComparison.Ordinal);
         Assert.Contains("  \"/week.js\",\n  \"/usage.js\",\n  \"/live.js\",\n", room, StringComparison.Ordinal);
     }
 

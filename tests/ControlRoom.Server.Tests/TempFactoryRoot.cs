@@ -151,6 +151,16 @@ internal sealed class TempFactoryRoot : IDisposable
         return folder;
     }
 
+    /// <summary>Moves <c>factory</c> to a dot-folder of the root and leaves a directory link to it in its
+    /// place.</summary>
+    public void LinkFactoryFolder()
+    {
+        string factory = System.IO.Path.Combine(Path, "factory");
+        string real = System.IO.Path.Combine(Path, ".real-factory");
+        Directory.Move(factory, real);
+        Directory.CreateSymbolicLink(factory, real);
+    }
+
     /// <summary>Writes a record (a path relative to the job folder, folders created when missing) and returns its
     /// path.</summary>
     public string AddRecord(string id, string relativePath, string text)

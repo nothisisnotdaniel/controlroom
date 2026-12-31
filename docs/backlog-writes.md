@@ -40,8 +40,10 @@ Backlogs kept on GitHub are changed through job.py instead (`docs/backlog.md`).
   own; any failure gives `500 {"error":"worktree_failed"}` before a write), committed on `backlog`, never pushed
   (`pushed:false`, no warning); `job.py` merges `backlog` into develop between jobs. The checkout is never touched
   then. A project folder without its own repo gives `409 {"error":"not_develop"}` before every other check. The actions
-  are approve, drop, `top`, `place` (body `line`, `target` (integers >= 0) and `where` `before|after`: both lines are of
-  one group, the `[ ]` lines or the `[?]` lines, and differ; the line goes directly before or after `target` in the
+  are approve (a `[?]` line), drop (a `[ ]`, `[?]` or `[h]` line, `[h]` since RoomKit 0.9.0, #236; the line and its
+  story file go in one commit, a `[h]` one without marking it done), `top`, `place` (body `line`, `target` (integers
+  >= 0) and `where` `before|after`: both lines are of one group, the `[ ]` lines or the `[?]` lines, and
+  differ; the line goes directly before or after `target` in the
   group's order and the group's lines are written back into the indexes the group occupied, every other line keeps its
   index and bytes; a no-op is `invalid`; committed as `backlog: move #N` or `backlog: move line K`; with a stop line
   the `[ ]` group includes it, so `target` may be its index, and `top` goes before the first item that is not done or

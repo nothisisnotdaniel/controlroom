@@ -66,7 +66,10 @@ public sealed class NotesWebAppTests
             "document.querySelector(\"#story .edit-story-form, #story .add-note-form\") !== null", edit,
             StringComparison.Ordinal);
         Assert.Contains(
-            "\"#story .edit-story-button, #story .add-note-button, #story .story-category, #story .story-approve-button, \"\n    + \"#story .story-drop-button, #story .story-done-button\")", edit,
+            "\"#story .edit-story-button, #story .add-note-button, #story .story-category, "
+            + "#story .story-approve-button, \" "
+            + "+ \"#story .story-drop-button, #story .story-done-button, #story .story-drop-user-button\")",
+            Collapse(edit),
             StringComparison.Ordinal);
         foreach (string handler in new[] { storyEdit, note })
         {
@@ -114,6 +117,11 @@ public sealed class NotesWebAppTests
         Assert.Contains("only the story file is committed", text, StringComparison.Ordinal);
         Assert.Contains("`backlog: note on #N`", text, StringComparison.Ordinal);
         Assert.Contains("Add note (`add-note-button`", RepoDocs.Doc("backlog-page.md"), StringComparison.Ordinal);
+    }
+
+    private static string Collapse(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static string Between(string text, string start, string end)
